@@ -161,13 +161,24 @@ export class Terrain {
 
   makeMaterial(detailTex, map) {
     const mat = new THREE.MeshLambertMaterial({ map });
+    // stile stilizzato (src/style.js): zone del suolo a bordi netti (lettura "sharp bilinear" della
+    // mappa dei colori a 4 m per pixel invece della sfumatura), colori piu' saturi, poca grana
+    const soft = this.style === 'soft';
+    const sharpMap = soft ? `#ifdef USE_MAP
+          vec2 tsz = vec2(textureSize(map, 0)), tc = vMapUv * tsz - 0.5, ff = clamp((fract(tc) - 0.5) * 3.2 + 0.5, 0.0, 1.0);
+          diffuseColor *= texture2D(map, (floor(tc) + ff + 0.5) / tsz);
+        #endif` : '#include <map_fragment>';
+    const grain = soft ? '0.93 + 0.1 * d1 + 0.08 * (d2 - 0.5)' : '0.72 + 0.32 * d1 + 0.22 * (d2 - 0.5)';
+    const vivid = soft ? `float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = max(mix(vec3(lum), diffuseColor.rgb, 1.28), 0.0) * 1.03;
+          diffuseColor.r = min(diffuseColor.r, max(diffuseColor.g * 1.15, lum * 1.1));   // niente campi arancio` : '';
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.detailMap = { value: detailTex };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying float vUp;')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvUp = normalize(mat3(modelMatrix) * objectNormal).y;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying float vUp;\nuniform sampler2D detailMap;')
-        .replace('#include <map_fragment>', `#include <map_fragment>
+        .replace('#include <map_fragment>', `${sharpMap}
           // imbocchi delle gallerie: il colore riservato (magenta) apre il terreno; sul bordo, dove
           // il filtro lo mescola ai colori vicini, lo si toglie per non lasciare aloni
           float hole = min(diffuseColor.r, diffuseColor.b) - diffuseColor.g;
@@ -175,14 +186,15 @@ export class Terrain {
           if (hole > 0.04) diffuseColor.rgb = clamp((diffuseColor.rgb - hole * vec3(1.0, 0.0, 1.0)) / (1.0 - hole), 0.0, 1.0);
           float d1 = texture2D(detailMap, vWPos.xz * 0.11).r;
           float d2 = texture2D(detailMap, vWPos.xz * 0.013).g;
-          diffuseColor.rgb *= 0.72 + 0.32 * d1 + 0.22 * (d2 - 0.5);
+          ${vivid}
+          diffuseColor.rgb *= ${grain};
           // sui pendii molto ripidi (oltre ~45 gradi) affiora la roccia
           float steep = smoothstep(0.26, 0.46, 1.0 - vUp);
           vec3 rock = vec3(0.47, 0.45, 0.42) * (0.75 + 0.5 * d1) * (0.9 + 0.3 * d2);
           diffuseColor.rgb = mix(diffuseColor.rgb, rock, steep * 0.85);`);
     };
     // stesso programma per tutte le tessere (cambia solo la tessitura)
-    mat.customProgramCacheKey = () => 'bds-terrain';
+    mat.customProgramCacheKey = () => 'bds-terrain' + (soft ? '-soft' : '');
     return mat;
   }
 

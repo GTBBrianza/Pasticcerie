@@ -10,7 +10,7 @@ import * as THREE from 'three';
 export const STYLES = {
   real: { name: 'Realistico' },
   toon: { name: 'Cartoon', outline: 1, photo: false, sat: 0.32, contrast: 0.1, vignette: -0.2, bloom: 0.05, fogFar: 1.35 },
-  soft: { name: 'Stilizzato', outline: 0, photo: false, sat: 0.28, contrast: 0.02, vignette: -0.1, bloom: 0.08, warm: 1, fogFar: 1.2 },
+  soft: { name: 'Stilizzato', outline: 0, photo: false, sat: 0.14, contrast: 0.02, vignette: -0.1, bloom: 0.08, warm: 1, fogFar: 1.2 },
 };
 
 const DOT = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
@@ -53,6 +53,8 @@ const HOR = { toon: new THREE.Color(0xa9dcff), soft: new THREE.Color(0xbfe4ff) }
 export function stylizeSky(sky, style) {
   if (style === 'real' || !TOP[style]) return;
   const day = 1 - sky.night, U = sky.uniforms, k = day * 0.75;
+  U.stylized.value = style === 'soft' ? 1 : 0;
+  if (style === 'soft') sky.cover = Math.max(sky.cover, 0.42);   // qualche batuffolo anche col sereno
   U.top.value.lerp(TOP[style], k);
   U.horizon.value.lerp(HOR[style], k * 0.8);
   U.cloudCol.value.lerp(new THREE.Color(1.05, 1.05, 1.08), day * 0.6);

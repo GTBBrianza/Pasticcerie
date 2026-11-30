@@ -57,6 +57,17 @@ const INDUSTRIAL = ['#c6c6c0', '#a8aeb0', '#d4cfc2', '#b9b4a6', '#9aa3a6', '#cfd
 const ROOF_TILE = ['#b8694a', '#a9603f', '#c27752', '#9e5b43', '#b5704f', '#a46a52', '#8f5d4c'];
 const ROOF_FLAT = ['#8d8a84', '#7d7b77', '#9a968e', '#6f6e6a'];
 const CHURCH = ['#e8dcc4', '#d9c09a', '#c98f6a', '#b9a58a', '#efe6d2', '#a95b43', '#ddd2bd'];   // intonaci, pietra, mattone
+// stile stilizzato (src/style.js): tinte pastello vivaci, tetti in cotto acceso, vetri azzurri
+export const BSTYLE = { soft: false };
+const SOFT = {
+  plaster: ['#ffd98a', '#ffb98a', '#f8e7c6', '#ffc9a8', '#bfe6c8', '#ffe8a3', '#f6c4c4', '#c9dcff', '#ffd3e2', '#e6f2a8', '#ffe1b8', '#f2a97f'],
+  ind: ['#e2e9f0', '#cddcea', '#ece5d2', '#d8eadb', '#f0e0c8', '#d4dcf2'],
+  roofTile: ['#e2553a', '#d9482f', '#f06a42', '#cc4b33', '#e8653f', '#d65a3c', '#c84630'],
+  roofFlat: ['#a9b4bf', '#b8c0c8', '#9fb0bd', '#c2c7cc'],
+  church: ['#fff1d6', '#ffe0b0', '#f2b48a', '#e9d6b8', '#fff7e6', '#e07a5a', '#f5e8d0'],
+  shutters: ['#34b05a', '#2f8fd8', '#f0a43a', '#22b3a0', '#e0564f', '#7a6cf0'],
+};
+const pal = (real, soft) => (BSTYLE.soft ? SOFT[soft] : real);
 const tmpC = new THREE.Color();
 
 // parallelepipedo orientato (asse lungo dx,dz) in un GeoBuilder a colori per vertice
@@ -96,7 +107,7 @@ function makeFacadeTextures() {
   for (const k of ['res', 'condo', 'modern', 'ind', 'plain', 'villa', 'pal']) {
     const c = x2[k]; c.fillStyle = '#ffffff'; c.fillRect(0, 0, S, S);
     // intonaco leggermente irregolare
-    for (let i = 0; i < 2500; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; c.fillRect(Math.random() * S, Math.random() * S, 3 + Math.random() * 8, 3 + Math.random() * 8); }
+    for (let i = 0; i < (BSTYLE.soft ? 400 : 2500); i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * (BSTYLE.soft ? 0.025 : 0.05)})`; c.fillRect(Math.random() * S, Math.random() * S, 3 + Math.random() * 8, 3 + Math.random() * 8); }
   }
   for (const k of ['emiR', 'emiC', 'emiM', 'emiI', 'emiCh', 'emiG', 'emiV', 'emiP']) { x2[k].fillStyle = '#000'; x2[k].fillRect(0, 0, S, S); }
   // chiesa: tutta l'altezza del muro e' una sola immagine (vedi buildGen): conci di pietra, lesene
@@ -132,16 +143,18 @@ function makeFacadeTextures() {
     for (let fy = 0; fy < 8; fy++) for (let bx = 0; bx < 16; bx++) {
       const x0 = bx * bay / 2, y0 = fy * bay;
       const t = 0.85 + Math.random() * 0.15;
-      c.fillStyle = `rgb(${Math.round(92 * t)},${Math.round(118 * t)},${Math.round(138 * t)})`; c.fillRect(x0, y0, bay / 2, bay);
+      c.fillStyle = BSTYLE.soft ? `rgb(${Math.round(110 * t)},${Math.round(175 * t)},${Math.round(225 * t)})` : `rgb(${Math.round(92 * t)},${Math.round(118 * t)},${Math.round(138 * t)})`; c.fillRect(x0, y0, bay / 2, bay);
       c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x0 + 2, y0 + 4, bay / 4, bay * 0.6);
       c.fillStyle = '#2c3237'; c.fillRect(x0, y0, 2, bay);
       e.fillStyle = Math.random() < 0.35 ? (Math.random() < 0.5 ? '#e8f0ff' : '#fff0c8') : '#000'; e.fillRect(x0 + 2, y0 + bay * 0.15, bay / 2 - 4, bay * 0.7);
     }
     for (let fy = 0; fy < 8; fy++) { c.fillStyle = '#3a4146'; c.fillRect(0, fy * bay, S, bay * 0.12); }
   }
-  const shutters = ['#3f6b3a', '#4d5f2f', '#6b4a2b', '#355e4e', '#5a3d27'];
+  const shutters = pal(['#3f6b3a', '#4d5f2f', '#6b4a2b', '#355e4e', '#5a3d27'], 'shutters');
   const lit = (e, x, y, w, h, p = 0.35) => { e.fillStyle = Math.random() < p ? (Math.random() < 0.5 ? '#ffd890' : '#fff0c0') : '#000'; e.fillRect(x, y, w, h); };
-  const glass = (c, x, y, w, h) => { c.fillStyle = '#2f3438'; c.fillRect(x, y, w, h); c.fillStyle = '#5c6a72'; c.fillRect(x + 2, y + 2, w / 2 - 3, h - 4); c.fillRect(x + w / 2 + 1, y + 2, w / 2 - 3, h - 4); };
+  const glass = BSTYLE.soft
+    ? (c, x, y, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(x, y, w, h); c.fillStyle = '#5f9fd6'; c.fillRect(x + 3, y + 3, w / 2 - 4, h - 6); c.fillRect(x + w / 2 + 1, y + 3, w / 2 - 4, h - 6); c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + 5, y + 5, w / 6, h * 0.45); c.fillRect(x + w / 2 + 3, y + 5, w / 6, h * 0.45); }
+    : (c, x, y, w, h) => { c.fillStyle = '#2f3438'; c.fillRect(x, y, w, h); c.fillStyle = '#5c6a72'; c.fillRect(x + 2, y + 2, w / 2 - 3, h - 4); c.fillRect(x + w / 2 + 1, y + 2, w / 2 - 3, h - 4); };
   for (let fy = 0; fy < 8; fy++) for (let bx = 0; bx < 8; bx++) {
     const x0 = bx * bay, y0 = fy * bay, ground = fy === 7;
     const { res: r, condo: c, modern: m, ind: n } = x2;
@@ -489,11 +502,11 @@ export class BuildingFactory {
       if (colTag && /^#?[0-9a-f]{6}$|^[a-z]+$/i.test(colTag)) { try { tmpC.set(colTag); col = tmpC.clone(); } catch (e) { col = null; } }
       if (!col) {
         let hex;
-        if (style === 'ind') hex = INDUSTRIAL[Math.floor(rnd2 * INDUSTRIAL.length)];
+        if (style === 'ind') hex = pal(INDUSTRIAL, 'ind')[Math.floor(rnd2 * INDUSTRIAL.length)];
         else if (style === 'glass') hex = '#e6eef2';
-        else if (church) hex = area > 1200 || H > 30 ? '#fbf6ee' : CHURCH[Math.floor(rnd2 * CHURCH.length)];   // le cattedrali in marmo chiaro
-        else if (tower) hex = CHURCH[Math.floor(rnd2 * CHURCH.length)];
-        else hex = PLASTER[Math.floor(rnd2 * PLASTER.length)];
+        else if (church) hex = area > 1200 || H > 30 ? '#fbf6ee' : pal(CHURCH, 'church')[Math.floor(rnd2 * CHURCH.length)];   // le cattedrali in marmo chiaro
+        else if (tower) hex = pal(CHURCH, 'church')[Math.floor(rnd2 * CHURCH.length)];
+        else hex = pal(PLASTER, 'plaster')[Math.floor(rnd2 * PLASTER.length)];
         col = new THREE.Color(hex);
       }
       col.convertSRGBToLinear();
@@ -539,7 +552,7 @@ export class BuildingFactory {
       let rc;
       const pitched = (kind === 1 || (kind === 2 && (area < 1400 || levels <= 4)) || church || kind === 9 || (kind === 7 && area < 900) || (kind === 6 && area > 18)) && roofShape !== 1 && style !== 'glass';
       if (roofTag && /^#?[0-9a-f]{6}$|^[a-z]+$/i.test(roofTag)) { try { rc = new THREE.Color(roofTag); } catch (e) { rc = null; } }
-      if (!rc) rc = new THREE.Color(church && (area > 1200 || H > 30) ? '#cfc9bd' : pitched ? ROOF_TILE[Math.floor(rnd * ROOF_TILE.length)] : ROOF_FLAT[Math.floor(rnd * ROOF_FLAT.length)]);   // cattedrali: terrazze in marmo
+      if (!rc) rc = new THREE.Color(church && (area > 1200 || H > 30) ? '#cfc9bd' : pitched ? pal(ROOF_TILE, 'roofTile')[Math.floor(rnd * ROOF_TILE.length)] : pal(ROOF_FLAT, 'roofFlat')[Math.floor(rnd * ROOF_FLAT.length)]);   // cattedrali: terrazze in marmo
       rc.convertSRGBToLinear();
       this.roof(roof, ring, n, eave, pitched, rc, area, kind, col, rnd2);
       if (tower) this.towerTop(roof, ring, n, eave, col, area, rnd);

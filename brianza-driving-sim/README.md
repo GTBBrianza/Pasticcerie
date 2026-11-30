@@ -420,6 +420,37 @@ Con qualità **media** e **alta** (la bassa resta com'era, per i PC datati):
 - **Qualità automatica**: se i fotogrammi rallentano si spegne prima l'occlusione ambientale, poi
   le ombre, poi si abbassa la risoluzione.
 
+## Stile grafico: realistico, cartoon, stilizzato
+
+Nel menu iniziale, **Stile grafico** (qualità media e alta; `src/style.js`):
+
+- **Realistico**: com'era (foto CC0 su facciate e strade, luce fisica).
+- **Stilizzato** (colori vivi, luce morbida, nello spirito dei giochi d'azione cartoon moderni):
+  - **Luce**:
+    - avvolge gli oggetti: le zone in ombra restano leggibili e un po' azzurrine, con un leggero
+      bordo luminoso in controluce;
+    - le carrozzerie tengono la luce normale (i riflessi della vernice non si accendono dal lato
+      in ombra) e riflettono meno l'ambiente.
+  - **Colori**: più saturi e caldi, ombre sollevate verso l'azzurro, bagliore un po' più forte di
+    giorno.
+  - **Cielo**: azzurro acceso con nuvole a batuffolo, grandi, a bordo netto, cima bianca e base
+    azzurrina; con il sereno qualche nuvola resta.
+  - **Palazzi**:
+    - intonaci in tinte pastello vivaci e tetti in cotto acceso;
+    - vetri azzurri con cornici bianche, persiane colorate;
+    - meno sporco sulle facciate, niente grana fotografica.
+  - **Suolo**:
+    - prati, campi, piazze e boschi a zone dai bordi netti, con la mappa dei colori (4 m per pixel)
+      letta in modo "sharp bilinear" invece che sfumato;
+    - colori più vivi senza arancioni, poca grana.
+  - **Strade**: le texture disegnate, senza foto.
+  - **Alberi**: verde più vivo; da vicino i modelli Quaternius, già nello stile giusto.
+- **Cartoon**: contorni scuri attorno a oggetti e spigoli (dalla profondità: la derivata seconda
+  dell'inverso della distanza è zero sui piani e grande sui bordi), luce a due fasce, colori pieni.
+
+Gli shader della luce si cambiano una volta sola, all'avvio, prima che si compilino i materiali.
+Per cambiare stile si ricarica la pagina (F5) e lo si sceglie nel menu.
+
 ## Stile open world
 
 - **Pedoni** sui marciapiedi delle strade reali e nelle vie pedonali: svoltano agli incroci,

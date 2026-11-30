@@ -28,7 +28,7 @@ import { Post } from './post.js';
 import { updateFog } from './fog.js';
 import { ROAD_WET } from './roads.js';
 import { STYLES, applyStyleShaders, stylizeLook, stylizeSky } from './style.js';
-import { PHOTO } from './buildings.js';
+import { PHOTO, BSTYLE } from './buildings.js';
 import { DriveFX } from './effects.js';
 import { Weather, WEATHER } from './weather.js';
 import { Police, SPEC as POLICE_SPEC } from './police.js';
@@ -194,6 +194,8 @@ function ensureGame() {
   const ST = STYLES[G.style];
   applyStyleShaders(G.style);
   if (ST.photo === false) PHOTO.on = false;
+  G.terrain.style = G.style;
+  BSTYLE.soft = G.style === 'soft';
   G.settings = { ...q };
   G.roads.pbr = !!q.bloom && ST.photo !== false;   // strade con materiali fisici (qualita' media e alta, stile realistico)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -210,6 +212,7 @@ function ensureGame() {
   G.sky = new Sky(scene, G.meta.proj.lat0);
   G.world = new World(scene, G.meta, G.terrain, G.roads, G.settings);
   // alberi vicini con i modelli veri (qualita' media e alta)
+  G.world.vegetation.soft = G.style === 'soft';
   if (q.bloom) G.world.vegetation.enableNear(scene, q.ao === 'full' ? 160 : 110, q.ao === 'full' ? 900 : 550);
   G.fx = new DriveFX(scene);
   G.weather = new Weather(scene);
@@ -1258,7 +1261,7 @@ function loop(now) {
   // riflessi: mappa d'ambiente dal cielo (ora e meteo); in galleria quasi spenta
   const envT = G.envMap.update(dt, G.sky, G.weather);
   if (envT) G.scene.environment = envT;
-  G.scene.environmentIntensity = 1 - 0.85 * G.tunnelK;
+  G.scene.environmentIntensity = (1 - 0.85 * G.tunnelK) * (G.style === 'soft' ? 0.55 : 1);   // stilizzato: riflessi meno realistici
   const wk = 1 - 0.4 * G.weather.wet, RM = G.roads.materials();
   ROAD_WET.value = G.weather.wet;
   if (Math.abs((G.wetK || 1) - wk) > 0.005) { G.wetK = wk; for (const k of ['road', 'stone', 'path', 'walk']) { RM[k].color.setScalar(wk); RM[k].envMapIntensity = 0.55 - 0.15 * G.weather.wet; } }

@@ -26,7 +26,8 @@ function hideNear(mat, key) {
 // ricavati dalla copertura del suolo reale.
 const DENSITY = { bank: 0.07, shore: 0.03, island: 0.02, flowerbed: 0.02, forest: 0.85, wood: 0.85, scrub: 0.35, park: 0.18, garden: 0.12, cemetery: 0.08, residential: 0.035, grass: 0.03, meadow: 0.012, farmland: 0.004, default: 0.02, recreation_ground: 0.04, village_green: 0.05, orchard: 0.3, wetland: 0.2 };
 
-const TS = 10;   // dati per albero: x, y, z, altezza, raggio della chioma, tipo, autunno, tinta, rotazione, caso
+const TS = 10;
+const SOFT_TINT = new THREE.Color(1.05, 1.3, 0.95);   // dati per albero: x, y, z, altezza, raggio della chioma, tipo, autunno, tinta, rotazione, caso
 
 // mescola l'ordine delle istanze (matrici e colori) con un generatore ripetibile
 function shuffleInstances(m, seed) {
@@ -143,7 +144,9 @@ export class Vegetation {
       q.setFromAxisAngle(up, T[i + 8]); p.set(T[i], T[i + 1], T[i + 2]); s.set(sxz, sc, sxz);
       m.compose(p, q, s); im.setMatrixAt(im.count, m);
       const g = T[i + 7];
-      c.setRGB(g * (0.92 + 0.16 * seed), g, g * (0.95 + 0.1 * (1 - seed))); im.setColorAt(im.count, c);
+      c.setRGB(g * (0.92 + 0.16 * seed), g, g * (0.95 + 0.1 * (1 - seed)));
+      if (this.soft) c.multiply(SOFT_TINT);                 // stilizzato: verde piu' vivo
+      im.setColorAt(im.count, c);
       im.count++;
     }
     for (const im of N.meshes) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.instanceMatrix.clearUpdateRanges(); im.instanceColor.clearUpdateRanges(); }
@@ -205,11 +208,13 @@ export class Vegetation {
       const g = 0.75 + hash(k * 23) * 0.4;
       if (conifer) {
         p.set(x, y + h * 0.55, z); s.set(cr, h * 0.85, cr); m.compose(p, q, s); cones.setMatrixAt(kc, m);
-        c.setRGB(0.1 * g, 0.26 * g, 0.12 * g); cones.setColorAt(kc++, c);
+        c.setRGB(0.1 * g, 0.26 * g, 0.12 * g); if (this.soft) c.setRGB(0.1 * g, 0.36 * g, 0.16 * g); cones.setColorAt(kc++, c);
       } else {
         p.set(x, y + h * 0.62, z); s.set(cr, tall ? h * 0.42 : cr * 1.05, cr); m.compose(p, q, s); crowns.setMatrixAt(ki, m);
         const autumn = hash(k * 41) < 0.06;
-        c.setRGB(autumn ? 0.42 * g : 0.17 * g, autumn ? 0.3 * g : (0.29 + hash(k * 31) * 0.07) * g, 0.09 * g); crowns.setColorAt(ki++, c);
+        c.setRGB(autumn ? 0.42 * g : 0.17 * g, autumn ? 0.3 * g : (0.29 + hash(k * 31) * 0.07) * g, 0.09 * g);
+        if (this.soft) c.setRGB(autumn ? 0.62 * g : 0.2 * g, autumn ? 0.36 * g : (0.42 + hash(k * 31) * 0.1) * g, 0.1 * g);
+        crowns.setColorAt(ki++, c);
       }
       // alberi dentro la carreggiata (larghezze stimate, alberature negli spartitraffico): solo grafica
       if (collision && !(this.roads && this.roads.inCarriageway(x, z, this.terrain))) { const co = collision.addCircle(tileKey, x, z, 0.35 * sc, y + h, y - 0.5); co.src = 'albero'; }

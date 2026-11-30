@@ -10,7 +10,7 @@ export class Sky {
     this.dayOfYear = 140;
     this.cover = 0.46; // copertura nuvolosa
     const geo = new THREE.SphereGeometry(4500, 32, 16);
-    this.uniforms = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, cloudCol: { value: new THREE.Color() }, time: { value: 0 }, cover: { value: 0.5 }, golden: { value: 0 }, twi: { value: 0 }, night: { value: 0 } };
+    this.uniforms = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, cloudCol: { value: new THREE.Color() }, time: { value: 0 }, cover: { value: 0.5 }, golden: { value: 0 }, twi: { value: 0 }, night: { value: 0 }, stylized: { value: 0 } };
     // Cielo con una diffusione atmosferica semplificata: gradiente zenit-orizzonte con la foschia
     // chiara in basso, alone attorno al sole (diffusione in avanti delle particelle, funzione di
     // Henyey-Greenstein), orizzonte caldo dalla parte del sole al tramonto, fascia rosata dalla parte
@@ -19,7 +19,7 @@ export class Sky {
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 cloudCol; uniform float time; uniform float cover; uniform float golden; uniform float twi; uniform float night; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 cloudCol; uniform float time; uniform float cover; uniform float golden; uniform float twi; uniform float night; uniform float stylized; varying vec3 vDir;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }
@@ -41,16 +41,22 @@ export class Sky {
           if (d.y < 0.0) c = horizon * 0.85;
           if (d.y > 0.015) {
             // nuvole: rumore frattale proiettato su un piano alto
-            vec2 uv = d.xz / (d.y + 0.12) * 1.6 + vec2(time * 0.006, time * 0.002);
+            // stilizzato: nuvole piu' grandi a batuffolo, bordo netto
+            vec2 uv = d.xz / (d.y + 0.12) * mix(1.6, 1.05, stylized) + vec2(time * 0.006, time * 0.002);
             float n = fbm(uv);
-            float cl = smoothstep(1.0 - cover, 1.0 - cover + 0.28, n) * smoothstep(0.015, 0.16, d.y);
+            float cl = smoothstep(1.0 - cover, 1.0 - cover + mix(0.28, 0.06, stylized), n) * smoothstep(0.015, 0.16, d.y);
             float shade = 0.72 + 0.28 * smoothstep(0.45, 0.9, fbm(uv + sunDir.xz * 0.25 + 3.1));
             shade *= 1.0 - 0.35 * smoothstep(0.6, 1.0, cover);                                     // cielo coperto: pancia grigia
             float edge = clamp(1.0 - cl, 0.0, 1.0) * cl * 4.0;                                     // bordi sottili
             float fw = max(mu, 0.0);
             vec3 cc = cloudCol * shade + sunCol * (pow(fw, 6.0) * 0.3 + edge * pow(fw, 3.0) * 0.7);
+            if (stylized > 0.5) {
+              // due toni: cima bianca illuminata, base azzurrina, passaggio morbido ma deciso
+              float lit = smoothstep(0.46, 0.6, fbm(uv * 0.9 + sunDir.xz * 0.2 + 3.1) + (n - (1.0 - cover)) * 0.8);
+              cc = mix(cloudCol * vec3(0.72, 0.8, 0.95), cloudCol * 1.1, lit) + sunCol * pow(fw, 6.0) * 0.2;
+            }
             cc = mix(cc, warm * (0.5 + 0.5 * az), golden * 0.45);                                  // nuvole rosa e arancio al tramonto
-            c = mix(c, cc, cl * 0.92);
+            c = mix(c, cc, cl * mix(0.92, 1.0, stylized));
           }
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
