@@ -642,7 +642,7 @@ export function makeCarFleet(count, opts = {}) {
   const glassM = new THREE.MeshPhysicalMaterial({color: 0x121a22, metalness: 0.1, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.02, side: THREE.DoubleSide, envMapIntensity: 1.5});
   const lampM = new THREE.MeshBasicMaterial({vertexColors: true});
   lampM.color.setScalar(0.85);
-  if (FLEET_STYLE.toy) { paint.metalness = 0; paint.roughness = 0.42; paint.clearcoat = 0.25; paint.envMapIntensity = 0.8; glassM.color.set(0x8fc3e6); glassM.roughness = 0.15; }
+  if (FLEET_STYLE.toy) { paint.metalness = 0.05; paint.roughness = 0.5; paint.clearcoat = 0.7; paint.clearcoatRoughness = 0.18; paint.envMapIntensity = 1.0; glassM.color.set(0x8fc3e6); glassM.roughness = 0.15; }
   const shadowM = shadowMat();
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const group = new THREE.Group();

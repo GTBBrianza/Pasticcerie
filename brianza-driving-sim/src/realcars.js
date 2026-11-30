@@ -5,6 +5,7 @@
 //   data/cars/<id>.js        il modello completo con le texture (si carica quando lo si guida)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { loadData } from './data.js';
 import { registerRealBody, contactShadowTexture } from './vendor/city/car.js';
 import { REAL_INDEX } from './realcars-data.js';
@@ -21,6 +22,17 @@ async function parse(key, src) {
   const buf = await loadData(key, src);
   const gltf = await loader.parseAsync(buf, '');
   return gltf.scene;
+}
+// auto cartoon (Kenney): normali ammorbidite sugli smussi (angoli sotto ~50 gradi), spigoli veri netti:
+// la scocca a pochi poligoni sembra arrotondata come un giocattolo di plastica stampata
+const softened = new WeakMap();
+function soften(g) {
+  if (!g || !g.attributes.position) return g;
+  if (softened.has(g)) return softened.get(g);
+  let out = g;
+  try { out = toCreasedNormals(g, 0.9); } catch (e) { out = g; }
+  softened.set(g, out); softened.set(out, out);
+  return out;
 }
 const carNode = (scene) => scene.children.find((c) => c.userData && c.userData.wheelZ) || scene;
 const meshOf = (n) => (n ? (n.isMesh ? n : n.children.find((c) => c.isMesh)) : null);
@@ -39,6 +51,7 @@ export async function loadRealFleet(onProgress) {
         for (const part of ['paint', 'trim', 'glass', 'lamps', 'wheel']) { const m = meshOf(set && set.children.find((c) => c.name === part || c.name.startsWith(part + '_'))); g[part] = m ? m.geometry : null; }
         geo[lod === 'fleetHi' ? 'hi' : 'lo'] = g;
       }
+      if (meta.style === 'kenney') for (const k of ['hi', 'lo']) for (const part of ['paint', 'trim', 'glass', 'lamps', 'wheel']) geo[k][part] = soften(geo[k][part]);
       registerRealBody('rc-' + id, { id, meta, geo });
     } catch (e) { console.warn('auto ' + id + ' non caricata', e); }
     done++;
@@ -68,7 +81,8 @@ let shadowMatC = null;
 export function buildRealCar(spec, colour, { police = false } = {}) {
   const R = spec.real, M = R.meta, car = new THREE.Group();
   const toy = M.style === 'kenney';      // auto cartoon: vernice da giocattolo, vetri azzurri
-  const paint = toy ? new THREE.MeshStandardMaterial({ color: colour, metalness: 0, roughness: 0.42, envMapIntensity: 0.8 })
+  // giocattolo: vernice laccata (lucido trasparente sopra il colore pieno), come un modellino
+  const paint = toy ? new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.05, roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.1 })
     : new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
   const head = [], tail = [], rev = [];
   const full = heroes.get(R.id);
@@ -80,6 +94,7 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
     const cache = new Map();
     hero.traverse((o) => {
       if (!o.isMesh) return;
+      if (toy) o.geometry = soften(o.geometry);          // anche le gomme: piu' tonde
       const m = o.material, role = m.userData && m.userData.role;
       if (role === 'paint') { o.material = M.paintable === false ? m : paint; return; }
       if (role === 'glass') { o.material = glassM; o.renderOrder = 2; return; }

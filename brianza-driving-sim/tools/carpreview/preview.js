@@ -14,7 +14,7 @@ window.BDS_DATA = async (key, fmt, b64) => {
   got[key.endsWith('_fleet') ? 'fleet' : 'hero'] = gltf.scene;
   if (got.fleet && got.hero) { got.hero.add(...got.fleet.children[0].children.filter((c) => c.name.startsWith('fleet'))); show(got.hero); }
 };
-for (const f of [id, id + '_fleet']) { const s = document.createElement('script'); s.src = '../../data/cars/' + f + '.js'; document.head.appendChild(s); }
+for (const f of [id, id + '_fleet']) { const s = document.createElement('script'); s.src = '../../data/' + (new URLSearchParams(location.search).get('set') || 'cars') + '/' + f + '.js'; document.head.appendChild(s); }
 
 function show(scene) {
   const r = new THREE.WebGLRenderer({ antialias: true });
@@ -56,6 +56,9 @@ function show(scene) {
   const cam = new THREE.PerspectiveCamera(30, 1500 / 560, 0.1, 200);
   if (view === 'side') cam.position.set(0, 1.2, 24); else if (view === 'rear') cam.position.set(-6, 3, -22); else cam.position.set(-7, 3.2, 13);
   cam.lookAt(0, 0.8, 0);
+  // da vicino sull'auto del giocatore: fianco (heroside) o tre quarti davanti (hero34)
+  if (view === 'heroside') { cam.fov = 22; cam.updateProjectionMatrix(); cam.position.set(6 + 15, 1.0, 0); cam.lookAt(6, 0.75, 0); }
+  if (view === 'hero34') { cam.fov = 24; cam.updateProjectionMatrix(); cam.position.set(6 + 8, 3.0, 9); cam.lookAt(6, 0.7, 0); }
   r.render(sc, cam);
   document.title = 'ok ' + JSON.stringify(ex);
 }

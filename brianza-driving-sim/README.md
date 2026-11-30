@@ -466,10 +466,26 @@ giocattolo, prati, colori pastello) e aggiunge la luce e il colore dei film in c
   - I pedoni lontani restano figure leggere, ma vestite in colori vivaci.
   - Le animazioni stanno una volta sola, nel primo modello (1,6 MB per tutti e 16).
 - **Auto** (`tools/import-kenney.mjs`, `data/cars_soft/`): "Car Kit" di **Kenney** (CC0).
-  - Ogni auto del gioco tiene scheda tecnica e misure e prende il modello cartoon più simile
-    (berlina, SUV, furgone, pick-up), girato e portato alle sue misure.
+  - Ogni auto del gioco tiene scheda tecnica e prende il modello cartoon più simile:
+    - sportive (Camaro, Mustang, Corvette C8, Miata): coupé sportiva con spoiler;
+    - Mini: hatchback sportiva;
+    - Model 3, Accord: berlina;
+    - CR-V: SUV; Tahoe, Grand Cherokee: SUV di lusso;
+    - Odyssey: furgone; F-150: pick-up.
+  - **Proporzioni da giocattolo**: si scala sulla lunghezza dell'auto vera e si correggono poco
+    larghezza e altezza (al massimo 10-15%). Prima ogni asse aveva la sua scala: le sportive basse
+    venivano schiacciate e le ruote, ovali, uscivano dalla carrozzeria.
+  - **Ruote** sempre rotonde, appoggiate a terra e tenute dentro il fianco della scocca.
+  - Il verso (muso avanti) si ricava dai nomi delle ruote anteriori e posteriori. I "fanali anteriori"
+    di Kenney comprendono anche luci dietro: prima alcuni modelli erano montati al contrario.
+  - **Spigoli ammorbiditi**: le normali si sfumano sugli smussi (sotto ~50 gradi), gli angoli veri
+    restano netti. La scocca a pochi poligoni sembra arrotondata come plastica stampata; anche le gomme
+    sono più tonde.
+  - **Vernice laccata** da modellino (lucido trasparente sopra il colore pieno), vetri azzurri, traffico
+    in colori vivaci.
   - Ruote con perno, fanali che si accendono e polizia come prima.
-  - Vernice da giocattolo, vetri azzurri, traffico in colori vivaci.
+  - Foglio di prova di tutti i modelli: `tools/carpreview/index.html?set=cars_soft&car=<id>&view=heroside`
+    (o `view=hero34`).
 - **Prati veri** (`src/grass.js`): ciuffi d'erba attorno alla telecamera.
   - Raggio e densità: 45 m e ~2,4 ciuffi/m² in qualità media, 60 m e ~3,2 in alta.
   - Solo dove la mappa del suolo dice prato, parco, giardino, aiuola, campo sportivo, pascolo o
