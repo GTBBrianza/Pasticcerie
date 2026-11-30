@@ -104,6 +104,7 @@ export class Collision {
           if (d < r + o.r) res = { nx: d > 1e-6 ? dx / d : 1, nz: d > 1e-6 ? dz / d : 0, depth: r + o.r - d };
         }
         if (res && skip && skip(o, x - res.nx * r, z - res.nz * r)) continue;
+        if (res) { res.o = o; res.src = o.src; }
         if (res && (!best || res.depth > best.depth)) best = res;
       }
     });

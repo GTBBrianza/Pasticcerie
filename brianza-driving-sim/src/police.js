@@ -356,7 +356,7 @@ export class Police {
     let hit = null;
     for (const [ax, az] of pts(pv, rP, pv.spec.L || 4.3)) for (const [bx, bz] of pts(v, rC, SPEC.L)) {
       const dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz);
-      if (d < rP + rC && (!hit || rP + rC - d > hit.depth)) hit = { nx: d > 1e-6 ? dx / d : 1, nz: d > 1e-6 ? dz / d : 0, depth: rP + rC - d };
+      if (d < rP + rC && (!hit || rP + rC - d > hit.depth)) hit = { nx: d > 1e-6 ? dx / d : 1, nz: d > 1e-6 ? dz / d : 0, depth: rP + rC - d, ax, az };
     }
     if (!hit || Math.abs(pv.y - v.y) > 2.5) return 0;
     pv.x += hit.nx * hit.depth / 2; pv.z += hit.nz * hit.depth / 2; v.x -= hit.nx * hit.depth / 2; v.z -= hit.nz * hit.depth / 2;
@@ -370,6 +370,8 @@ export class Police {
     set(v, cvx - j / mc * hit.nx, cvz - j / mc * hit.nz);
     pv.impact = Math.max(pv.impact || 0, Math.min(1, -vn / 12));
     pv.w += (Math.random() - 0.5) * Math.min(1.5, -vn * 0.08);
+    // ammaccature su entrambe (src/crash.js)
+    if (this.G.crash && !pv.isPlane) { const r = (pv.spec.W || 1.8) / 2; this.G.crash.impact(pv, v, hit.ax - hit.nx * r, pv.y + 0.55, hit.az - hit.nz * r, hit.nx, hit.nz, vn, 1 / (1 / mp + 1 / mc)); }
     // chi ha urtato chi: se il giocatore andava verso la volante, e' speronamento
     const pTowards = -(pvx * hit.nx + pvz * hit.nz), cTowards = cvx * hit.nx + cvz * hit.nz;
     if (any) return -vn;

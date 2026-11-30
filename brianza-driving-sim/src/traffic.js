@@ -351,7 +351,9 @@ export class Traffic {
       if (x2 !== x || z2 !== z) { x = x2; z = z2; }
       const fx = Math.sin(h), fz = Math.cos(h);
       const objs = [col.addCircle(tileKey, x + fx * 1.1, z + fz * 1.1, box.halfW - 0.08), col.addCircle(tileKey, x - fx * 1.1, z - fz * 1.1, box.halfW - 0.08)];
-      spots.push({ x, z, y: T.height(x, z) + 0.06, h, type, box, colour: Math.floor(hash(pk[i] + 3, pk[i + 1] + 5) * PALETTE), taken: false, objs });
+      const spot = { x, z, y: T.height(x, z) + 0.06, h, type, box, colour: Math.floor(hash(pk[i] + 3, pk[i + 1] + 5) * PALETTE), taken: false, objs };
+      for (const o of objs) o.park = spot;     // un urto forte la sposta (src/crash.js)
+      spots.push(spot);
     }
     this.parkSpots.set(tileKey, spots);
     this.parkTimer = 0;
@@ -430,7 +432,7 @@ export class Traffic {
       for (let i = -n; i <= n; i++) {
         const o = span * i / n, cx = c.x + fx * o, cz = c.z + fz * o;
         const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
-        if (d < r + cr && (!best || r + cr - d > best.depth)) best = { nx: d > 1e-6 ? dx / d : 1, nz: d > 1e-6 ? dz / d : 0, depth: r + cr - d, car: moving ? c : null };
+        if (d < r + cr && (!best || r + cr - d > best.depth)) best = { nx: d > 1e-6 ? dx / d : 1, nz: d > 1e-6 ? dz / d : 0, depth: r + cr - d, car: moving ? c : null, st: moving ? null : c };
       }
     };
     for (const c of this.cars) test(c, true);

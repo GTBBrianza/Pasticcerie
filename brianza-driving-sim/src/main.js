@@ -1,3 +1,4 @@
+import { CrashSystem } from './crash.js';
 import * as THREE from 'three';
 import { loadData, Projection } from './data.js';
 import { Terrain } from './terrain.js';
@@ -229,6 +230,8 @@ function ensureGame() {
   G.weather = new Weather(scene);
   G.envMap = new EnvMap(renderer, G.sky);
   G.traffic = new Traffic(G.world);
+  // incidenti: urti a due corpi, ammaccature, relitti, detriti (src/crash.js)
+  G.crash = new CrashSystem(G, buildWreck); G.world.crash = G.crash;
   G.world.traffic = G.traffic;
   G.police = new Police(G);
   G.career = new Career(G);
@@ -365,6 +368,8 @@ function makePlayer(spec = CARS[G.carIdx], color = null, body = null) {
   }
   // sempre un faro e un bagliore sul veicolo del giocatore (l'aereo li usa come luce di atterraggio):
   // il numero di luci in scena resta fisso e cambiando veicolo non si ricompilano gli shader
+  const col = color || spec.color;
+  G.vehicle.colourHex = typeof col === 'string' && col[0] === '#' ? parseInt(col.slice(1), 16) : 0x8a8f99;   // detriti dello stesso colore
   const M = G.carModel, L = spec.L || 4;
   if (!M.headlight) { M.headlight = new THREE.SpotLight(0xfff1cf, 0, 80, 0.5, 0.5, 1.2); M.headlight.position.set(0, 1.2, L * 0.45); M.headlight.target.position.set(0, 0.2, L * 0.45 + 10); M.root.add(M.headlight, M.headlight.target); }
   if (!M.tailGlow) { M.tailGlow = new THREE.PointLight(0xff2a12, 0, 1.4, 3.4); M.tailGlow.position.set(0, 1, -L * 0.45); M.root.add(M.tailGlow); }
@@ -416,6 +421,19 @@ function exitCar() {
   flashHelp(6000);
 }
 
+// modello di un'auto del traffico (o parcheggiata) che diventa un relitto dopo un urto
+function wreckSpec(got) {
+  const ids = TYPE_SPECS[got.type] || TYPE_SPECS.car;
+  const byBody = got.body && (got.body.startsWith('rc-') ? got.body.slice(3) : got.body.startsWith('bds-') ? got.body.slice(4) : BODY_SPEC[got.body]);
+  return CARS.find((c) => c.id === byBody) || CARS.find((c) => c.id === ids[got.colour % ids.length]);
+}
+function buildWreck(got) {
+  const spec = wreckSpec(got), colour = fleetPalette[got.colour % fleetPalette.length];
+  const model = buildCarModel(spec, { color: '#' + colour.toString(16).padStart(6, '0'), body: got.body });
+  stripLights(model);
+  return { model, spec, colour };
+}
+
 G.enterCar = () => enterCar();   // (per i test)
 function enterCar() {
   const f = G.foot, v = G.vehicle, T = G.traffic;
@@ -433,9 +451,7 @@ function enterCar() {
     if (T.statics.length > 6) { const s = T.statics.shift(); G.scene.remove(s.model.root); }
     const got = best === dCar ? T.take(car) : T.takeParked(spot);
     // si guida proprio la carrozzeria che si vedeva (con i dati tecnici del modello piu' vicino)
-    const ids = TYPE_SPECS[got.type] || TYPE_SPECS.car;
-    const byBody = got.body && (got.body.startsWith('rc-') ? got.body.slice(3) : got.body.startsWith('bds-') ? got.body.slice(4) : BODY_SPEC[got.body]);
-    const spec = CARS.find((c) => c.id === byBody) || CARS.find((c) => c.id === ids[got.colour % ids.length]);
+    const spec = wreckSpec(got);
     makePlayer(spec, '#' + fleetPalette[got.colour % fleetPalette.length].toString(16).padStart(6, '0'), got.body);
     G.vehicle.place(got.x, got.z, got.h);
     showToast(spec.name, 1500);
@@ -646,6 +662,7 @@ function startGame() {
   G.traffic.clear();
   for (const s of G.traffic.statics) G.scene.remove(s.model.root);
   G.traffic.statics = [];
+  if (G.crash) G.crash.clear();
   G.foot.on = false; G.orbit.yaw = 0; G.orbit.pitch = 0;
   G.peds.setTarget((QUALITY[$('quality').value] || QUALITY.mid).peds);
   G.camInit = true;
@@ -685,7 +702,8 @@ function respawnOnRoad() {
   let h = Math.atan2(R.nx[b] - R.nx[a], R.nz[b] - R.nz[a]);
   if (!w.oneway && Math.cos(h - v.h) < 0) h += Math.PI;
   v.place(nr.px, nr.pz, h);
-  showToast('Rimesso in strada', 1200);
+  if (G.crash) G.crash.repair(v);          // il carro attrezzi porta anche dal carrozziere
+  showToast(v.damage && v.dents && G.crash ? 'Rimesso in strada e riparato' : 'Rimesso in strada', 1200);
 }
 
 // ------------------------------------------------------------------ HUD
@@ -1033,6 +1051,13 @@ function updateCamera(dt, lookBack) {
     cam.near = 0.08;
     camPos.copy(cam.position);
   }
+  // scossone dopo un urto forte (si smorza in mezzo secondo circa)
+  if (G.shake > 0.005) {
+    const k = G.shake * G.shake;
+    cam.position.x += (Math.random() - 0.5) * k * 0.6; cam.position.y += (Math.random() - 0.5) * k * 0.4; cam.position.z += (Math.random() - 0.5) * k * 0.6;
+    cam.rotateZ((Math.random() - 0.5) * k * 0.08);
+    G.shake *= Math.exp(-dt * 7);
+  }
   cam.updateProjectionMatrix();
 }
 
@@ -1221,6 +1246,8 @@ function loop(now) {
   G.traffic.obstacles = onRoad;
   G.traffic.update(dt, { x: v.x, z: v.z, h: v.h, u: v.u, wi: v.surface && v.surface.road ? v.surface.road.wi : -1, active: !flying() }, now / 1000);
   if (!flying() && !G.loadingWorld) { G.police.update(dt, p, now); policeEvents(); }
+  G.crash.sync([[v, G.carModel], ...G.police.cars.map((c) => [c.v, c.model])], dt);
+  G.crash.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;

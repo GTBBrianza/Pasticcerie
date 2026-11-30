@@ -7,6 +7,8 @@
 // vola, gira su se stessa in aria e atterra. Gli urti sono da corpo rigido: impulso nel punto di
 // contatto, con rotazione e rimbalzo.
 const G = 9.81;
+// massa delle auto del traffico (kg), per gli urti a due corpi (anche src/crash.js)
+export const MASS = { car: 1250, wagon: 1500, van: 2300, bus: 12000 };
 const SKIP_IN_ROAD = /^(edificio|muro|recinzione|albero)/;
 
 export class Vehicle {
@@ -31,6 +33,7 @@ export class Vehicle {
     this.revHold = 0;
     this.impact = 0;
     this.slip = 0;
+    this.isVehicle = true; this.dmgPower = 1; this.steerBias = 0;   // danni da incidente (src/crash.js)
     // sospensioni: frequenza propria ~1,6 Hz (auto), smorzamento ~0,45 del critico, corsa 12 cm
     const f = spec.kind === 'bike' ? 2.0 : 1.6;
     this.kS = this.m * (2 * Math.PI * f) ** 2 / 4;
@@ -93,7 +96,7 @@ export class Vehicle {
     // tastiera/gamepad: sterzata massima commisurata all'aderenza disponibile
     const gripSteer = 1.15 * this.L * s.grip * G / Math.max(1, spd * spd);
     const maxSteer = inp.analogWheel ? s.steer : Math.min(s.steer, Math.max(0.035, gripSteer));
-    const target = inp.steer * maxSteer;
+    const target = inp.steer * maxSteer + (this.steerBias || 0);   // ruota storta dopo un urto: tira da un lato
     const rate = inp.analogWheel ? 20 : (Math.abs(target) < Math.abs(this.steer) ? 3.2 : 2.0);
     this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
 
@@ -170,7 +173,7 @@ export class Vehicle {
     }
     let Fdrive = 0;
     if (this.shiftT <= 0 && this.rpm < s.rpmMax * 1.02) Fdrive = this.torque(this.rpm) * ratio * s.final * 0.88 / s.wheelR * thr;
-    Fdrive *= this.powerMul ?? 1;                // elaborazioni, danni, serbatoio vuoto
+    Fdrive *= (this.powerMul ?? 1) * (this.dmgPower ?? 1);                // elaborazioni, danni, serbatoio vuoto
     if (this.gear < 0) Fdrive = this.u < -7 ? 0 : -Fdrive * 0.6; // retromarcia limitata a ~25 km/h
     // freno motore
     if (thr < 0.05 && Math.abs(this.u) > 1 && this.gear > 0) Fdrive -= Math.sign(this.u) * this.torque(this.rpm) * 0.12 * ratio * s.final / s.wheelR * (this.rpm / s.rpmMax);
@@ -311,21 +314,33 @@ export class Vehicle {
       // attrito lungo l'ostacolo. Un colpo d'angolo fa girare l'auto, uno pieno la ferma e la rimanda
       // indietro, strisciando su un guardrail si continua a scorrere.
       let vx = fx * this.u + lx * this.v, vz = fz * this.u + lz * this.v;
-      const px = vx + this.w * o * lx, pz = vz + this.w * o * lz;      // velocita' del punto di contatto
+      // l'altro corpo: un'auto del traffico, un relitto o un'auto ferma si muovono anche loro
+      // (urto a due corpi: quantita' di moto scambiata secondo le masse); muri e alberi no
+      let V2x = 0, V2z = 0, m2 = Infinity;
+      if (hit.car) { V2x = Math.sin(hit.car.h) * hit.car.speed; V2z = Math.cos(hit.car.h) * hit.car.speed; m2 = MASS[hit.car.type] || 1300; }
+      else if (hit.st && hit.st.model) { V2x = hit.st.vx || 0; V2z = hit.st.vz || 0; m2 = hit.st.mass || 1300; }
+      else if (hit.o && hit.o.park) m2 = MASS[hit.o.park.type] || 1300;
+      const inv2 = Number.isFinite(m2) ? 1 / m2 : 0;
+      const px = vx + this.w * o * lx - V2x, pz = vz + this.w * o * lz - V2z;      // velocita' relativa del punto di contatto
       const vn = px * hit.nx + pz * hit.nz;
       if (vn >= 0) continue;
       const e = 0.18, mu = 0.35;
       const rn = o * (lx * hit.nx + lz * hit.nz);
-      const jn = -(1 + e) * vn / (1 / this.m + rn * rn / this.I);
+      const jn = -(1 + e) * vn / (1 / this.m + rn * rn / this.I + inv2);
       let tx = px - vn * hit.nx, tz = pz - vn * hit.nz;
       const vt = Math.hypot(tx, tz);
       let jt = 0;
       if (vt > 1e-3) {
         tx /= vt; tz /= vt;
         const rt = o * (lx * tx + lz * tz);
-        jt = -Math.min(mu * jn, vt / (1 / this.m + rt * rt / this.I));
+        jt = -Math.min(mu * jn, vt / (1 / this.m + rt * rt / this.I + inv2));
         this.w += jt * rt / this.I;
       } else { tx = tz = 0; }
+      if (W.crash) {
+        const qx = cx - hit.nx * r, qz = cz - hit.nz * r;
+        const ob = W.crash.pushOther(hit, -(jn * hit.nx + jt * tx), -(jn * hit.nz + jt * tz), qx, qz) || (hit.st && hit.st.model ? hit.st : null);
+        W.crash.impact(this, ob, qx, this.y + 0.55, qz, hit.nx, hit.nz, vn, 1 / (1 / this.m + inv2));
+      }
       vx += (jn * hit.nx + jt * tx) / this.m; vz += (jn * hit.nz + jt * tz) / this.m;
       this.w += jn * rn / this.I;
       this.w = Math.max(-4, Math.min(4, this.w));
@@ -337,7 +352,6 @@ export class Vehicle {
       let dh = along - this.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
       const al = Math.min(0.15, 0.04 + (-vn) * 0.015);
       if (spd > 3 && Math.abs(dh) < 1.0) this.h += dh * al;
-      if (hitCar && hitCar.car) hitCar.car.bumped = 3;
     }
   }
 }

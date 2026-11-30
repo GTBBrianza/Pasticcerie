@@ -131,6 +131,30 @@ export class EngineAudio {
     og.gain.setValueAtTime(0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.16 + tail * 0.1);
     o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.35);
   }
+  // urto tra veicoli o contro un ostacolo: botta sorda, lamiera che si piega, vetri (k 0..1, glass 0..1,
+  // dist in metri: piu' lontano piu' piano e piu' cupo)
+  crash(k, glass = 0, dist = 0) {
+    if (!this.ctx || this.muted || k < 0.03) return;
+    const C = this.ctx, t = C.currentTime, far = 1 / (1 + dist / 25);
+    if (t - (this.lastCrash || 0) < 0.08) return;
+    this.lastCrash = t;
+    if (!this.noiseBuf) { const n = C.sampleRate * 2, b = C.createBuffer(1, n, C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.noiseBuf = b; }
+    const out = C.createGain(); out.gain.value = Math.min(1, 0.25 + k) * 0.7 * far; out.connect(C.destination);
+    const burst = (type, f, q, g0, dly, len, rate = 1) => {
+      const s = C.createBufferSource(); s.buffer = this.noiseBuf; s.playbackRate.value = rate * (0.9 + Math.random() * 0.2);
+      const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f * (0.5 + 0.5 * far); fl.Q.value = q;
+      const g = C.createGain(); g.gain.setValueAtTime(0, t + dly); g.gain.linearRampToValueAtTime(g0, t + dly + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + dly + len);
+      s.connect(fl); fl.connect(g); g.connect(out); s.start(t + dly, Math.random()); s.stop(t + dly + len + 0.05);
+    };
+    const o = C.createOscillator(), og = C.createGain();            // botta sorda
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.25);
+    og.gain.setValueAtTime(1.2 * Math.min(1, k * 1.5), t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.35);
+    burst('lowpass', 700, 0.8, 1.0, 0, 0.18 + k * 0.25);              // colpo di carrozzeria
+    burst('bandpass', 1900, 3.5, 0.5 * k, 0.01, 0.25 + k * 0.5, 0.7); // lamiera che si accartoccia
+    burst('bandpass', 3100, 6, 0.25 * k, 0.12, 0.3 + k * 0.4, 0.5);   // stridio
+    if (glass > 0.05) for (let i = 0; i < 6; i++) burst('highpass', 5000 + Math.random() * 3000, 1.5, 0.35 * glass, 0.03 + i * 0.035 + Math.random() * 0.04, 0.06 + Math.random() * 0.08, 1.4);
+  }
   // rumori meccanici: estrarre l'arma, caricatore, cartuccia, pompa, a vuoto, colpo a segno
   gunMech(kind) {
     if (!this.ctx || this.muted) return;
