@@ -284,6 +284,12 @@ export class Police {
       const vc = Math.max(7, Math.sqrt(0.75 * 9.81 * rad));
       want = Math.min(want, Math.sqrt(vc * vc + 2 * 6 * Math.max(0, r.cum[i] - c.rs - 3)));
     }
+    // un'altra volante poco davanti (stessa strada): la si segue a distanza invece di finirle addosso
+    for (const o of this.cars) {
+      if (o === c) continue;
+      const dx = o.v.x - v.x, dz = o.v.z - v.z, dd = Math.hypot(dx, dz);
+      if (dd < 16 && dx * Math.sin(v.h) + dz * Math.cos(v.h) > dd * 0.5) want = Math.min(want, Math.max(0, o.v.u) * (dd < 9 ? 0.6 : 1));
+    }
     const sp = Math.max(0, v.u) + Math.max(-6 * dt, Math.min(4 * dt, want - Math.max(0, v.u)));
     c.rs = Math.min(r.length, c.rs + sp * dt);
     if (c.rs >= r.length - 1) c.goal = null;          // in fondo al percorso: nuova meta (pattuglie, fuggitivi)
@@ -306,6 +312,13 @@ export class Police {
     const sf = G.roads.surfaceAt(x, z, v.y + 1, v.surface && v.surface.road ? v.surface.road.wi : -1);
     v.y = sf.h; v.surface = sf; v.airborne = false;
     v.wheelSpinAngle = (v.wheelSpinAngle || 0) + sp * dt / 0.33;
+  }
+
+  // ferma sul posto. Il freno tenuto a auto ferma, nella fisica, innesta la retromarcia (come per il
+  // giocatore): le volanti "ferme" indietreggiavano a 25 km/h. Si frena solo finche' si avanza, poi
+  // freno a mano; se si sta indietreggiando si frena con l'acceleratore (in retro i pedali sono invertiti)
+  hold(v, dt) {
+    v.update(dt, { throttle: v.u < -0.3 ? 1 : 0, brake: v.u > 0.3 ? 1 : 0, steer: 0, handbrake: Math.abs(v.u) < 1.5 ? 1 : 0, pitch: 0 });
   }
 
   // guida verso un punto: sterzo proporzionale, velocita' ridotta nelle curve strette
@@ -377,8 +390,11 @@ export class Police {
     this.spawnT -= dt;
     if (this.enabled && active.length < want && this.spawnT <= 0) {
       const sp = this.spawnPoint(p, pursuit ? 170 + Math.random() * 110 : 300 + Math.random() * 200, true, pursuit);
-      if (sp) { const c = this.makeCar(sp.x, sp.z, sp.h); c.mode = pursuit ? 'pursuit' : 'patrol'; if (!pursuit && !this.toLane(c, 1e9)) this.remove(c); }
+      // non addosso a un'altra volante: due volanti sovrapposte sul binario si respingevano a ogni
+      // passo (e si toglievano velocita'), avanzando a 3-5 km/h per decine di secondi
       this.spawnT = pursuit ? 3 : 6;
+      if (sp && this.cars.some((o) => Math.hypot(o.v.x - sp.x, o.v.z - sp.z) < 25)) this.spawnT = 0.5;
+      else if (sp) { const c = this.makeCar(sp.x, sp.z, sp.h); c.mode = pursuit ? 'pursuit' : 'patrol'; if (!pursuit && !this.toLane(c, 1e9)) this.remove(c); }
     }
     // posto di blocco davanti al giocatore (da 3 stelle)
     this.blockT -= dt;
@@ -431,7 +447,7 @@ export class Police {
       if ((d > 750 && !pursuit) || d > 1100 || !G.world.ready(v.x, v.z) || ((c.stuckN || 0) > 2 && d > 90) || (c.ta && c.ta.stuck > 40 && d > 90)) { this.remove(c); continue; }
       if (c.mode === 'runner' || c.mode === 'caught') {
         if (d > 1500) { this.events.push({ type: 'runnerLost' }); this.remove(c); continue; }
-        if (c.mode === 'caught') v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0 });
+        if (c.mode === 'caught') this.hold(v, dt);
         else {
           // fugge verso un punto lontano dalla parte opposta al giocatore; lo cambia quando ci arriva
           if (!c.goal || Math.hypot(c.goal[0] - v.x, c.goal[1] - v.z) < 60 || Math.hypot(c.goal[0] - px, c.goal[1] - pz) < Math.hypot(c.goal[0] - v.x, c.goal[1] - v.z) - 30) {
@@ -454,7 +470,7 @@ export class Police {
         c.block -= dt;
         if (c.block <= 0 && d > 200) { this.remove(c); continue; }
         if (pursuit && d < 25) c.mode = 'pursuit';      // il posto di blocco si mette all'inseguimento
-        v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0 });
+        this.hold(v, dt);
       } else if (pursuit) {
         if (c.ta) this.detach(c);           // stelle: lascia la corsia e parte all'inseguimento
         c.mode = 'pursuit';
@@ -462,7 +478,10 @@ export class Police {
         let tx, tz;
         // a vista ma ancora lontano (oltre 35 m): ci si arriva lungo la strada, guida il pilota addestrato
         c.branch = 'follow';
-        if (this.seen && d < 75 && d > 35 && !this.G.agentOff && c.ag && c.ag.ready && this.los(v, px, pz)) {
+        // giocatore fermo: la strada si segue fin quasi addosso (20 m); lo sterzo diretto verso di lui
+        // da piu' lontano finiva contro cordoli, aiuole e auto in sosta
+        const still = G.foot.on || Math.abs(pv.u) < 5;
+        if (this.seen && d < 75 && d > (still ? 20 : 35) && !this.G.agentOff && c.ag && c.ag.ready && this.los(v, px, pz)) {
           // il percorso punta un po' piu' avanti del giocatore (dove sara' tra ~3 s): se finisse su di
           // lui, la rete frenerebbe per "arrivare" mentre lui scappa
           const ahead = G.foot.on ? 0 : Math.max(0, Math.min(110, pv.u * 3));
@@ -479,9 +498,17 @@ export class Police {
         const fast = Math.min(70 + this.stars * 22 + Math.min(40, d * 0.15), this.chaseKmh);
         // giocatore fermo (o quasi) vicino: la volante accosta e frena, non lo sperona
         // e si avvicina piano: velocita' proporzionale alla distanza (arriva senza tamponarlo)
-        const still = G.foot.on || Math.abs(pv.u) < 5;
+        // giocatore fermo e un collega gia' fermo davanti, tra la volante e lui: si ferma dietro e chiude
+        // il cordone (prima lo spingeva per decine di secondi a passo d'uomo)
+        const wall = still && d < 28 && this.cars.some((o) => o !== c && o.mode === 'pursuit' && o.branch === 'stop' &&
+          Math.hypot(o.v.x - px, o.v.z - pz) < d && Math.hypot(o.v.x - v.x, o.v.z - v.z) < 10 &&
+          (o.v.x - v.x) * Math.sin(v.h) + (o.v.z - v.z) * Math.cos(v.h) > 0);
         // a ridosso di un'auto lenta (sotto i 36 km/h) non la spinge: frena; sperona solo chi va forte
-        if ((still && d < (G.foot.on ? 9 : 12)) || (d < 10 && Math.abs(pv.u) < 10)) { c.branch = 'stop'; v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: Math.abs(v.u) < 1 ? 1 : 0, pitch: 0 }); }
+        // isteresi: chi si e' fermato resta fermo finche' il giocatore non riparte (prima a 12-13 m
+        // ripartiva, faceva un metro, si credeva incastrato e andava in retromarcia, in ciclo)
+        const held = still && c.held && d < 30;
+        c.held = false;
+        if (held || wall || (still && d < (G.foot.on ? 9 : 12)) || (d < 10 && Math.abs(pv.u) < 10)) { c.branch = 'stop'; c.held = still; c.stuck = 0; this.hold(v, dt); }
         else this.drive(c, tx, tz, still ? Math.max(12, Math.min(fast, d * 1.6)) : fast, dt);
       } else {
         // calma: la volante circola come il traffico (corsia, limiti, semafori, precedenze)
