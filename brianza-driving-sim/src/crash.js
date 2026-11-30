@@ -143,7 +143,7 @@ class Debris {
       const d = { x, y, z, vx: vx * 0.5 + Math.cos(a) * sp, vz: vz * 0.5 + Math.sin(a) * sp, vy: 1 + Math.random() * 3, gy: y - 0.45,
         rx: Math.random() * 6, ry: Math.random() * 6, wr: (Math.random() - 0.5) * 20, t: 0,
         sx: isGlass ? 0.05 + Math.random() * 0.05 : 0.08 + Math.random() * 0.16, sy: isGlass ? 0.01 : 0.02 + Math.random() * 0.03, sz: isGlass ? 0.05 + Math.random() * 0.05 : 0.06 + Math.random() * 0.12,
-        col: isGlass ? 0xcfe6f2 : Math.random() < 0.55 ? colour : Math.random() < 0.5 ? 0x1b1c1f : 0x55585e };
+        col: isGlass ? 0xcfe6f2 : Math.random() < 0.25 ? colour : Math.random() < 0.6 ? 0x1b1c1f : 0x3c3e44 };
       const i = this.next; this.next = (this.next + 1) % N_DEBRIS;
       this.p[i] = d; this.mesh.setColorAt(i, this.c.set(d.col));
     }
@@ -159,7 +159,7 @@ class Debris {
         d.vy -= 9.81 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.rx += d.wr * dt; d.ry += d.wr * 0.7 * dt;
         if (d.y < d.gy) { d.y = d.gy; d.vy = Math.abs(d.vy) > 1.5 ? -d.vy * 0.3 : 0; d.vx *= 0.5; d.vz *= 0.5; d.wr *= 0.4; }
       } else { d.vx *= Math.max(0, 1 - 6 * dt); d.vz *= Math.max(0, 1 - 6 * dt); d.x += d.vx * dt; d.z += d.vz * dt; d.rx = Math.round(d.rx / Math.PI) * Math.PI; }
-      const fade = d.t > 40 ? Math.max(0, 1 - (d.t - 40) / 5) : 1;
+      const fade = d.t > 15 ? Math.max(0, 1 - (d.t - 15) / 3) : 1;
       if (fade <= 0) { this.p[i] = null; continue; }
       this.e.set(d.rx, d.ry, 0); this.q.setFromEuler(this.e); this.s.set(d.sx * fade, d.sy * fade, d.sz * fade);
       this.m.compose(this.v.set(d.x, d.y + d.sy / 2, d.z), this.q, this.s);
@@ -217,9 +217,9 @@ export class CrashSystem {
     const fx = this.G.fx;
     for (const v of keep) {
       const D = v.damage;
-      if (!D || D.front < 0.15 || !fx || !fx.puff || Math.random() > dt * (4 + D.front * 12)) continue;
+      if (!D || D.front < 0.22 || !fx || !fx.puff || Math.random() > dt * (1 + D.front * 3)) continue;
       const f = v.spec.L * 0.36;
-      fx.puff(v.x + Math.sin(v.h) * f, v.y + 1.0, v.z + Math.cos(v.h) * f, Math.sin(v.h) * v.u * 0.8, Math.cos(v.h) * v.u * 0.8, Math.min(1, D.front * 2.2));
+      fx.puff(v.x + Math.sin(v.h) * f, v.y + 1.0, v.z + Math.cos(v.h) * f, Math.sin(v.h) * v.u * 0.8, Math.cos(v.h) * v.u * 0.8, Math.min(0.6, D.front * 1.2));
     }
   }
   // carro attrezzi / meccanico: carrozzeria e motore come nuovi
@@ -252,7 +252,7 @@ export class CrashSystem {
     } else if (body.box && lz > body.box.halfL * 0.45) body.frontDmg = (body.frontDmg || 0) + depth;
     if (target && target.def) target.def.dent(...d);
     // detriti: plastica, vernice, vetri (oltre ~12 cm di schiacciamento)
-    const n = Math.min(26, Math.round(depth * 70));
+    const n = Math.min(12, Math.round(depth * 30));
     if (n > 0) this.debris.spawn(wx, (body.y || 0) + 0.6, wz, -nx * speed * 0.3, -nz * speed * 0.3, n, colour, depth > 0.12);
     return depth;
   }
@@ -322,9 +322,9 @@ export class CrashSystem {
       const L = s.model && s.model.lamps;
       if (L && s.driver) { L.tail.emissiveIntensity = on ? 3.2 : 0.3; L.head.emissiveIntensity = on ? 1.4 : 0.15; }
       // fumo dal cofano se il davanti e' sfondato
-      if (s.def && s.frontDmg > 0.15 && G.fx && G.fx.puff && Math.random() < dt * 6) {
+      if (s.def && s.frontDmg > 0.22 && G.fx && G.fx.puff && Math.random() < dt * 1.2) {
         const f = s.box.halfL * 0.75;
-        G.fx.puff(s.x + Math.sin(s.h) * f, s.y + 0.9, s.z + Math.cos(s.h) * f, 0.3, 0.3, Math.min(1, s.frontDmg * 2));
+        G.fx.puff(s.x + Math.sin(s.h) * f, s.y + 0.9, s.z + Math.cos(s.h) * f, 0.3, 0.3, Math.min(0.6, s.frontDmg * 1.2));
       }
       // sparisce dopo un po', quando il giocatore e' lontano
       if (!s.parkedOwn && s.t > 50 && Math.hypot(s.x - pv.x, s.z - pv.z) > 140) { this.removeStatic(s); continue; }

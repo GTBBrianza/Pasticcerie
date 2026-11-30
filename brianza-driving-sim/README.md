@@ -961,9 +961,9 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
   - Brezza con il sereno, vento forte con nuvole e pioggia; la direzione gira piano.
 - **Uccelli**: stormi che volano sopra la città, virano, battono le ali e ogni tanto planano.
   - Di più al mattino e verso sera, nessuno di notte o con la pioggia forte.
-- **Pulviscolo** che brilla nel sole attorno a te (non con la pioggia).
-- **Foglie d'autunno** che cadono vicino agli alberi a zig-zag girando, spinte dal vento; restano un
-  po' a terra.
+- Pulviscolo e foglie che cadevano sono stati tolti: sembravano coriandoli.
+- **Fumo più leggero**: le gomme fumano solo in derapata vera, sgommata o frenata al limite (circa un
+  terzo di prima, più trasparente). Il motore fuma solo con il muso schiacciato oltre 22 cm, e poco.
 - **Telecamera viva**:
   - l'inquadratura si allarga con la velocità (fino a +13° a 210 km/h), di più scattando a piedi;
   - accelerando la telecamera resta un po' indietro, frenando si avvicina;
@@ -1010,10 +1010,10 @@ L'auto resta un corpo rigido. La deformazione è del disegno, calcolata dall'ene
 - **Danni meccanici**:
   - muso schiacciato oltre 12 cm: si perde potenza, fino a -65% (radiatore e motore);
   - una ruota anteriore colpita resta storta e l'auto **tira da un lato**;
-  - fumo dal cofano.
+  - fumo leggero dal cofano (oltre 22 cm).
   - **R** (rimesso in strada dal carro attrezzi) **ripara** carrozzeria e motore.
-- **Detriti e vetri**: pezzi di plastica, vernice dello stesso colore dell'auto e vetri (sopra i 12 cm
-  di schiacciamento) volano, rimbalzano e restano sull'asfalto circa 40 s.
+- **Detriti e vetri**: pochi pezzi, quasi tutti di plastica scura, qualcuno del colore dell'auto, e vetri
+  (sopra i 12 cm di schiacciamento). Volano, rimbalzano e restano sull'asfalto circa 15 s.
 - **Suono e scossone**: botta sorda, lamiera che si accartoccia, vetri; la telecamera trema in
   proporzione al colpo.
 - **Volanti**: anche loro si ammaccano e perdono potenza.
