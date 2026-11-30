@@ -114,6 +114,7 @@ l'aereo e il navigatore indica la destinazione in linea d'aria.
 | M | mappa completa, ricerca, destinazione, teletrasporto |
 | N | mostra/nasconde la minimappa |
 | H | fari (si accendono da soli di notte) |
+| X | controllo di stabilità acceso/spento (spento: derapate libere) |
 | F | scendi dall'auto / sali sul veicolo più vicino |
 | E | clacson |
 | mouse (trascina) | ruota la telecamera |
@@ -937,11 +938,62 @@ lo stesso codice che prima girava nel browser all'avvio) e scrive i file sopra. 
 più grandi (tutta la Lombardia) il collo di bottiglia diventa la pipeline Python, che tiene ancora
 tutta l'area in memoria; il gioco invece non cambia.
 
+## Fisica: sospensioni per ruota
+
+La fisica dell'auto (`src/vehicle.js`) segue l'idea dei "raycast vehicle" dei giochi (cannon-es,
+Rapier, nordschleife-racer): ogni ruota sonda il suolo sotto di sé e fa da molla e ammortizzatore.
+È scritta per il gioco, sopra il calcolo del suolo che il gioco ha già (strade, terreno, isole delle
+rotatorie), quindi senza un motore fisico esterno e senza forme solide per tutta la mappa.
+- **Sospensioni**:
+  - circa 1,6 Hz, smorzamento circa il 45% del critico, corsa 12 cm e tampone di fine corsa;
+  - molle più rigide sull'asse più carico, così da ferma l'auto sta in piano;
+  - l'impronta della gomma sente un gradino un po' prima, quindi i gradini diventano rampe corte;
+  - la velocità di compressione è limitata (niente lanci dagli scalini del suolo).
+- **Scocca** con sobbalzo, beccheggio e rollio propri: i carichi sulle ruote, quindi l'aderenza,
+  vengono dalle molle.
+  - In frenata si abbassa davanti (circa 2-3° da 100 km/h) e in accelerazione si siede dietro.
+  - In curva si inclina (circa 4° a 60 km/h).
+  - Su cordoli, dossi e isole sobbalza: un cordolo di 15 cm a 50 km/h solleva l'auto senza
+    staccarla.
+- **Voli**: se il suolo sparisce (bordo di un dosso, scalino alto, rampa) l'auto vola, gira su se
+  stessa in aria e atterra; l'atterraggio pesante conta come urto. Niente ribaltamenti a terra.
+- **Urti da corpo rigido**: impulso nel punto di contatto (tre cerchi lungo la scocca) con la
+  rotazione dell'auto.
+  - Un colpo d'angolo la fa girare; uno pieno la ferma e la rimanda indietro un poco.
+  - Strisciando su un muro si continua a scorrere, frenati dall'attrito.
+- Motore, cambio, gomme, controllo di trazione e di stabilità sono quelli di prima.
+- Prove su suolo piatto (`Vehicle` con un suv da 1,3 t):
+
+  | prova | risultato |
+  |---|---|
+  | 0-100 km/h | 6,8 s |
+  | frenata da 100 km/h | 32,5 m |
+  | beccheggio in frenata | -2,3° |
+  | rollio a 60 km/h in curva | 4,2° |
+  | cordolo di 15 cm a 50 km/h | sobbalzo di 14 cm |
+  | urto frontale a 91 km/h | rimbalzo a 7 km/h |
+
+**Piloti riallenati sulla nuova fisica** (affinamento DAgger dalle reti di prima, circa 20 minuti):
+
+| rete | arrivi | urti/km | velocità media |
+|---|---|---|---|
+| inseguimento delle volanti (circa 100 km, voluta 109 km/h) | 76% (come il maestro) | 0,15 | 60 km/h |
+| guida (pilota automatico e volanti fuori inseguimento, circa 64 km) | 86% (maestro 83%) | 0,08 | 40 km/h |
+
+Nel gioco:
+- **Inseguimento a 5 stelle** (tu a 110 km/h, 4 fughe a Seregno): le volanti con la rete sono
+  entro 75 m nel 49% del tempo, a 246 m in media, con 2 urti. Con la guida di prima: 48%, 285 m,
+  8 urti.
+- **Avvicinamento al giocatore fermo**: 7 volanti su 9 arrivano in circa 23 s di mediana (guida di
+  prima: 9 su 9 in circa 45 s). Quelle che mancano sono già a pochi metri, nella fase finale di
+  avvicinamento, che resta quella scritta a mano.
+
 ## Guidabilità e guardrail
 
 - **Controllo di stabilità (ESC)** come quello vero: confronta la rotazione dell'auto con quella
   chiesta dallo sterzo (entro il limite d'aderenza) e, se la coda parte, la riporta in traiettoria e
-  smorza la deriva; il controsterzo funziona. Si spegne tenendo il freno a mano (derapate).
+  smorza la deriva; il controsterzo funziona. Si spegne tenendo il freno a mano (derapate) o del
+  tutto con il tasto **X**.
 - **Controllo di trazione**: la spinta si ferma al limite dell'aderenza, le ruote motrici non
   pattinano e non perdono tenuta in curva (la moto da 150 kW su 280 kg pattinava sempre e partiva
   di coda). Col freno a mano tirato si spegne anche questo.
