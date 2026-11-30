@@ -109,11 +109,13 @@ async function boot() {
   setLoad(0.92, 'Auto'); await pause();
   // stile grafico: deciso all'avvio (l'ultimo scelto, altrimenti lo stilizzato); le auto cartoon si
   // caricano al posto di quelle vere. Cambiarlo nel menu ricarica la pagina.
-  let st = null; try { st = localStorage.getItem('bds_style'); } catch (e) { /* niente memoria */ }
-  G.style = STYLES[st] ? st : 'soft';
+  // (dalla versione con lo stile "Animazione 3D" si riparte da quello, anche se prima era lo stilizzato)
+  let st = null; try { st = localStorage.getItem('bds_style'); if (!localStorage.getItem('bds_style2')) { st = 'anim'; localStorage.setItem('bds_style2', '1'); localStorage.setItem('bds_style', st); } } catch (e) { /* niente memoria */ }
+  G.style = STYLES[st] ? st : 'anim';
+  G.soft = G.style === 'soft' || G.style === 'anim';      // famiglia stilizzata: personaggi, auto e prati cartoon
   const sel = $('gstyle'); sel.value = G.style;
   sel.onchange = () => { try { localStorage.setItem('bds_style', sel.value); } catch (e) { /* niente memoria */ } location.reload(); };
-  if (G.style === 'soft') { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; FLEET_STYLE.toy = true; }
+  if (G.soft) { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; FLEET_STYLE.toy = true; }
   await loadRealFleet((d, n) => setLoad(0.92 + d / n * 0.08, `Auto: ${d} di ${n} modelli`));
   setLoad(1, 'Pronto');
   clearInterval(BOOT.timer);
@@ -201,13 +203,13 @@ function ensureGame() {
   const canvas = $('game');
   const q = QUALITY[$('quality').value] || QUALITY.mid;
   // stile grafico (src/style.js): cambia gli shader della luce prima che si compili qualunque materiale
-  G.style = G.style || 'soft';
+  G.style = G.style || 'anim'; if (G.soft === undefined) G.soft = G.style === 'soft' || G.style === 'anim';
   const ST = STYLES[G.style];
   applyStyleShaders(G.style);
   if (ST.photo === false) PHOTO.on = false;
-  G.terrain.style = G.style;
-  CROWD_STYLE.vivid = G.style === 'soft';
-  BSTYLE.soft = G.style === 'soft';
+  G.terrain.style = G.soft ? 'soft' : G.style;
+  CROWD_STYLE.vivid = G.soft;
+  BSTYLE.soft = G.soft;
   G.settings = { ...q };
   G.roads.pbr = !!q.bloom && ST.photo !== false;   // strade con materiali fisici (qualita' media e alta, stile realistico)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -224,7 +226,7 @@ function ensureGame() {
   G.sky = new Sky(scene, G.meta.proj.lat0);
   G.world = new World(scene, G.meta, G.terrain, G.roads, G.settings);
   // alberi vicini con i modelli veri (qualita' media e alta)
-  G.world.vegetation.soft = G.style === 'soft';
+  G.world.vegetation.soft = G.soft;
   if (q.bloom) G.world.vegetation.enableNear(scene, q.ao === 'full' ? 160 : 110, q.ao === 'full' ? 900 : 550);
   G.fx = new DriveFX(scene);
   G.weather = new Weather(scene);
@@ -247,10 +249,10 @@ function ensureGame() {
   G.peds = new Pedestrians(G.world);
   G.weapons = new Weapons(G);
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
-  G.playerModel = G.style === 'soft' ? new StylePlayer(G) : new PlayerModel(G);
-  if (G.style === 'soft') G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
+  G.playerModel = G.soft ? new StylePlayer(G) : new PlayerModel(G);
+  if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
   // prati con l'erba vera attorno alla telecamera (stilizzato, qualita' media e alta; src/grass.js)
-  if (G.style === 'soft' && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 60, density: 3.2, cap: 32000 } : { radius: 45, density: 2.4, cap: 17000 });
+  if (G.soft && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 60, density: 3.2, cap: 32000 } : { radius: 45, density: 2.4, cap: 17000 });
   G.peds.setTarget(q.peds);
   G.peds.onHit = (p, speed, t) => { if (t.player) infraction('ped'); };
   scene.add(G.peds.group);
@@ -1304,7 +1306,7 @@ function loop(now) {
   // riflessi: mappa d'ambiente dal cielo (ora e meteo); in galleria quasi spenta
   const envT = G.envMap.update(dt, G.sky, G.weather);
   if (envT) G.scene.environment = envT;
-  G.scene.environmentIntensity = (1 - 0.85 * G.tunnelK) * (G.style === 'soft' ? 0.55 : 1);   // stilizzato: riflessi meno realistici
+  G.scene.environmentIntensity = (1 - 0.85 * G.tunnelK) * (G.soft ? 0.55 : 1);   // stilizzato: riflessi meno realistici
   const wk = 1 - 0.4 * G.weather.wet, RM = G.roads.materials();
   ROAD_WET.value = G.weather.wet;
   if (Math.abs((G.wetK || 1) - wk) > 0.005) { G.wetK = wk; for (const k of ['road', 'stone', 'path', 'walk']) { RM[k].color.setScalar(wk); RM[k].envMapIntensity = 0.55 - 0.15 * G.weather.wet; } }

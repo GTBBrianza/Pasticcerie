@@ -30,11 +30,11 @@ class AOPass extends GTAOPass {
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
 const CombineShader = {
-  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, aoK: { value: 0 }, cameraNear: { value: 0.5 }, cameraFar: { value: 5000 }, aoFar: { value: 320 }, outline: { value: 0 }, resolution: { value: new THREE.Vector2(1, 1) } },
+  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, aoK: { value: 0 }, cameraNear: { value: 0.5 }, cameraFar: { value: 5000 }, aoFar: { value: 320 }, outline: { value: 0 }, resolution: { value: new THREE.Vector2(1, 1) }, dof: { value: 0 }, aoTint: { value: new THREE.Vector3(0, 0, 0) } },
   vertexShader: VERT,
   fragmentShader: `#include <packing>
     uniform sampler2D tDiffuse; uniform sampler2D tAO; uniform sampler2D tDepth;
-    uniform float aoK; uniform float cameraNear; uniform float cameraFar; uniform float aoFar; uniform float outline; uniform vec2 resolution; varying vec2 vUv;
+    uniform float aoK; uniform float cameraNear; uniform float cameraFar; uniform float aoFar; uniform float outline; uniform vec2 resolution; uniform float dof; uniform vec3 aoTint; varying vec2 vUv;
     // inverso della distanza: varia in modo lineare sullo schermo lungo un piano, quindi la sua
     // derivata seconda e' zero sulle superfici piane e grande sui bordi degli oggetti e sugli spigoli
     float invZ(vec2 uv) { float d = texture2D(tDepth, uv).x; return d >= 1.0 ? 0.0 : -1.0 / perspectiveDepthToViewZ(d, cameraNear, cameraFar); }
@@ -42,6 +42,24 @@ const CombineShader = {
       vec4 c = texture2D(tDiffuse, vUv);
       if (any(isnan(c)) || any(isinf(c)) || !(c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 && c.r < 1e5 && c.g < 1e5 && c.b < 1e5)) c = vec4(0.0, 0.0, 0.0, 1.0);
       vec3 col = min(c.rgb, vec3(64.0));
+      // profondita' di campo leggera (stile film d'animazione): lo sfondo lontano si ammorbidisce
+      if (dof > 0.0) {
+        float d0 = texture2D(tDepth, vUv).x;
+        float dist0 = d0 >= 1.0 ? 1e5 : -perspectiveDepthToViewZ(d0, cameraNear, cameraFar);
+        float r = dof * smoothstep(180.0, 1400.0, dist0);
+        if (r > 0.25) {
+          vec3 acc = col; float wsum = 1.0;
+          for (int i = 0; i < 8; i++) {
+            float a = float(i) * 0.7854 + 0.39;
+            vec2 o = vec2(cos(a), sin(a)) * r / resolution;
+            vec3 sc = min(texture2D(tDiffuse, vUv + o).rgb, vec3(64.0));
+            float ds = texture2D(tDepth, vUv + o).x;
+            float w = ds >= d0 - 0.0005 ? 1.0 : 0.25;      // i vicini non si spalmano sullo sfondo
+            acc += sc * w; wsum += w;
+          }
+          col = acc / wsum;
+        }
+      }
       if (aoK < 0.0) { gl_FragColor = vec4(vec3(pow(texture2D(tAO, vUv).r, 1.8)), 1.0); return; }   // prova: solo occlusione
       if (aoK > 0.0) {
         float d = texture2D(tDepth, vUv).x;
@@ -49,7 +67,8 @@ const CombineShader = {
           float dist = -perspectiveDepthToViewZ(d, cameraNear, cameraFar);
           float fade = 1.0 - smoothstep(aoFar * 0.35, aoFar, dist);
           float ao = pow(clamp(texture2D(tAO, vUv).r, 0.0, 1.0), 1.8);
-          col *= mix(1.0, ao, aoK * fade);
+          // occlusione colorata: nelle pieghe non nero ma un viola-blu (aoTint, 0 = grigio)
+          col *= mix(vec3(1.0), vec3(ao) + (1.0 - ao) * aoTint, aoK * fade);
         }
       }
       // contorni (stile cartoon): sagome e spigoli, piu' sottili e chiari in lontananza
@@ -71,10 +90,10 @@ const CombineShader = {
 const FinalShader = {
   uniforms: {
     tDiffuse: { value: null }, exposure: { value: 1.2 }, wb: { value: new THREE.Vector3(1, 1, 1) },
-    saturation: { value: 1.08 }, contrast: { value: 0.12 }, vignette: { value: 0.22 }, lift: { value: new THREE.Vector3(0, 0, 0) }, time: { value: 0 },
+    saturation: { value: 1.08 }, contrast: { value: 0.12 }, vignette: { value: 0.22 }, lift: { value: new THREE.Vector3(0, 0, 0) }, time: { value: 0 }, split: { value: 0 },
   },
   vertexShader: VERT,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure; uniform vec3 wb; uniform float saturation; uniform float contrast; uniform float vignette; uniform vec3 lift; uniform float time; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float exposure; uniform vec3 wb; uniform float saturation; uniform float contrast; uniform float vignette; uniform vec3 lift; uniform float time; uniform float split; varying vec2 vUv;
     vec3 RRTAndODTFit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
     vec3 aces(vec3 color) {
       const mat3 IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
@@ -92,6 +111,8 @@ const FinalShader = {
       // contrasto: curva a S morbida attorno al grigio medio; ombre appena sollevate/colorate
       c = mix(c, c * c * (3.0 - 2.0 * c), contrast);
       c = c + lift * (1.0 - c);
+      // separazione dei toni da film: ombre verso il blu, luci verso il caldo
+      if (split > 0.0) { float L = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= mix(vec3(1.0) + split * vec3(-0.05, -0.01, 0.07), vec3(1.0) + split * vec3(0.05, 0.01, -0.06), smoothstep(0.15, 0.75, L)); }
       vec2 q = vUv - 0.5; c *= 1.0 - vignette * smoothstep(0.25, 0.95, dot(q, q) * 2.2);
       c += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
       gl_FragColor = vec4(c, 1.0);
@@ -143,6 +164,7 @@ export class Post {
     const U = this.final.uniforms, n = sky.night;
     U.exposure.value = look.exposure;
     U.wb.value.copy(look.wb); U.saturation.value = look.saturation; U.contrast.value = look.contrast; U.lift.value.copy(look.lift);
+    U.split.value = look.split || 0;
     U.vignette.value = look.vignette; U.time.value = (U.time.value + dt) % 100;
     // il bagliore lavora prima dell'esposizione: la soglia segue l'esposizione (stessa luminosita' a schermo)
     const ex = Math.max(0.3, look.exposure);
@@ -153,6 +175,8 @@ export class Post {
     C.tDepth.value = rb.depthTexture;
     C.cameraNear.value = this.camera.near; C.cameraFar.value = this.camera.far;
     C.outline.value = this.outline || 0;
+    C.dof.value = (look.dof || 0) * Math.max(1, rb.height / 900);
+    if (look.aoTint) C.aoTint.value.copy(look.aoTint); else C.aoTint.value.set(0, 0, 0);
     C.resolution.value.set(rb.width, rb.height);
     C.aoK.value = this.debugAO ? -1 : this.aoOn ? this.aoK * look.ao : 0;
     if (this.ao) {

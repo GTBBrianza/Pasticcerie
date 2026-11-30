@@ -433,10 +433,24 @@ Le isole delle rotatorie e delle rotonde non sono più un muro: ci si sale sopra
 - Prova: un'auto a 35 km/h attraversa dritta un'isola di 9 m di raggio a Seregno senza urti
   sull'isola.
 
-## Stile grafico: realistico, cartoon, stilizzato
+## Stile grafico: animazione 3D, stilizzato, realistico, cartoon
 
-Nel menu iniziale, **Stile grafico** (`src/style.js`). Lo **stilizzato è lo stile predefinito**. La
-scelta si ricorda e cambiarla ricarica la pagina, perché auto e shader si preparano all'avvio.
+Nel menu iniziale, **Stile grafico** (`src/style.js`). Lo stile predefinito è **Animazione 3D**: chi
+aveva scelto lo stilizzato riparte da questo una volta, poi la scelta si ricorda. Cambiarlo ricarica
+la pagina, perché auto e shader si preparano all'avvio.
+
+**Animazione 3D** (come un film d'animazione): parte dallo stilizzato (stessi personaggi, auto
+giocattolo, prati, colori pastello) e aggiunge la luce e il colore dei film in computer grafica.
+- **Luce che avvolge** gli oggetti, con il **passaggio tra luce e ombra che si scalda** (arancio-rosato,
+  come la luce che filtra nella materia), un bordo luminoso in controluce più marcato.
+- **Rimbalzo caldo dal suolo** e **cielo che riempie le ombre**. Il sole è un po' più forte, così le ombre
+  restano leggibili ma non nere.
+- **Pieghe e angoli viola-blu**: l'occlusione ambientale è colorata invece che grigia.
+- **Toni separati da film**: ombre verso il blu, luci verso il caldo. Colori meno "neon", contrasto morbido.
+- **Foschia lavanda in lontananza**, che separa i piani come negli sfondi dipinti.
+- **Profondità di campo leggera**: lo sfondo oltre ~200 m si ammorbidisce, senza spalmare gli oggetti
+  vicini sullo sfondo.
+- **Bagliore morbido** su sole e luci.
 
 **Stilizzato, ovunque**:
 - **Personaggi** (`src/people3d.js`, `tools/import-people.mjs`): il giocatore a piedi e i pedoni vicini
@@ -937,6 +951,50 @@ navigatore si costruisce senza tabelle di id e il grafo del percorso in due pass
 lo stesso codice che prima girava nel browser all'avvio) e scrive i file sopra. Per mappe molto
 più grandi (tutta la Lombardia) il collo di bottiglia diventa la pipeline Python, che tiene ancora
 tutta l'area in memoria; il gioco invece non cambia.
+
+## Incidenti: urti tra auto, carrozzerie che si deformano, relitti
+
+Idee prese da progetti aperti su GitHub e riscritte da zero (`src/crash.js`):
+- **open-road** (MIT): ammaccatura come campo di spostamenti attorno al punto d'urto, con pieghe da
+  lamiera; energia per zona trasformata in danno meccanico.
+- **nodeng** e **crush-stream**: detriti che restano a terra, fumo dal cofano, auto incidentate che
+  restano in strada.
+- **Rigs of Rods**: la lamiera ha una soglia (sotto non resta il segno) e un limite (l'abitacolo).
+
+L'auto resta un corpo rigido. La deformazione è del disegno, calcolata dall'energia dell'urto.
+
+- **Urti a due corpi**: un'auto del traffico, un'auto parcheggiata o un relitto non sono più muri. Nel
+  punto di contatto l'impulso si divide secondo le masse (utilitaria 1.250 kg, station wagon 1.500,
+  furgone 2.300, autobus 12.000), con la rotazione e l'attrito lungo il contatto.
+  - Tamponando a 50 km/h in più un'auto che va a 40 km/h, lei viene spinta avanti e si gira.
+  - Contro un autobus si rimbalza e lui quasi non si sposta.
+- **Relitti**: un'auto del traffico (o parcheggiata) colpita forte esce dalla corsia e diventa un corpo
+  libero.
+  - Scivola di lato con l'attrito delle gomme, mentre chi guidava frena.
+  - Urta muri, alberi e altre auto: i **tamponamenti a catena** sono possibili.
+  - Chi guidava accende le **quattro frecce**; con il davanti sfondato esce fumo dal cofano.
+  - Il traffico dietro si ferma. Dopo circa 50 s, quando sei lontano, il relitto viene portato via
+    (al massimo 8 relitti alla volta).
+- **Carrozzerie che si deformano** (giocatore, volanti, relitti): ogni urto lascia un'ammaccatura dove è
+  avvenuto.
+  - Profondità: energia oltre la soglia del paraurti (2 kJ) divisa per la forza di schiacciamento.
+  - Larghezza: cresce con la forza del colpo.
+  - La lamiera fa pieghe, l'abitacolo cede meno, le gomme quasi niente, al massimo 42 cm.
+  - Misure nel gioco (60 km/h di lato su un'auto: muso dentro 45 cm; 80 km/h contro un'auto a
+    40 km/h: 33 cm).
+  - Le ammaccature restano anche quando il modello dettagliato sostituisce quello provvisorio.
+- **Danni meccanici**:
+  - muso schiacciato oltre 12 cm: si perde potenza, fino a -65% (radiatore e motore);
+  - una ruota anteriore colpita resta storta e l'auto **tira da un lato**;
+  - fumo dal cofano.
+  - **R** (rimesso in strada dal carro attrezzi) **ripara** carrozzeria e motore.
+- **Detriti e vetri**: pezzi di plastica, vernice dello stesso colore dell'auto e vetri (sopra i 12 cm
+  di schiacciamento) volano, rimbalzano e restano sull'asfalto circa 40 s.
+- **Suono e scossone**: botta sorda, lamiera che si accartoccia, vetri; la telecamera trema in
+  proporzione al colpo.
+- **Volanti**: anche loro si ammaccano e perdono potenza.
+  - Nell'inseguimento a 5 stelle la rete resta entro 75 m nel 48% del tempo (come prima).
+  - La vecchia guida di riserva (non attiva di base) ora si danneggia di più negli urti con il traffico.
 
 ## Fisica: sospensioni per ruota
 
