@@ -217,6 +217,8 @@ export class Pedestrians {
       if (p.onRoad) roadPts.push([p.x, p.z]);
       crowd.drawWalking(i, p.x, p.y, p.z, p.h, this.clock);
     }
+    // stile stilizzato: i pedoni vicini sono persone animate (src/people3d.js) al posto delle figure
+    if (this.style3d) this.style3d.sync(dt, this.peds, cx, cz, this.me, (i) => crowd.hideAt(i));
     crowd.commit();
     return roadPts;
   }

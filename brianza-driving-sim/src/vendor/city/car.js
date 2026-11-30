@@ -629,6 +629,10 @@ const FLEET_PALETTE = [
 
 // opts.variants: per tipo di veicolo (car, wagon, van, bus) le carrozzerie tra cui scegliere; ogni
 // posto della flotta ne riceve una fissa (mescolata con un hash), cosi' per strada non sono tutte uguali
+// Brianza Driving Simulator: stile stilizzato (auto cartoon di Kenney): vernice da giocattolo, vetri azzurri,
+// colori del traffico piu' vivaci
+export const FLEET_STYLE = { toy: false }
+const TOY_PALETTE = [0xf2f3f5, 0xe84a4a, 0x3f86e8, 0xf2c14e, 0x4cbf6b, 0xff8a3d, 0x8a63d2, 0x30c1c9, 0xe86aa6, 0x5b6470, 0xffffff, 0xd94335]
 export function makeCarFleet(count, opts = {}) {
   // con la mappa d'ambiente (src/envmap.js): vernice metallizzata con trasparente lucido, vetri
   // scuri che riflettono il cielo, luci che di notte si accendono (setNight)
@@ -638,6 +642,7 @@ export function makeCarFleet(count, opts = {}) {
   const glassM = new THREE.MeshPhysicalMaterial({color: 0x121a22, metalness: 0.1, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.02, side: THREE.DoubleSide, envMapIntensity: 1.5});
   const lampM = new THREE.MeshBasicMaterial({vertexColors: true});
   lampM.color.setScalar(0.85);
+  if (FLEET_STYLE.toy) { paint.metalness = 0; paint.roughness = 0.42; paint.clearcoat = 0.25; paint.envMapIntensity = 0.8; glassM.color.set(0x8fc3e6); glassM.roughness = 0.15; }
   const shadowM = shadowMat();
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const group = new THREE.Group();
@@ -749,7 +754,7 @@ export function makeCarFleet(count, opts = {}) {
     mW.makeRotationY(rotY).premultiply(slope).setPosition(x, elevation, z);
     S.body.setMatrixAt(loc, mW); if (S.trim) S.trim.setMatrixAt(loc, mW); S.glass.setMatrixAt(loc, mW); S.lamps.setMatrixAt(loc, mW);
     mOut.multiplyMatrices(mW, sm); S.shadow.setMatrixAt(loc, mOut);
-    c.set(FLEET_PALETTE[colourIndex % FLEET_PALETTE.length]);
+    c.set(FLEET_STYLE.toy ? TOY_PALETTE[colourIndex % TOY_PALETTE.length] : FLEET_PALETTE[colourIndex % FLEET_PALETTE.length]);
     S.body.setColorAt(loc, c);
 
     const fwdX = Math.sin(rotY), fwdZ = Math.cos(rotY);
@@ -1165,3 +1170,4 @@ export function registerRealBody(name, real) {
   return BODIES[name];
 }
 export const fleetPalette = FLEET_PALETTE;
+export const toyPalette = TOY_PALETTE;

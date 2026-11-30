@@ -15,6 +15,8 @@ const DRAB_PALETTE = [0x3c4350, 0x2b2f36, 0x6b6a63, 0x8f8b82, 0x574b40, 0x46533f
   0x7d3f3a, 0x2f4a45, 0x51565e]
 /** Share of the crowd in something bright. */
 const BRIGHT_SHARE = 0.34
+/** Stile stilizzato del gioco: molti piu' vestiti vivaci (impostato prima di createCrowd). */
+export const CROWD_STYLE = { vivid: false }
 /**
  * Trousers, deliberately spanning the whole range from near-black to stone.
  *
@@ -343,7 +345,7 @@ export function createCrowd(COUNT, seed = 20260919) {
       idle: 0, gait: 1, pose: createPose(), rag: null,
     }
     people.push(ped)
-    const bright = rand() < BRIGHT_SHARE
+    const bright = rand() < (CROWD_STYLE.vivid ? 0.8 : BRIGHT_SHARE)
     const shirt = bright ? pick(PED_PALETTE) : pick(DRAB_PALETTE)
     let trouser = pick(TROUSER_PALETTE)
     for (let tries = 0; tries < 10 && Math.abs(lum(trouser) - lum(shirt)) < CONTRAST; tries++) trouser = pick(TROUSER_PALETTE)

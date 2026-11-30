@@ -10,6 +10,9 @@ import { registerRealBody, contactShadowTexture } from './vendor/city/car.js';
 import { REAL_INDEX } from './realcars-data.js';
 
 export const REAL_IDS = Object.keys(REAL_INDEX);
+// cartella dei modelli: le auto vere (stile realistico) o quelle Kenney adattate (stile stilizzato,
+// tools/import-kenney.mjs); si sceglie all'avvio, prima di caricare il traffico
+export const CAR_SET = { dir: 'data/cars/', key: 'car_' };
 const loader = new GLTFLoader();
 const heroes = new Map();     // id -> gltf scene (modello completo)
 const pendingHero = new Map();
@@ -27,7 +30,7 @@ export async function loadRealFleet(onProgress) {
   let done = 0;
   await Promise.all(REAL_IDS.map(async (id) => {
     try {
-      const scene = await parse('car_' + id + '_fleet', 'data/cars/' + id + '_fleet.js');
+      const scene = await parse(CAR_SET.key + id + '_fleet', CAR_SET.dir + id + '_fleet.js');
       const meta = carNode(scene).userData;
       const geo = {};
       for (const lod of ['fleetHi', 'fleetLo']) {
@@ -47,7 +50,7 @@ export const heroReady = (id) => heroes.has(id);
 export function loadHero(id) {
   if (heroes.has(id)) return Promise.resolve(heroes.get(id));
   if (!pendingHero.has(id)) {
-    pendingHero.set(id, parse('car_' + id, 'data/cars/' + id + '.js').then((s) => { heroes.set(id, s); return s; }).catch((e) => { console.warn('modello completo ' + id + ' non caricato', e); return null; }));
+    pendingHero.set(id, parse(CAR_SET.key + id, CAR_SET.dir + id + '.js').then((s) => { heroes.set(id, s); return s; }).catch((e) => { console.warn('modello completo ' + id + ' non caricato', e); return null; }));
   }
   return pendingHero.get(id);
 }
@@ -64,13 +67,16 @@ let shadowMatC = null;
 // costruito dalla versione "vicina" del traffico (subito disponibile).
 export function buildRealCar(spec, colour, { police = false } = {}) {
   const R = spec.real, M = R.meta, car = new THREE.Group();
-  const paint = new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
+  const toy = M.style === 'kenney';      // auto cartoon: vernice da giocattolo, vetri azzurri
+  const paint = toy ? new THREE.MeshStandardMaterial({ color: colour, metalness: 0, roughness: 0.42, envMapIntensity: 0.8 })
+    : new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
   const head = [], tail = [], rev = [];
   const full = heroes.get(R.id);
   const wheelPivots = [];
   if (full) {
     const hero = full.getObjectByName('hero').clone(true);
-    const glassM = new THREE.MeshPhysicalMaterial({ color: 0x0d1318, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.42, depthWrite: false, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
+    const glassM = toy ? new THREE.MeshStandardMaterial({ color: 0x8fc3e6, metalness: 0, roughness: 0.15, envMapIntensity: 1.2 })
+      : new THREE.MeshPhysicalMaterial({ color: 0x0d1318, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.42, depthWrite: false, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
     const cache = new Map();
     hero.traverse((o) => {
       if (!o.isMesh) return;

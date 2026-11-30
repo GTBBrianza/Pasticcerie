@@ -422,7 +422,45 @@ Con qualità **media** e **alta** (la bassa resta com'era, per i PC datati):
 
 ## Stile grafico: realistico, cartoon, stilizzato
 
-Nel menu iniziale, **Stile grafico** (qualità media e alta; `src/style.js`):
+Nel menu iniziale, **Stile grafico** (`src/style.js`). Lo **stilizzato è lo stile predefinito**. La
+scelta si ricorda e cambiarla ricarica la pagina, perché auto e shader si preparano all'avvio.
+
+**Stilizzato, ovunque**:
+- **Personaggi** (`src/people3d.js`, `tools/import-people.mjs`): il giocatore a piedi e i pedoni vicini
+  (fino a 24 entro ~60 m) sono le persone vestite dell'"Ultimate Animated Character Pack" di
+  **Quaternius** (CC0).
+  - 16 modelli: casual, completo, operai, cuochi, medici, anziani eleganti.
+  - Testa grande da cartone, pelle e capelli vari per persona.
+  - Animazioni:
+    - camminata, corsa e scatto, a velocità adattata perché i piedi non scivolino;
+    - salto e capriola;
+    - con l'arma le gambe seguono il passo e il busto tiene la mira, piegato in su o in giù; lo
+      sparo è un gesto apposta.
+  - I pedoni lontani restano figure leggere, ma vestite in colori vivaci.
+  - Le animazioni stanno una volta sola, nel primo modello (1,6 MB per tutti e 16).
+- **Auto** (`tools/import-kenney.mjs`, `data/cars_soft/`): "Car Kit" di **Kenney** (CC0).
+  - Ogni auto del gioco tiene scheda tecnica e misure e prende il modello cartoon più simile
+    (berlina, SUV, furgone, pick-up), girato e portato alle sue misure.
+  - Ruote con perno, fanali che si accendono e polizia come prima.
+  - Vernice da giocattolo, vetri azzurri, traffico in colori vivaci.
+- **Prati veri** (`src/grass.js`): ciuffi d'erba attorno alla telecamera.
+  - Raggio e densità: 45 m e ~2,4 ciuffi/m² in qualità media, 60 m e ~3,2 in alta.
+  - Solo dove la mappa del suolo dice prato, parco, giardino, aiuola, campo sportivo, pascolo o
+    campo; mai su strade e marciapiedi.
+  - Un solo disegno per migliaia di ciuffi; il suolo è diviso in celle da 6 m, calcolate una volta e
+    riusate.
+  - Colore dalla base scura alla punta chiara, tinta per tipo di prato.
+  - Luce appiattita verso l'alto (niente sfarfallio), ombre del sole, controluce.
+  - Raffiche di vento che scorrono sul prato.
+  - Al bordo del raggio i fili si abbassano fino a sparire.
+  - Idee prese da due progetti open source di erba stilizzata per three.js (three-stylized e
+    threejs-grass-water-shaders, MIT), riscritte per il gioco.
+  - Più lontano, i prati del suolo hanno macchie di due verdi e tinte più profonde, vicine a quelle
+    dei fili.
+- **Qualità bassa**: stessi colori, cielo, palazzi, personaggi e auto, senza erba vera e senza
+  post-produzione.
+
+Gli altri stili:
 
 - **Realistico**: com'era (foto CC0 su facciate e strade, luce fisica).
 - **Stilizzato** (colori vivi, luce morbida, nello spirito dei giochi d'azione cartoon moderni):
@@ -449,7 +487,7 @@ Nel menu iniziale, **Stile grafico** (qualità media e alta; `src/style.js`):
   dell'inverso della distanza è zero sui piani e grande sui bordi), luce a due fasce, colori pieni.
 
 Gli shader della luce si cambiano una volta sola, all'avvio, prima che si compilino i materiali.
-Per cambiare stile si ricarica la pagina (F5) e lo si sceglie nel menu.
+Per cambiare stile basta sceglierlo nel menu: la pagina si ricarica da sola e lo ricorda.
 
 ## Stile open world
 
@@ -1104,6 +1142,9 @@ npm run watch
 
 - Texture di asfalto, porfido e marciapiedi (`data/tex/road_*`) e facciate: Poly Haven, **CC0**
   (vedi `data/tex/CREDITS.md`).
+- Personaggi stilizzati (`data/char/people.js`): "Ultimate Animated Character Pack" di Quaternius, **CC0**
+  (`data/char/LICENSE-Quaternius-UACP.txt`).
+- Auto stilizzate (`data/cars_soft/`): "Car Kit" di Kenney, **CC0** (`data/cars_soft/CREDITS.md`).
 - Alberi vicini (`data/veg/trees.js`): "Ultimate Nature Pack" di Quaternius, **CC0**
   (`data/veg/LICENSE-Quaternius-Nature.txt`).
 

@@ -171,7 +171,13 @@ export class Terrain {
     const grain = soft ? '0.93 + 0.1 * d1 + 0.08 * (d2 - 0.5)' : '0.72 + 0.32 * d1 + 0.22 * (d2 - 0.5)';
     const vivid = soft ? `float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb = max(mix(vec3(lum), diffuseColor.rgb, 1.28), 0.0) * 1.03;
-          diffuseColor.r = min(diffuseColor.r, max(diffuseColor.g * 1.15, lum * 1.1));   // niente campi arancio` : '';
+          diffuseColor.r = min(diffuseColor.r, max(diffuseColor.g * 1.15, lum * 1.1));   // niente campi arancio
+          // prati: macchie di due verdi (zolle e ombre delle nuvole basse) e sfumature morbide
+          float greenK = smoothstep(0.01, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
+          float gm = texture2D(detailMap, vWPos.xz * 0.031).g * 0.6 + texture2D(detailMap, vWPos.xz * 0.0071 + 0.3).r * 0.4;
+          diffuseColor.rgb *= 1.0 + greenK * (smoothstep(0.38, 0.62, gm) - 0.5) * 0.28;
+          // verdi meno fluo: piu' profondi e un po' gialli, come l'erba dei ciuffi
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.34, 0.06) * (0.75 + 0.6 * gm), greenK * 0.75);` : '';
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.detailMap = { value: detailTex };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying float vUp;')

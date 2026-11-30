@@ -5,7 +5,7 @@ import { RoadNetwork, CLS } from './roads.js';
 import { World } from './world.js';
 import { Sky } from './sky.js';
 import { CARS, buildCarModel, drawCluster, stripLights } from './cars.js';
-import { loadRealFleet, loadHero, realCredits } from './realcars.js';
+import { loadRealFleet, loadHero, realCredits, CAR_SET } from './realcars.js';
 import { Weapons } from './weapons.js';
 import { PlayerModel } from './player3d.js';
 import { DriveEnv, OBS_N } from './agent/env.js';
@@ -23,12 +23,15 @@ import { EngineAudio } from './audio.js';
 import { Pedestrians } from './pedestrians.js';
 import { signalState } from './signs.js';
 import { NT } from './roads.js';
-import { fleetPalette } from './vendor/city/car.js';
+import { fleetPalette, FLEET_STYLE } from './vendor/city/car.js';
 import { Post } from './post.js';
 import { updateFog } from './fog.js';
 import { ROAD_WET } from './roads.js';
 import { STYLES, applyStyleShaders, stylizeLook, stylizeSky } from './style.js';
 import { PHOTO, BSTYLE } from './buildings.js';
+import { StylePlayer, StyleCrowd } from './people3d.js';
+import { GrassField } from './grass.js';
+import { CROWD_STYLE } from './vendor/city/figure.js';
 import { DriveFX } from './effects.js';
 import { Weather, WEATHER } from './weather.js';
 import { Police, SPEC as POLICE_SPEC } from './police.js';
@@ -103,6 +106,13 @@ async function boot() {
   setLoad(0.9, 'Preparazione del navigatore'); await pause();
   G.router = new Router(G.net);
   setLoad(0.92, 'Auto'); await pause();
+  // stile grafico: deciso all'avvio (l'ultimo scelto, altrimenti lo stilizzato); le auto cartoon si
+  // caricano al posto di quelle vere. Cambiarlo nel menu ricarica la pagina.
+  let st = null; try { st = localStorage.getItem('bds_style'); } catch (e) { /* niente memoria */ }
+  G.style = STYLES[st] ? st : 'soft';
+  const sel = $('gstyle'); sel.value = G.style;
+  sel.onchange = () => { try { localStorage.setItem('bds_style', sel.value); } catch (e) { /* niente memoria */ } location.reload(); };
+  if (G.style === 'soft') { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; FLEET_STYLE.toy = true; }
   await loadRealFleet((d, n) => setLoad(0.92 + d / n * 0.08, `Auto: ${d} di ${n} modelli`));
   setLoad(1, 'Pronto');
   clearInterval(BOOT.timer);
@@ -190,11 +200,12 @@ function ensureGame() {
   const canvas = $('game');
   const q = QUALITY[$('quality').value] || QUALITY.mid;
   // stile grafico (src/style.js): cambia gli shader della luce prima che si compili qualunque materiale
-  G.style = STYLES[$('gstyle').value] ? $('gstyle').value : 'real';
+  G.style = G.style || 'soft';
   const ST = STYLES[G.style];
   applyStyleShaders(G.style);
   if (ST.photo === false) PHOTO.on = false;
   G.terrain.style = G.style;
+  CROWD_STYLE.vivid = G.style === 'soft';
   BSTYLE.soft = G.style === 'soft';
   G.settings = { ...q };
   G.roads.pbr = !!q.bloom && ST.photo !== false;   // strade con materiali fisici (qualita' media e alta, stile realistico)
@@ -232,7 +243,11 @@ function ensureGame() {
   scene.add(G.traffic.group);
   G.peds = new Pedestrians(G.world);
   G.weapons = new Weapons(G);
-  G.playerModel = new PlayerModel(G);      // manichino animato di Quaternius (si carica in sottofondo)
+  // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
+  G.playerModel = G.style === 'soft' ? new StylePlayer(G) : new PlayerModel(G);
+  if (G.style === 'soft') G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
+  // prati con l'erba vera attorno alla telecamera (stilizzato, qualita' media e alta; src/grass.js)
+  if (G.style === 'soft' && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 60, density: 3.2, cap: 32000 } : { radius: 45, density: 2.4, cap: 17000 });
   G.peds.setTarget(q.peds);
   G.peds.onHit = (p, speed, t) => { if (t.player) infraction('ped'); };
   scene.add(G.peds.group);
@@ -1269,6 +1284,7 @@ function loop(now) {
   if (G.tunnelK > 0.01) { G.sky.sun.intensity *= 1 - 0.92 * G.tunnelK; G.sky.hemi.intensity *= 1 - 0.6 * G.tunnelK; G.scene.fog.color.multiplyScalar(1 - 0.88 * G.tunnelK); }
   G.world.updateWater(now / 1000, G.scene.fog.color);
   G.world.vegetation.updateNear(dt, G.camera.position, G.world.tiles);
+  if (G.grass) G.grass.update(dt, G.camera.position, G.sky, G.weather ? G.weather.cur.over : 0);
   updateFog(G.sky, G.camera.position.y - G.terrain.height(G.camera.position.x, G.camera.position.z), G.weather.wet, G.weather.cur.fog, G.tunnelK);
   autoQuality(frame);
   // in quota l'aria e' piu' limpida: la foschia si allontana e si vedono i paesi vicini
