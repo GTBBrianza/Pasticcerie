@@ -1,6 +1,11 @@
-// Fisica del veicolo: modello a bicicletta con pneumatici a saturazione,
-// trasferimento di carico, motore con curva di coppia, cambio automatico,
-// resistenza aerodinamica e di rotolamento, pendenza reale del terreno.
+// Fisica del veicolo: modello a bicicletta con pneumatici a saturazione, motore con curva di coppia,
+// cambio automatico, resistenza aerodinamica e di rotolamento, controllo di stabilita'.
+// Sospensioni per ruota (idea dei "raycast vehicle" dei giochi: ogni ruota sonda il suolo sotto di se'
+// e fa da molla e ammortizzatore, vedi README): la scocca ha sobbalzo, beccheggio e rollio propri,
+// i carichi sulle ruote (e quindi l'aderenza) vengono dalle molle; su cordoli, dossi e isole delle
+// rotatorie l'auto sobbalza, in frenata si abbassa davanti, in curva si inclina; se il suolo sparisce
+// vola, gira su se stessa in aria e atterra. Gli urti sono da corpo rigido: impulso nel punto di
+// contatto, con rotazione e rimbalzo.
 const G = 9.81;
 const SKIP_IN_ROAD = /^(edificio|muro|recinzione|albero)/;
 
@@ -26,12 +31,27 @@ export class Vehicle {
     this.revHold = 0;
     this.impact = 0;
     this.slip = 0;
+    // sospensioni: frequenza propria ~1,6 Hz (auto), smorzamento ~0,45 del critico, corsa 12 cm
+    const f = spec.kind === 'bike' ? 2.0 : 1.6;
+    this.kS = this.m * (2 * Math.PI * f) ** 2 / 4;
+    this.cS = 2 * 0.45 * Math.sqrt(this.kS * this.m / 4);
+    this.c0 = this.m * G / 4 / this.kS;          // compressione statica
+    // molle piu' rigide sull'asse piu' carico: da ferma l'auto sta in piano
+    this.kW = [0, 1, 2, 3].map((i) => this.kS * 2 * (i < 2 ? this.b : this.a) / this.L);
+    this.cW = this.kW.map((k) => 2 * 0.45 * Math.sqrt(k * this.m / 4));
+    this.travel = 0.12;
+    this.Ip = this.m * (spec.wb * spec.wb + 1) / 12 * 1.3;   // inerzia in beccheggio
+    this.Ir = this.m * (spec.W * spec.W + 0.6) / 12 * 1.4;   // inerzia in rollio
+    this.bp = 0; this.br = 0; this.pr = 0; this.rr = 0;      // beccheggio e rollio della scocca, e loro velocita'
+    this.cPrev = [0, 0, 0, 0]; this.wheelLoad = [0, 0, 0, 0]; this.grounded = true;
   }
 
   place(x, z, h) {
     this.x = x; this.z = z; this.h = h; this.u = this.v = this.w = 0; this.vy = 0; this.gear = 1; this.steer = 0;
     const s = this.world.roads.surfaceAt(x, z, 1e9);
     this.y = s.h; this.surface = s;
+    this.bp = this.br = this.pr = this.rr = 0; this.cPrev = [this.c0, this.c0, this.c0, this.c0]; this.airborne = false; this.grounded = true;
+    this.pitch = this.roll = this.dynPitch = this.dynRoll = 0;
   }
 
   get speed() { return Math.hypot(this.u, this.v); }
@@ -54,6 +74,8 @@ export class Vehicle {
 
   step(dt, inp) {
     const s = this.spec, W = this.world;
+    // posa cambiata da fuori (volanti lontane fatte scorrere sul percorso, piazzamenti): si riparte da li'
+    if (this.pitch !== this.bp || this.roll !== this.br) { this.bp = this.pitch; this.br = this.roll; this.pr = this.rr = 0; this.vy = 0; this.cPrev = [this.c0, this.c0, this.c0, this.c0]; }
     // --- comandi e marcia
     let thr = inp.throttle, brk = inp.brake;
     if (this.gear > 0 && brk > 0.1 && thr < 0.05 && this.u < 0.4) {
@@ -92,19 +114,40 @@ export class Vehicle {
     if (s.drive === 'A' && !onRoad) { mu *= 1.12; crr *= 0.7; }
     mu *= (this.gripMul || 1) * (this.gripBonus || 1);   // meteo (asfalto bagnato) e gomme sportive
     this.mu = mu;
-    const hF = W.roads.surfaceAt(this.x + fx * this.a, this.z + fz * this.a, this.y + 0.5).h;
-    const hR = W.roads.surfaceAt(this.x - fx * this.b, this.z - fz * this.b, this.y + 0.5).h;
-    const slope = Math.atan2(hF - hR, this.L);
-    const tw = s.W * 0.8;
-    const hL = W.roads.surfaceAt(this.x + lx * tw / 2, this.z + lz * tw / 2, this.y + 0.5).h;
-    const hRt = W.roads.surfaceAt(this.x - lx * tw / 2, this.z - lz * tw / 2, this.y + 0.5).h;
-    const bank = Math.atan2(hL - hRt, tw);
+    // --- sospensioni: ogni ruota sonda il suolo sotto di se'
+    const tw = s.W * 0.8, hw = tw / 2;
+    const WX = [hw, -hw, hw, -hw], WZ = [this.a, this.a, -this.b, -this.b];   // sinistra, avanti
+    const g = this._g || (this._g = [0, 0, 0, 0]), Fs = this.wheelLoad;
+    let sumF = 0, mP = 0, mR = 0, deficit = -1e9, contact = 0;
+    for (let i = 0; i < 4; i++) {
+      const px = this.x + fx * WZ[i] + lx * WX[i], pz = this.z + fz * WZ[i] + lz * WX[i];
+      // impronta della gomma: il suolo un po' avanti (nel verso di marcia) conta gia', cosi' uno
+      // scalino diventa una rampa corta invece di un colpo secco
+      const ah = this.u >= 0 ? 0.3 : -0.3;
+      g[i] = Math.max(W.roads.surfaceAt(px, pz, this.y + 0.5).h, W.roads.surfaceAt(px + fx * ah, pz + fz * ah, this.y + 0.5).h);
+      const yb = this.y + this.bp * WZ[i] + this.br * WX[i];
+      // (velocita' di compressione limitata: i gradini del suolo non danno colpi all'ammortizzatore)
+      const c = g[i] - yb + this.c0, dc = Math.max(-1.2, Math.min(1.2, (c - this.cPrev[i]) / dt));
+      this.cPrev[i] = c;
+      let F = 0;
+      if (c > 0) {
+        F = Math.max(0, this.kW[i] * c + this.cW[i] * dc);
+        const over = c - this.c0 - this.travel;
+        if (over > 0) F += this.kS * 8 * over;            // tampone di fine corsa
+        contact++;
+      }
+      Fs[i] = F; sumF += F; mP += F * WZ[i]; mR += F * WX[i];
+      deficit = Math.max(deficit, c - this.c0 - this.travel - 0.06);   // oltre il tampone: la scocca non entra nel suolo
+    }
+    this.grounded = contact > 0;
+    const slope = Math.atan2((g[0] + g[1]) / 2 - (g[2] + g[3]) / 2, this.L);
+    const bank = Math.atan2((g[0] + g[2]) / 2 - (g[1] + g[3]) / 2, tw);
 
-    // --- carichi con trasferimento longitudinale
+    // --- carichi sulle ruote dalle molle (trasferimento di carico compreso)
     const Wt = this.m * G * Math.cos(slope);
-    let Nf = Wt * this.b / this.L - this.m * this.ax * this.hcg / this.L;
-    let Nr = Wt * this.a / this.L + this.m * this.ax * this.hcg / this.L;
-    Nf = Math.max(Nf, Wt * 0.25); Nr = Math.max(Nr, Wt * 0.25);    // nessun asse si scarica del tutto
+    let Nf = Fs[0] + Fs[1], Nr = Fs[2] + Fs[3];
+    if (this.grounded) { const tot = Math.max(1, Nf + Nr), k = Math.min(2.5, Math.max(0.5, tot / Wt)); Nf = Math.max(Nf, Wt * 0.22 * k); Nr = Math.max(Nr, Wt * 0.22 * k); }
+    this.airborne = !this.grounded;
     if (this.airborne) { Nf = Nr = 0; }
 
     // --- motore e cambio automatico
@@ -188,7 +231,7 @@ export class Vehicle {
     // controllo di stabilita' (ESC), come quello vero: confronta l'imbardata con quella chiesta dallo
     // sterzo (limitata dall'aderenza) e, se la coda parte (sovrasterzo) o la rotazione va oltre il
     // limite, riporta l'auto sulla traiettoria e smorza la deriva. Il controsterzo funziona.
-    if (!this.airborne && this.handbrake === 0 && Math.abs(this.u) > 4) {
+    if (!this.airborne && this.handbrake === 0 && this.esc !== false && Math.abs(this.u) > 4) {
       const au = Math.abs(this.u), wLim = 0.95 * mu * G / au;
       const wDes = Math.max(-wLim, Math.min(wLim, this.u * Math.tan(this.steer) / this.L));
       const over = Math.abs(this.w) > Math.abs(wDes) + 0.04 || Math.sign(this.w) !== Math.sign(wDes) && Math.abs(this.w) > 0.06;
@@ -220,19 +263,24 @@ export class Vehicle {
     // --- collisioni (3 cerchi lungo la scocca)
     this.collide();
 
-    // --- quota
-    const g2 = W.roads.surfaceAt(this.x, this.z, this.y, this.surface && this.surface.road ? this.surface.road.wi : -1).h;
-    if (this.airborne) {
-      this.vy -= G * dt; this.y += this.vy * dt;
-      if (this.y <= g2) { this.y = g2; this.airborne = false; this.impact = Math.max(this.impact, Math.min(1, -this.vy / 8)); this.vy = 0; }
-    } else {
-      if (this.y - g2 > 0.35 && this.y - g2 < 50) { this.airborne = true; this.vy = Math.min(this.vy, 0); }
-      else { this.vy = (g2 - this.y) / dt; this.vy = Math.max(-5, Math.min(5, this.vy)); this.y = g2; }
-    }
-    this.pitch += (slope - this.pitch) * Math.min(1, dt * 10);
-    this.roll += (bank - this.roll) * Math.min(1, dt * 10);
-    this.dynPitch += ((-this.ax * 0.006) - this.dynPitch) * Math.min(1, dt * 5);
-    this.dynRoll += ((this.ay * 0.008) - this.dynRoll) * Math.min(1, dt * 5);
+    // --- scocca: sobbalzo, beccheggio e rollio (molle + inerzia dell'accelerazione)
+    const vyPrev = this.vy;
+    this.vy += (sumF / this.m - G) * dt;
+    this.pr += (mP + this.m * this.ax * this.hcg) / this.Ip * dt;
+    this.rr += (mR + this.m * this.ay * this.hcg) / this.Ir * dt;
+    const angD = this.grounded ? 0 : Math.min(1, dt * 0.6);      // in aria gira quasi libera
+    this.pr *= 1 - angD; this.rr *= 1 - angD;
+    this.pr = Math.max(-1.5, Math.min(1.5, this.pr)); this.rr = Math.max(-1.5, Math.min(1.5, this.rr));
+    if (this.vy > 4) this.vy = 4;                                  // niente lanci dalle molle
+    this.y += this.vy * dt; this.bp += this.pr * dt; this.br += this.rr * dt;
+    // niente ribaltamenti: a terra la scocca resta entro limiti da gioco
+    const lim = this.grounded ? 0.5 : 0.9;
+    if (Math.abs(this.bp) > lim) { this.bp = Math.sign(this.bp) * lim; this.pr = 0; }
+    if (Math.abs(this.br) > lim) { this.br = Math.sign(this.br) * lim; this.rr = 0; }
+    // oltre il fine corsa (salita di un gradino, atterraggio pesante): la scocca sale sul suolo
+    if (deficit > 0) { this.y += deficit; if (this.vy < 0) { if (this.vy < -3) this.impact = Math.max(this.impact, Math.min(1, -this.vy / 8)); this.vy = 0; } }
+    if (this.grounded && vyPrev < -4 && this.vy > vyPrev) this.impact = Math.max(this.impact, Math.min(1, -vyPrev / 10));
+    this.pitch = this.bp; this.roll = this.br; this.dynPitch = 0; this.dynRoll = 0;
     this.wheelSpinAngle = (this.wheelSpinAngle || 0) + this.u / s.wheelR * dt;
   }
 
@@ -250,6 +298,7 @@ export class Vehicle {
     // della strada gli edifici restano solidi come sempre
     // (lo stesso per muri, siepi, recinzioni e alberi: dove la carreggiata dei dati li attraversa)
     const skip = this._skip || (this._skip = (ob, px, pz) => !!(ob.src && SKIP_IN_ROAD.test(ob.src) && W.roads.inCarriageway(px, pz, W.terrain, false, -0.1)));
+    const lx = Math.cos(this.h), lz = -Math.sin(this.h);
     for (const o of offs) {
       const cx = this.x + fx * o, cz = this.z + fz * o;
       let hit = under ? null : W.collision.resolveCircle(cx, cz, r, this.y, skip);
@@ -257,31 +306,38 @@ export class Vehicle {
       if (hitCar && (!hit || hitCar.depth > hit.depth)) hit = hitCar;
       if (!hit) continue;
       this.x += hit.nx * hit.depth; this.z += hit.nz * hit.depth;
-      // velocita' nel mondo
-      const lx = Math.cos(this.h), lz = -Math.sin(this.h);
+      // urto da corpo rigido nel punto di contatto (cerchio a distanza o dal baricentro, lungo l'asse):
+      // la velocita' del punto comprende la rotazione; impulso normale con un po' di rimbalzo e
+      // attrito lungo l'ostacolo. Un colpo d'angolo fa girare l'auto, uno pieno la ferma e la rimanda
+      // indietro, strisciando su un guardrail si continua a scorrere.
       let vx = fx * this.u + lx * this.v, vz = fz * this.u + lz * this.v;
-      const vn = vx * hit.nx + vz * hit.nz;
-      if (vn < 0) {
-        // urto: la componente contro l'ostacolo rimbalza poco, quella lungo l'ostacolo resta (meno
-        // l'attrito, che cresce con la violenza dell'urto). Strisciando su un guardrail o un muro si
-        // continua a scorrere invece di inchiodarsi (prima ogni contatto toglieva il 20% di tutto).
-        const tx0 = vx - vn * hit.nx, tz0 = vz - vn * hit.nz, vt = Math.hypot(tx0, tz0);
-        // attrito di Coulomb: toglie alla velocita' lungo l'ostacolo una parte dell'impulso d'urto
-        // (non una percentuale a ogni passo di calcolo, che fermava chi strisciava in un secondo)
-        const fr = vt > 1e-3 ? Math.max(0, 1 - 0.3 * 1.25 * (-vn) / vt) : 0;
-        const tx = tx0 * fr, tz = tz0 * fr;
-        vx = tx - 0.25 * vn * hit.nx; vz = tz - 0.25 * vn * hit.nz;
-        this.impact = Math.max(this.impact, Math.min(1, -vn / 12));
-        this.u = vx * fx + vz * fz; this.v = vx * lx + vz * lz;
-        // il muso si allinea un po' all'ostacolo (si scorre lungo il guardrail invece di piantarsi)
-        const along = Math.atan2(tx, tz);
-        let dh = along - this.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-        const al = Math.min(0.3, 0.08 + (-vn) * 0.03);
-        if (Math.abs(dh) < 1.2 && Math.hypot(tx, tz) > 3) this.h += dh * al;
-        else if (Math.abs(dh) > Math.PI - 1.2 && Math.hypot(tx, tz) > 3) { const d2 = dh > 0 ? dh - Math.PI : dh + Math.PI; this.h += d2 * al; }
-        this.w *= 0.5;
-        if (hitCar && hitCar.car) hitCar.car.bumped = 3;
-      }
+      const px = vx + this.w * o * lx, pz = vz + this.w * o * lz;      // velocita' del punto di contatto
+      const vn = px * hit.nx + pz * hit.nz;
+      if (vn >= 0) continue;
+      const e = 0.18, mu = 0.35;
+      const rn = o * (lx * hit.nx + lz * hit.nz);
+      const jn = -(1 + e) * vn / (1 / this.m + rn * rn / this.I);
+      let tx = px - vn * hit.nx, tz = pz - vn * hit.nz;
+      const vt = Math.hypot(tx, tz);
+      let jt = 0;
+      if (vt > 1e-3) {
+        tx /= vt; tz /= vt;
+        const rt = o * (lx * tx + lz * tz);
+        jt = -Math.min(mu * jn, vt / (1 / this.m + rt * rt / this.I));
+        this.w += jt * rt / this.I;
+      } else { tx = tz = 0; }
+      vx += (jn * hit.nx + jt * tx) / this.m; vz += (jn * hit.nz + jt * tz) / this.m;
+      this.w += jn * rn / this.I;
+      this.w = Math.max(-4, Math.min(4, this.w));
+      this.impact = Math.max(this.impact, Math.min(1, -vn / 12));
+      this.lastHit = { vn, o, src: hit.src || (hitCar ? 'auto' : '') };
+      this.u = vx * fx + vz * fz; this.v = vx * lx + vz * lz;
+      // strisciando a fondo lungo un muro o un guardrail il muso si allinea un poco (si scorre invece di piantarsi)
+      const along = Math.atan2(vx, vz), spd = Math.hypot(vx, vz);
+      let dh = along - this.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+      const al = Math.min(0.15, 0.04 + (-vn) * 0.015);
+      if (spd > 3 && Math.abs(dh) < 1.0) this.h += dh * al;
+      if (hitCar && hitCar.car) hitCar.car.bumped = 3;
     }
   }
 }

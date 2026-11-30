@@ -129,3 +129,13 @@
 [11:28:36] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
 [11:29:40] misura rete: {"episodi":73,"arrivi":"82%","km":100.3,"urtiKm":0.08,"uscite":4,"fermi":1,"rossiKm":0,"sfregKm":0.3,"scarto":0.18,"kmh":61.3,"voluta":110}
 [11:29:40] misura maestro: {"episodi":86,"arrivi":"78%","km":104.8,"urtiKm":0.13,"uscite":3,"fermi":2,"rossiKm":0,"sfregKm":0.3,"scarto":0.17,"kmh":64.1,"voluta":112}
+[11:13:27] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:13:29] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:13:30] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:14:11] misura rete: {"episodi":43,"arrivi":"84%","km":61,"urtiKm":0.11,"uscite":0,"fermi":0,"rossiKm":0,"sfregKm":0.26,"scarto":0.2,"kmh":63.7,"voluta":108}
+[11:14:11] misura maestro: {"episodi":52,"arrivi":"73%","km":60.5,"urtiKm":0.23,"uscite":0,"fermi":0,"rossiKm":0,"sfregKm":0.17,"scarto":0.17,"kmh":62.6,"voluta":116}
+[11:14:34] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:14:36] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:14:37] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:15:22] misura rete: {"episodi":36,"arrivi":"83%","km":36.9,"urtiKm":0.11,"uscite":0,"fermi":2,"rossiKm":0.22,"sfregKm":0.33,"scarto":0.12,"kmh":38.7}
+[11:15:22] misura maestro: {"episodi":31,"arrivi":"71%","km":35.9,"urtiKm":0.11,"uscite":0,"fermi":5,"rossiKm":0,"sfregKm":0.47,"scarto":0.17,"kmh":39.1}

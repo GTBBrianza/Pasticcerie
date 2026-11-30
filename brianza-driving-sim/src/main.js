@@ -343,11 +343,11 @@ function makePlayer(spec = CARS[G.carIdx], color = null, body = null) {
     G.vehicle = new Plane(spec, G.world);
     G.carModel = spec.jet ? buildJetModel(spec, { color }) : buildPlaneModel(spec, { color });
   } else if (spec.kind === 'bike') {
-    G.vehicle = new Vehicle(spec, G.world);
+    G.vehicle = new Vehicle(spec, G.world); G.vehicle.esc = !G.escOff;
     G.vehicle.isBike = true; G.vehicle.lean = 0;
     G.carModel = buildBikeModel(spec, { color });
   } else {
-    G.vehicle = new Vehicle(spec, G.world);
+    G.vehicle = new Vehicle(spec, G.world); G.vehicle.esc = !G.escOff;
     G.carModel = buildCarModel(spec, { interior: true, color, body });
     // auto vera: finche' il modello completo (con le texture) non e' caricato si guida quello del
     // traffico; appena arriva si sostituisce, senza toccare la fisica
@@ -1138,6 +1138,7 @@ function loop(now) {
   // croce destra: vicino a un distributore, un'officina o un concessionario (fermi) entra, come in GTA V; altrimenti fari
   const padNear = ctl.actions.has('lights') && G.career.near && (G.foot.on || Math.abs(G.vehicle.u) < 1);
   if (padNear) G.career.interact();
+  else if (inp.consume('KeyX')) { G.escOff = !G.escOff; G.vehicle.esc = !G.escOff; showToast(G.escOff ? 'Controllo di stabilita\' spento: derapate libere' : 'Controllo di stabilita\' acceso', 1400); }
   else if (inp.consume('KeyH') || ctl.actions.has('lights')) { G.lightsOn = !G.lightsOn; showToast(G.lightsOn ? 'Fari accesi' : 'Fari spenti', 900); }
   // pannelli di negozi e lavori con il gamepad: croce su/giu' scorre, A/croce sceglie, B/cerchio chiude
   {
