@@ -981,12 +981,21 @@ rotatorie), quindi senza un motore fisico esterno e senza forme solide per tutta
 | guida (pilota automatico e volanti fuori inseguimento, circa 64 km) | 86% (maestro 83%) | 0,08 | 40 km/h |
 
 Nel gioco:
-- **Inseguimento a 5 stelle** (tu a 110 km/h, 4 fughe a Seregno): le volanti con la rete sono
-  entro 75 m nel 49% del tempo, a 246 m in media, con 2 urti. Con la guida di prima: 48%, 285 m,
-  8 urti.
-- **Avvicinamento al giocatore fermo**: 7 volanti su 9 arrivano in circa 23 s di mediana (guida di
-  prima: 9 su 9 in circa 45 s). Quelle che mancano sono già a pochi metri, nella fase finale di
-  avvicinamento, che resta quella scritta a mano.
+- **Inseguimento a 5 stelle** (tu a 110 km/h, fughe a Seregno): le volanti con la rete sono
+  entro 75 m nel 48% del tempo, a 229 m in media, senza urti. Con la guida di prima: 43%, 287 m,
+  5 urti.
+- **Avvicinamento al giocatore fermo**: 9 volanti su 9 arrivano, in circa 22 s di mediana e al
+  massimo 30 s, senza retromarce (prima 7 su 9, alcune dopo 80 s). Tre correzioni:
+  - *cordone*: chi trova un collega già fermo davanti, tra sé e il giocatore, si ferma dietro di lui
+    invece di spingerlo a passo d'uomo; chi si è fermato resta fermo finché il giocatore non riparte;
+  - *fermi davvero*: il freno tenuto a auto ferma innesta la retromarcia (come per il giocatore), e le
+    volanti "ferme" indietreggiavano a 25 km/h per poi ripartire; ora frenano solo finché avanzano e
+    poi tirano il freno a mano (vale anche per i posti di blocco e dopo l'arresto);
+  - *niente sovrapposizioni*: una volante non nasce a meno di 25 m da un'altra e, scorrendo lungo il
+    percorso fuori vista, segue a distanza quella davanti (prima due volanti sovrapposte si
+    respingevano a ogni passo e avanzavano a 3-5 km/h per decine di secondi).
+  Con il giocatore fermo la strada si segue con la rete fin quasi addosso (20 m, non più 35): lo
+  sterzo diretto da lontano finiva contro cordoli, aiuole e auto in sosta.
 
 ## Guidabilità e guardrail
 
