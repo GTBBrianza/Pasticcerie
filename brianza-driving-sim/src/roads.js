@@ -229,7 +229,14 @@ export class RoadNetwork {
     for (const q of d.rb) {
       const poly = [];
       for (let k = 4; k < q.length; k += 2) poly.push([ox + q[k] / 100, oz + q[k + 1] / 100]);
-      this.roundabouts.push({ x: ox + q[0] / 100, z: oz + q[1] / 100, r: q[2] / 100, dh: q[3] / 100, poly });
+      const rb = { x: ox + q[0] / 100, z: oz + q[1] / 100, r: q[2] / 100, dh: q[3] / 100, poly };
+      this.roundabouts.push(rb);
+      // griglia da 64 m per trovare in fretta l'isola sotto una ruota (surfaceAt)
+      const g = this.rbCells || (this.rbCells = new Map());
+      for (let cx = Math.floor((rb.x - rb.r - 2) / 64); cx <= Math.floor((rb.x + rb.r + 2) / 64); cx++)
+        for (let cz = Math.floor((rb.z - rb.r - 2) / 64); cz <= Math.floor((rb.z + rb.r + 2) / 64); cz++) {
+          const k = cx * 100003 + cz; if (!g.has(k)) g.set(k, []); g.get(k).push(rb);
+        }
     }
   }
 
@@ -391,6 +398,46 @@ export class RoadNetwork {
   // superficie guidabile sotto un punto: strada (anche su ponti) o terreno
   // prefer: indice della via su cui si sta gia' guidando (si resta sulla propria carreggiata dove una
   // rampa si separa da una via alla stessa quota)
+  // Isole delle rotatorie sormontabili: quota della superficie come la si vede (src/roads.js, isole):
+  // cordolo, corona in porfido appena inclinata, gradino dell'aiuola, cupola verso il centro.
+  // null fuori dalle isole.
+  islandAt(x, z) {
+    const list = this.rbCells && this.rbCells.get(Math.floor(x / 64) * 100003 + Math.floor(z / 64));
+    if (!list) return null;
+    for (const rb of list) {
+      const dx = x - rb.x, dz = z - rb.z, dc = Math.hypot(dx, dz);
+      if (dc > rb.r + 1.5 || !rb.poly || rb.poly.length < 3) continue;
+      const P = rb.poly;
+      let inside = false, edge = 1e9;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        const [xi, zi] = P[i], [xj, zj] = P[j];
+        if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+        const ex = xj - xi, ez = zj - zi, L2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - xi) * ex + (z - zi) * ez) / L2));
+        edge = Math.min(edge, Math.hypot(x - xi - ex * t, z - zi - ez * t));
+      }
+      if (!inside) continue;
+      if (!rb.y0) rb.y0 = this.terrain.height(rb.x, rb.z) + rb.dh + LIFT + 0.22;
+      const y = rb.y0, apron = Math.min(1.6, rb.r * 0.3);
+      if (edge < 0.25) return y;
+      if (edge < apron) return y + 0.06 * (edge - 0.25) / Math.max(0.01, apron - 0.25);
+      if (edge < apron + 0.25) return y + 0.06 + 0.19 * (edge - apron) / 0.25;
+      const top = y + 0.25 + Math.min(1.2, rb.r * 0.06), e = edge - apron - 0.25;
+      return y + 0.25 + (top - y - 0.25) * Math.min(1, e / Math.max(0.5, dc + e));
+    }
+    return null;
+  }
+
+  // una barriera (muretto, siepe, recinzione) che corre attorno a un'isola di rotatoria
+  barrierOnIsland(pts) {
+    if (!this.rbCells || !pts.length) return false;
+    let on = 0;
+    for (const [x, z] of pts) {
+      const list = this.rbCells.get(Math.floor(x / 64) * 100003 + Math.floor(z / 64));
+      if (list && list.some((rb) => Math.hypot(x - rb.x, z - rb.z) < rb.r + 1.5)) on++;
+    }
+    return on >= pts.length * 0.6;
+  }
+
   surfaceAt(x, z, yRef = 1e9, prefer = -1) {
     let best = null, bestH = -1e9, bestS = 1e9;
     const near = yRef < 1e8;
@@ -431,6 +478,12 @@ export class RoadNetwork {
       if (sw > 0) bestH = sh / sw;
     }
     const th = this.terrain.height(x, z);
+    // isola di una rotatoria: ci si sale sopra (non piu' un muro); chi passa molto piu' in basso o in
+    // alto (galleria sotto, cavalcavia sopra) non la sente
+    if (this.rbCells) {
+      const ih = this.islandAt(x, z);
+      if (ih !== null && (!near || Math.abs(ih - yRef) < 2.5) && (!best || ih > bestH - 0.02)) return { h: ih, road: null, island: true };
+    }
     if (best && bestH >= th - 0.6) return { h: bestH, road: best };
     // chi e' gia' sulla carreggiata ci resta anche dove il terreno sporge (spalle dei cavalcavia,
     // bordi delle trincee): prima l'auto "saliva" sul terreno e restava bloccata
@@ -1276,6 +1329,8 @@ export class RoadNetwork {
       const raw = []; let x = 0, z = 0;
       for (let i = 2; i < rec.length; i += 2) { x += rec[i]; z += rec[i + 1]; raw.push([x / 10, z / 10]); }
       for (const pts of rec[0] === 3 ? [raw] : this.clipBarrier(raw, T)) {   // i guardrail stanno sul bordo: restano
+      // muretti, siepi e recinzioni basse attorno alle isole delle rotatorie: via (ci si sale sopra)
+      if (H <= 1.2 && rec[0] !== 2 && rec[0] !== 3 && this.barrierOnIsland(pts)) continue;
       if (rec[0] >= 4) {   // recinzioni: cancellata, rete, staccionata, ringhiera
         buildFence(gs, gg, pts, rec[0], H, T, rec[2] + rec[3] * 31);
         if (collision && rec[0] !== 7) for (let i = 0; i < pts.length - 1; i++) {

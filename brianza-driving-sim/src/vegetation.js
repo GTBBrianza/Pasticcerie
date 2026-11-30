@@ -180,6 +180,7 @@ export class Vegetation {
       const cls = T.landClass(jx, jz);
       const d = (DENSITY[cls] || 0) * density * (cls === 'forest' || cls === 'wood' ? 1 : thin);
       if (hash(seed * 7 + 5) > d) continue;
+      if (R.barrierOnIsland && R.barrierOnIsland([[jx, jz]])) continue;   // isole delle rotatorie: si possono attraversare
       add(jx, jz, 0.75 + hash(seed * 11) * 0.6, (cls === 'forest' || cls === 'wood') && hash(seed * 13) < 0.12);
     }
     // scarta alberi su strade

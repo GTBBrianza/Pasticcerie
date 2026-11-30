@@ -18,6 +18,9 @@ const LM_LABEL = { 1: '#7a3d1a', 2: '#1d4f91', 3: '#4b2f73', 4: '#b3261e', 6: '#
 const TILE_CASTERS = new Set(['buildings', 'veg', 'props', 'paths', 'signs', 'gates']);
 const TILE_SMALL = new Set(['signs', 'props', 'paths', 'gates']);
 
+// le isole delle rotatorie si possono scavalcare con l'auto (prima erano un muro di collisione)
+const ROUNDABOUT_DRIVABLE = true;
+
 export class World {
   constructor(scene, meta, terrain, roads, settings) {
     this.scene = scene; this.meta = meta; this.terrain = terrain; this.roads = roads; this.settings = settings;
@@ -368,6 +371,8 @@ export class World {
     // strade molto piu' in basso o in alto (la tangenziale sotto, un cavalcavia sopra) no: prima
     // bastavano a togliere la collisione e l'isola si scavalcava
     if (inside.some((h) => Math.abs(h - yr) < 3)) return;
+    // isole sormontabili (src/roads.js, islandAt): niente muro, ci si sale sopra
+    if (ROUNDABOUT_DRIVABLE) return;
     // collisione sul bordo vero del cordolo (il poligono dell'isola), non su un cerchio piu' piccolo
     // di quasi un metro: prima l'auto montava su cordolo e corona prima di fermarsi
     let c;

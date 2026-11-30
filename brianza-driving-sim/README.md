@@ -420,6 +420,18 @@ Con qualità **media** e **alta** (la bassa resta com'era, per i PC datati):
 - **Qualità automatica**: se i fotogrammi rallentano si spegne prima l'occlusione ambientale, poi
   le ombre, poi si abbassa la risoluzione.
 
+## Rotatorie sormontabili
+
+Le isole delle rotatorie e delle rotonde non sono più un muro: ci si sale sopra con l'auto.
+- La quota segue la forma dell'isola che si vede (`RoadNetwork.islandAt`): cordolo, corona in porfido
+  appena inclinata, gradino dell'aiuola, cupola verso il centro. Le ruote "sentono" il cordolo
+  (beccheggio e rollio dai 4 punti d'appoggio).
+- Muretti, siepi e recinzioni basse (fino a 1,2 m) mappati attorno alle isole: tolti.
+- Gli alberi aggiunti a caso dal gioco sulle isole: tolti. Restano gli alberi veri mappati, che
+  sono ostacoli come nella realtà.
+- Prova: un'auto a 35 km/h attraversa dritta un'isola di 9 m di raggio a Seregno senza urti
+  sull'isola.
+
 ## Stile grafico: realistico, cartoon, stilizzato
 
 Nel menu iniziale, **Stile grafico** (`src/style.js`). Lo **stilizzato è lo stile predefinito**. La
