@@ -60,7 +60,7 @@ const CHURCH = ['#e8dcc4', '#d9c09a', '#c98f6a', '#b9a58a', '#efe6d2', '#a95b43'
 // stile stilizzato (src/style.js): tinte pastello vivaci, tetti in cotto acceso, vetri azzurri
 export const BSTYLE = { soft: false };
 const SOFT = {
-  plaster: ['#ffd98a', '#ffb98a', '#f8e7c6', '#ffc9a8', '#bfe6c8', '#ffe8a3', '#f6c4c4', '#c9dcff', '#ffd3e2', '#e6f2a8', '#ffe1b8', '#f2a97f'],
+  plaster: ['#ffd98a', '#ffb98a', '#f8e7c6', '#ffc9a8', '#bfe6c8', '#ffe8a3', '#f6c4c4', '#c9dcff', '#ffd3e2', '#ffe9c9', '#ffe1b8', '#f2a97f'],
   ind: ['#e2e9f0', '#cddcea', '#ece5d2', '#d8eadb', '#f0e0c8', '#d4dcf2'],
   roofTile: ['#e2553a', '#d9482f', '#f06a42', '#cc4b33', '#e8653f', '#d65a3c', '#c84630'],
   roofFlat: ['#a9b4bf', '#b8c0c8', '#9fb0bd', '#c2c7cc'],
