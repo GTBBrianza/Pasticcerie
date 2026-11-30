@@ -8,18 +8,64 @@ import { loadData } from './data.js';
 // e' esatto: le chiome semplici entro il raggio attorno al centro NEAR spariscono nello shader (anche
 // nelle ombre) e al loro posto ci sono i modelli, scelti sulla CPU con lo stesso centro e raggio.
 export const NEAR = { c: { value: new THREE.Vector3(1e9, 0, 1e9) }, r: { value: 0 } };
-function hideNear(mat, key) {
+// Vento sugli alberi: tutte le chiome ondeggiano nella stessa direzione (quella del vento), con raffiche
+// che passano sul paesaggio (la fase dipende dalla posizione) e un fremito veloce delle foglie.
+// Lo spostamento e' calcolato nel mondo e riportato nel riferimento dell'albero (che e' ruotato e
+// scalato a caso), cosi' le chiome non vanno ognuna per conto suo. Anche le ombre si muovono.
+// hk: quanto si sposta un vertice in base alla sua altezza nel modello (0 al piede, 1 in cima)
+export const WIND = { t: { value: 0 }, s: { value: 0.5 }, dir: { value: new THREE.Vector2(0.8, 0.6) } };
+const SWAY_H = { crown: 'clamp(position.y * 0.5 + 0.55, 0.0, 1.2)', model: 'pow(clamp(position.y / 9.0, 0.0, 1.4), 1.6)', none: '' };
+function swayCode(kind) {
+  if (!SWAY_H[kind]) return '';
+  return `
+    #ifdef USE_INSTANCING
+      vec3 swIo = instanceMatrix[3].xyz;
+      float swS2 = max(1e-4, dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz));
+      mat3 swM = mat3(instanceMatrix);
+    #else
+      vec3 swIo = vec3(0.0); float swS2 = 1.0; mat3 swM = mat3(1.0);
+    #endif
+    float swPh = dot(swIo.xz, vec2(0.071, 0.053));
+    float swHk = ${SWAY_H[kind]};
+    // raffica: onda lenta che attraversa il paesaggio, piu' un'oscillazione propria dell'albero
+    float swG = 0.55 + 0.45 * sin(uWindT * 0.45 - dot(swIo.xz, uWindDir) * 0.025);
+    float swA = (sin(uWindT * 1.25 + swPh * 6.0) * 0.55 + sin(uWindT * 2.3 + swPh * 9.0) * 0.25 + 0.5) * swG;
+    vec3 swW = vec3(uWindDir.x, 0.0, uWindDir.y) * swA * uWindS * 0.32 * swHk;
+    // fremito delle foglie
+    swW += vec3(sin(uWindT * 7.3 + position.x * 5.1 + swPh * 13.0), sin(uWindT * 6.1 + position.y * 4.3) * 0.5, sin(uWindT * 8.1 + position.z * 4.7 + swPh * 7.0)) * 0.035 * uWindS * swHk;
+    transformed += transpose(swM) * swW / swS2;`;
+}
+function hideNear(mat, key, sway = 'none') {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNearC = NEAR.c; sh.uniforms.uNearR = NEAR.r;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uNearC;\nuniform float uNearR;')
+    sh.uniforms.uWindT = WIND.t; sh.uniforms.uWindS = WIND.s; sh.uniforms.uWindDir = WIND.dir;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uNearC;\nuniform float uNearR;\nuniform float uWindT;\nuniform float uWindS;\nuniform vec2 uWindDir;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + swayCode(sway))
       .replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
           vec4 nearO = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
           if (uNearR > 0.0 && distance(nearO.xz, uNearC.xz) < uNearR) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'veg-near-' + key;
+  mat.customProgramCacheKey = () => 'veg-near-' + key + '-' + sway;
   return mat;
+}
+// alberi vicini (modelli veri): solo il vento, niente da nascondere
+function swayOnly(mat, key) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWindT = WIND.t; sh.uniforms.uWindS = WIND.s; sh.uniforms.uWindDir = WIND.dir;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWindT;\nuniform float uWindS;\nuniform vec2 uWindDir;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + swayCode('model'));
+  };
+  mat.customProgramCacheKey = () => 'veg-sway-' + key;
+  return mat;
+}
+// a ogni fotogramma: tempo e forza del vento (0..1: brezza con il sereno, forte con pioggia e temporale)
+export function updateWind(dt, strength) {
+  WIND.t.value = (WIND.t.value + dt) % 10000;
+  WIND.s.value += (Math.max(0.15, Math.min(1.2, strength)) - WIND.s.value) * Math.min(1, dt * 0.3);
+  const a = 0.6 + Math.sin(WIND.t.value * 0.013) * 0.4;      // la direzione gira piano
+  WIND.dir.value.set(Math.cos(a), Math.sin(a));
 }
 
 // Alberi: punti OSM (natural=tree), filari (tree_row) e boschi/parchi/giardini
@@ -75,9 +121,9 @@ export class Vegetation {
     this.crownLoGeo = lo;
     this.coneGeo = new THREE.ConeGeometry(1, 1, 10); this.coneGeo.translate(0, 0.15, 0);
     this.trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 7);
-    this.crownMat = hideNear(new THREE.MeshLambertMaterial({ color: 0xffffff }), 'c');
+    this.crownMat = hideNear(new THREE.MeshLambertMaterial({ color: 0xffffff }), 'c', 'crown');
     this.trunkMat = hideNear(new THREE.MeshLambertMaterial({ color: 0x5b4632 }), 't');
-    this.depthMat = hideNear(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'd');
+    this.depthMat = hideNear(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'd', 'crown');
     this.near = null; this.NEAR = NEAR;
   }
 
@@ -85,14 +131,15 @@ export class Vegetation {
   enableNear(scene, radius, cap) {
     this.near = { scene, radius, cap, meshes: [], groups: {}, ready: false, last: null, t: 0 };
     loadData('veg_trees', 'data/veg/trees.js').then((parts) => {
-      const H = parts[0], N = this.near, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const H = parts[0], N = this.near, mat = swayOnly(new THREE.MeshLambertMaterial({ vertexColors: true }), 'm');
+      const depth = swayOnly(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'md');
       H.models.forEach((m, k) => {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(parts[1 + k * 3]), 3));
         g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(parts[2 + k * 3]), 3));
         g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(parts[3 + k * 3]), 3));
         const im = new THREE.InstancedMesh(g, mat, cap);
-        im.count = 0; im.castShadow = true; im.frustumCulled = false;
+        im.count = 0; im.castShadow = true; im.frustumCulled = false; im.customDepthMaterial = depth;
         im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         im.userData.model = m;

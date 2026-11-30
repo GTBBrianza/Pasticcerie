@@ -30,11 +30,11 @@ class AOPass extends GTAOPass {
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
 const CombineShader = {
-  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, aoK: { value: 0 }, cameraNear: { value: 0.5 }, cameraFar: { value: 5000 }, aoFar: { value: 320 }, outline: { value: 0 }, resolution: { value: new THREE.Vector2(1, 1) }, dof: { value: 0 }, aoTint: { value: new THREE.Vector3(0, 0, 0) } },
+  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, aoK: { value: 0 }, cameraNear: { value: 0.5 }, cameraFar: { value: 5000 }, aoFar: { value: 320 }, outline: { value: 0 }, resolution: { value: new THREE.Vector2(1, 1) }, dof: { value: 0 }, sblur: { value: 0 }, aoTint: { value: new THREE.Vector3(0, 0, 0) } },
   vertexShader: VERT,
   fragmentShader: `#include <packing>
     uniform sampler2D tDiffuse; uniform sampler2D tAO; uniform sampler2D tDepth;
-    uniform float aoK; uniform float cameraNear; uniform float cameraFar; uniform float aoFar; uniform float outline; uniform vec2 resolution; uniform float dof; uniform vec3 aoTint; varying vec2 vUv;
+    uniform float aoK; uniform float cameraNear; uniform float cameraFar; uniform float aoFar; uniform float outline; uniform vec2 resolution; uniform float dof; uniform float sblur; uniform vec3 aoTint; varying vec2 vUv;
     // inverso della distanza: varia in modo lineare sullo schermo lungo un piano, quindi la sua
     // derivata seconda e' zero sulle superfici piane e grande sui bordi degli oggetti e sugli spigoli
     float invZ(vec2 uv) { float d = texture2D(tDepth, uv).x; return d >= 1.0 ? 0.0 : -1.0 / perspectiveDepthToViewZ(d, cameraNear, cameraFar); }
@@ -58,6 +58,16 @@ const CombineShader = {
             acc += sc * w; wsum += w;
           }
           col = acc / wsum;
+        }
+      }
+      // velocita': i bordi dell'immagine si allungano verso il centro (sfocatura di movimento radiale)
+      if (sblur > 0.01) {
+        vec2 dir = vUv - vec2(0.5, 0.55);
+        float k = sblur * smoothstep(0.12, 0.6, length(dir));
+        if (k > 0.002) {
+          vec3 acc = col;
+          for (int i = 1; i < 7; i++) acc += min(texture2D(tDiffuse, vUv - dir * k * float(i) * 0.011).rgb, vec3(64.0));
+          col = acc / 7.0;
         }
       }
       if (aoK < 0.0) { gl_FragColor = vec4(vec3(pow(texture2D(tAO, vUv).r, 1.8)), 1.0); return; }   // prova: solo occlusione
@@ -175,6 +185,7 @@ export class Post {
     C.tDepth.value = rb.depthTexture;
     C.cameraNear.value = this.camera.near; C.cameraFar.value = this.camera.far;
     C.outline.value = this.outline || 0;
+    C.sblur.value += ((this.speedBlur || 0) - C.sblur.value) * Math.min(1, dt * 4);
     C.dof.value = (look.dof || 0) * Math.max(1, rb.height / 900);
     if (look.aoTint) C.aoTint.value.copy(look.aoTint); else C.aoTint.value.set(0, 0, 0);
     C.resolution.value.set(rb.width, rb.height);

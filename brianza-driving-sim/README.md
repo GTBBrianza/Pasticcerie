@@ -952,6 +952,30 @@ lo stesso codice che prima girava nel browser all'avvio) e scrive i file sopra. 
 più grandi (tutta la Lombardia) il collo di bottiglia diventa la pipeline Python, che tiene ancora
 tutta l'area in memoria; il gioco invece non cambia.
 
+## Mondo vivo: vento, uccelli, foglie, telecamera dinamica
+
+Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.js`, `src/post.js`):
+- **Alberi al vento**: tutte le chiome (quelle semplici lontane e i modelli veri vicini) ondeggiano nella
+  direzione del vento, con raffiche che attraversano il paesaggio e un fremito veloce delle foglie.
+  - Anche le ombre si muovono.
+  - Brezza con il sereno, vento forte con nuvole e pioggia; la direzione gira piano.
+- **Uccelli**: stormi che volano sopra la città, virano, battono le ali e ogni tanto planano.
+  - Di più al mattino e verso sera, nessuno di notte o con la pioggia forte.
+- **Pulviscolo** che brilla nel sole attorno a te (non con la pioggia).
+- **Foglie d'autunno** che cadono vicino agli alberi a zig-zag girando, spinte dal vento; restano un
+  po' a terra.
+- **Telecamera viva**:
+  - l'inquadratura si allarga con la velocità (fino a +13° a 210 km/h), di più scattando a piedi;
+  - accelerando la telecamera resta un po' indietro, frenando si avvicina;
+  - in curva si inclina appena;
+  - ad alta velocità un leggero tremolio e una **sfocatura di movimento** ai bordi dell'immagine
+    (oltre 90 km/h).
+- **Carrozzerie elastiche** (stili cartoon e Animazione 3D):
+  - beccheggio e rollio accentuati;
+  - l'auto si schiaccia atterrando, sui dossi presi forte e negli urti, e rimbalza come in un cartone
+    animato;
+  - si allunga appena accelerando.
+
 ## Incidenti: urti tra auto, carrozzerie che si deformano, relitti
 
 Idee prese da progetti aperti su GitHub e riscritte da zero (`src/crash.js`):

@@ -1,3 +1,5 @@
+import { Life } from './life.js';
+import { updateWind } from './vegetation.js';
 import { CrashSystem } from './crash.js';
 import * as THREE from 'three';
 import { loadData, Projection } from './data.js';
@@ -252,6 +254,7 @@ function ensureGame() {
   G.playerModel = G.soft ? new StylePlayer(G) : new PlayerModel(G);
   if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
   // prati con l'erba vera attorno alla telecamera (stilizzato, qualita' media e alta; src/grass.js)
+  G.life = new Life(scene);
   if (G.soft && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 60, density: 3.2, cap: 32000 } : { radius: 45, density: 2.4, cap: 17000 });
   G.peds.setTarget(q.peds);
   G.peds.onHit = (p, speed, t) => { if (t.player) infraction('ped'); };
@@ -1016,13 +1019,21 @@ function updateCamera(dt, lookBack) {
   document.body.classList.toggle('cockpit', mode === 1);
   // con l'arma in mano: telecamera sopra la spalla, guidata dalla mira (src/weapons.js)
   if (f.on && G.weapons && G.weapons.drawn) { G.weapons.camera(cam, dt); cam.updateProjectionMatrix(); G.camInit = true; return; }
-  if (cam.fov !== 62) cam.fov = 62;
+  // inquadratura viva: si allarga con la velocita' (senso di velocita'), un po' anche scattando a piedi
+  const CF = G.camFx || (G.camFx = { fov: 62, roll: 0, pull: 0, prevU: 0 });
+  const kmhAbs = f.on ? 0 : Math.abs(v.u) * 3.6;
+  const speedK = v.isPlane && !f.on ? 0 : THREE.MathUtils.smoothstep(kmhAbs, 30, 210);
+  CF.fov += ((62 + 13 * speedK + (f.on && f.sprint ? 4 : 0)) - CF.fov) * Math.min(1, dt * 2.5);
+  if (Math.abs(cam.fov - CF.fov) > 0.01) cam.fov = CF.fov;
   // la visuale orbitale torna dietro al veicolo dopo un paio di secondi
   o.idle += dt;
   if (o.idle > 2.2 && (f.on ? Math.abs(f.u) > 0.5 : Math.abs(v.u) > 2)) { o.yaw *= Math.exp(-dt * 2.5); o.pitch *= Math.exp(-dt * 2.5); }
   if (mode === 0 || mode === 3) {
     const p = f.on ? f : v;
-    const dist = f.on ? 5.6 + (f.sprint ? 0.8 : 0) : (mode === 0 ? (v.isBike ? 3.4 : 4.2) : 8) + v.spec.L * (v.isPlane ? 1.1 : 0.75);
+    // accelerando la telecamera resta un po' indietro, frenando si avvicina (poi torna al suo posto)
+    const accel = f.on || v.isPlane ? 0 : (v.u - CF.prevU) / Math.max(1e-3, dt); CF.prevU = f.on ? 0 : v.u;
+    CF.pull += (Math.max(-0.9, Math.min(0.9, accel * 0.09)) - CF.pull) * Math.min(1, dt * 3);
+    const dist = (f.on ? 5.6 + (f.sprint ? 0.8 : 0) : (mode === 0 ? (v.isBike ? 3.4 : 4.2) : 8) + v.spec.L * (v.isPlane ? 1.1 : 0.75)) * (1 + 0.1 * speedK) + CF.pull;
     const hgt = f.on ? 2.5 : mode === 0 ? 2.1 + v.spec.H * 0.4 : 4.2, lookY = f.on ? 1.3 : 1.2;
     const yaw = p.h + o.yaw + (lookBack ? Math.PI : 0);
     const cp = Math.cos(o.pitch), sp = Math.sin(o.pitch);
@@ -1040,6 +1051,12 @@ function updateCamera(dt, lookBack) {
     const ahead = f.on ? 0.5 : 4;
     camLook.set(p.x + Math.sin(yaw) * ahead, py + lookY, p.z + Math.cos(yaw) * ahead);
     cam.lookAt(camLook);
+    // in curva l'inquadratura si inclina appena verso l'interno; ad alta velocita' un leggero tremolio
+    if (!f.on && !v.isPlane) {
+      CF.roll += (Math.max(-0.07, Math.min(0.07, -v.w * v.u * 0.0035)) - CF.roll) * Math.min(1, dt * 4);
+      cam.rotateZ(CF.roll);
+      if (speedK > 0.3) { const j = (speedK - 0.3) * 0.004; cam.rotateX((Math.random() - 0.5) * j); cam.rotateY((Math.random() - 0.5) * j); }
+    } else CF.roll *= Math.exp(-dt * 4);
     cam.near = 0.5;
   } else {
     const eye = mode === 1 ? m.root.userData.eye.clone() : new THREE.Vector3(0, v.spec.H * 0.82 + 0.05, v.spec.L * 0.18);
@@ -1274,7 +1291,23 @@ function loop(now) {
     v.lean += (target - v.lean) * Math.min(1, dt * 7);
     m.root.rotation.set(-(v.pitch + v.dynPitch * 0.5), v.h, v.roll * 0.2 + v.lean, 'YXZ');
     if (m.bars) m.bars.rotation.y = v.steer;
-  } else m.root.rotation.set(-(v.pitch + v.dynPitch), v.h, v.roll + v.dynRoll, 'YXZ');
+  } else {
+    // stili cartoon: carrozzeria piu' "elastica" (beccheggio e rollio accentuati, si schiaccia
+    // atterrando e negli urti e rimbalza come in un cartone animato)
+    const ex = G.soft && !v.isPlane ? 1.35 : 1;
+    m.root.rotation.set(-(v.pitch + v.dynPitch * ex), v.h, v.roll + v.dynRoll * ex, 'YXZ');
+    if (G.soft && !v.isPlane) {
+      const S = G.squash || (G.squash = { y: 0, vy: 0, z: 0, prevVy: 0, prevU: 0 });
+      const dvy = v.vy - S.prevVy; S.prevVy = v.vy;
+      if (dvy > 1.5) S.vy -= Math.min(3, dvy) * 0.7;               // atterraggio, dosso preso forte
+      if (v.impact > 0.15) S.vy -= v.impact * 1.6;                    // urto
+      S.vy += (-S.y * 170 - S.vy * 8) * dt; S.y += S.vy * dt;
+      const acc = (v.u - S.prevU) / Math.max(1e-3, dt); S.prevU = v.u;
+      S.z += (Math.max(-0.04, Math.min(0.04, acc * 0.004)) - S.z) * Math.min(1, dt * 6);
+      const sy = 1 + Math.max(-0.12, Math.min(0.1, S.y)), sz = 1 + S.z;
+      if (G.camMode === 1) m.root.scale.set(1, 1, 1); else m.root.scale.set(1 / Math.sqrt(sy * sz), sy, sz);
+    }
+  }
   for (const w of m.wheels) { w.pivot.rotation.x = v.wheelSpinAngle || 0; if (w.front) w.pivot.rotation.y = v.steer; }
   if (m.prop) m.prop.rotation.z = v.propAngle || 0;
   if (m.gear) { const down = v.onGround || v.agl < 40; for (const o of m.gear) o.visible = down; }   // carrello retrattile
@@ -1315,6 +1348,14 @@ function loop(now) {
   G.world.updateWater(now / 1000, G.scene.fog.color);
   G.world.vegetation.updateNear(dt, G.camera.position, G.world.tiles);
   if (G.grass) G.grass.update(dt, G.camera.position, G.sky, G.weather ? G.weather.cur.over : 0);
+  // vento sugli alberi, uccelli, pulviscolo e foglie (src/life.js)
+  { const Wc = G.weather ? G.weather.cur : { over: 0, rain: 0 };
+    updateWind(dt, 0.35 + Wc.over * 0.55 + Wc.rain * 0.45);
+    if (G.life) {
+      const N = G.world.vegetation.near, nearTrees = N && N.meshes ? N.meshes.reduce((a, m) => a + m.count, 0) : 0;
+      G.life.update(dt, G.camera.position, G.sky, Wc.rain, (x, z) => G.terrain.height(x, z), Math.min(60, nearTrees / 3));
+    } }
+  if (G.post) G.post.speedBlur = G.foot.on || v.isPlane ? 0 : THREE.MathUtils.smoothstep(Math.abs(v.u) * 3.6, 90, 240) * (G.camMode === 1 ? 0.5 : 1);
   updateFog(G.sky, G.camera.position.y - G.terrain.height(G.camera.position.x, G.camera.position.z), G.weather.wet, G.weather.cur.fog, G.tunnelK);
   autoQuality(frame);
   // in quota l'aria e' piu' limpida: la foschia si allontana e si vedono i paesi vicini
