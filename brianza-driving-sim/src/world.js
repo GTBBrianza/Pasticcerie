@@ -632,7 +632,8 @@ export class World {
         t.gen = null; add('roads', r.value);
         // guardrail delle superstrade: solidi (striscia di 35 cm sul lato esterno del nastro)
         const R = this.roads, T = this.terrain;
-        for (const [x0, z0, x1, z1, y0, y1, ox, oz, wi] of r.value.userData.guards || []) {
+        const gList = []; gList.mesh = r.value.userData.guardMesh;
+        for (const [x0, z0, x1, z1, y0, y1, ox, oz, wi, gv0, gv1] of r.value.userData.guards || []) {
           // non dove passa a meno di 90 cm da un'altra carreggiata (immissioni, rampe affiancate,
           // caselli): li' il guardrail vero finisce, qui sarebbe un muro dentro la corsia
           let clash = false;
@@ -643,7 +644,7 @@ export class World {
           }
           if (clash) continue;
           const co = this.collision.addPolygon(t.key, Float32Array.from([x0, z0, x1, z1, x1 + ox * 0.35, z1 + oz * 0.35, x0 + ox * 0.35, z0 + oz * 0.35]), Math.max(y0, y1) + 0.95, true, Math.min(y0, y1) - 0.5);
-          if (co) co.src = 'guardrail';
+          if (co) { co.src = 'guardrail'; const seg = { v0: gv0, v1: gv1, list: gList, cos: [co] }; gList.push(seg); co.grSeg = seg; }
         }
         continue;
       }

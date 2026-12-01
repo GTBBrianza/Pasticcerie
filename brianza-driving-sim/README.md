@@ -325,6 +325,26 @@ A piedi si gioca con il manichino della **Universal Animation Library** di
 - Colori ritoccati (giacca blu-grigia, giunture scure); i pedoni restano le figure semplici, molto
   più leggere da disegnare in decine.
 
+## Armi da raccogliere in giro (come in GTA)
+
+`src/pickups.js`, `src/weapons.js`:
+- **Pacchetto iniziale**: pistola (caricatore pieno e 45 colpi di riserva) e mitraglietta (pieno e 60).
+  Il fucile d'assalto e il fucile a pompa non si hanno all'inizio: nella ruota delle armi compaiono
+  sbiaditi con "da trovare".
+- **Armi in giro**: per ogni quadrato di 220 m c'è circa 4 volte su 10 qualcosa, sempre nello stesso
+  posto. Il posto e l'oggetto si ricavano dalle coordinate e stanno su un marciapiede, un sentiero o il
+  bordo di una strada di quartiere, mai in carreggiata né dentro case e muri.
+  - Si trovano scatole di munizioni (verdi), pistole e mitragliette (azzurre), fucili a pompa
+    (arancioni) e fucili d'assalto (rossi).
+  - Come in GTA, l'oggetto gira e ondeggia sopra un anello luminoso, con una colonna di luce che si
+    vede da lontano.
+- **Raccolta**: passandoci sopra, a piedi o in auto.
+  - Un'arma nuova arriva con il caricatore pieno e metà riserva; una che si ha già dà due caricatori in
+    più (fino a una volta e mezza la riserva piena).
+  - Una scatola di munizioni aggiunge metà riserva a ogni arma posseduta.
+  - L'oggetto ricompare dopo 4 minuti.
+- Il distributore (G, negozi) continua a vendere munizioni, solo per le armi che si hanno.
+
 ## Armi a piedi (sistema di sparo di Riposte: Frontline)
 
 A piedi, `Tab` estrae l'arma: la telecamera passa sopra la spalla destra, il mouse mira (il
@@ -465,7 +485,10 @@ giocattolo, prati, colori pastello) e aggiunge la luce e il colore dei film in c
       sparo è un gesto apposta.
   - I pedoni lontani restano figure leggere, ma vestite in colori vivaci.
   - Le animazioni stanno una volta sola, nel primo modello (1,6 MB per tutti e 16).
-- **Auto** (`tools/import-kenney.mjs`, `data/cars_soft/`): "Car Kit" di **Kenney** (CC0).
+- **Auto** (`tools/import-kenney.mjs`, `data/cars_soft/`): "Car Kit" **3.1** di **Kenney** (CC0, da kenney.nl), la
+  versione rifatta nel 2024-2026: forme più tonde e massicce, smussi veri, colori da una tavolozza. Le parti
+  (vernice, vetri, fari, stop, finiture) si riconoscono dalle caselle della tavolozza; le sfumature restano
+  nei colori dei vertici.
   - Ogni auto del gioco tiene scheda tecnica e prende il modello cartoon più simile:
     - sportive (Camaro, Mustang, Corvette C8, Miata): coupé sportiva con spoiler;
     - Mini: hatchback sportiva;
@@ -991,6 +1014,37 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
   - l'auto si schiaccia atterrando, sui dossi presi forte e negli urti, e rimbalza come in un cartone
     animato;
   - si allunga appena accelerando.
+
+## Guardrail sfondabili e rampe raccordate
+
+- **Guardrail sfondabili**: presi a più di 35 km/h e non di striscio (almeno ~9 km/h verso il
+  guardrail), cedono.
+  - Le collisioni del tratto colpito e dei vicini (circa 4,5 m) spariscono.
+  - La lama si piega verso l'esterno e si abbassa, di più dove è stata colpita.
+  - Volano pezzi di metallo e si sente la botta; l'auto perde molta meno velocità che contro un muro
+    e si ammacca.
+  - Sotto i 35 km/h il guardrail tiene. Vale sia per quelli lungo le superstrade sia per quelli
+    mappati in OpenStreetMap, e anche per i relitti che ci finiscono contro.
+- **Guardrail mappati rifatti**: lama ondulata da 50 a 85 cm e paletti ogni 2 m, alla quota della
+  carreggiata accanto. Prima seguivano il terreno: sulle rampe in rilevato o in trincea diventavano
+  lastre grigie alte o sparivano a pezzi.
+- **Rampe raccordate alla superstrada** (`RoadPrep.alignParallel`, nella preparazione dei dati): dove
+  una rampa corre affiancata alla carreggiata principale, le quote si raccordano.
+  - Il peso va da pieno (bordi a contatto) a niente (6 m tra i bordi), così la rampa si stacca piano.
+  - Prima ognuna seguiva il suo terreno lisciato: all'ingresso della SS36 a Verano la superstrada stava
+    1,5 m sopra la rampa, con un gradino grigio lungo l'immissione e i guardrail sospesi sopra la rampa.
+    Ora la differenza è di circa 40 cm.
+  - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
+
+## Polizia: SUV Patrol
+
+Da 3 stelle nell'inseguimento c'è sempre almeno un **SUV Patrol**, e poi circa una volante su tre.
+- È un SUV grande nero (310 kW, circa 2.500 kg), più potente e pesante: sperona più forte.
+- Ha fascia bianca più alta e barra luminosa più lunga.
+- Da 4 stelle uno dei due mezzi del posto di blocco è un SUV.
+- Quando arriva il primo compare l'avviso "🚙 Arriva il SUV Patrol!".
+- Fasce e barra delle volanti si mettono sulla sagoma vera del modello. Le auto cartoon sono un po' più
+  larghe e alte delle misure della scheda, e prima fasce e barra finivano dentro la carrozzeria.
 
 ## Incidenti: urti tra auto, carrozzerie che si deformano, relitti
 

@@ -41,7 +41,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const BASE_FOV = 62;
 
 // --- modelli delle armi (forme semplici: si vedono in mano a due metri)
-function gunModel(id) {
+export function gunModel(id) {
   const g = new THREE.Group();
   const dark = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.45, metalness: 0.6 });
   const grip = new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: 0.8 });
@@ -78,7 +78,10 @@ function holeTexture() {
 export class Weapons {
   constructor(G) {
     this.G = G;
-    this.inv = WEAPONS.map((d) => ({ def: d, mag: d.mag, reserve: d.reserve }));
+    // pacchetto iniziale (come in GTA si parte con poco): pistola e mitraglietta con qualche
+    // caricatore; fucile d'assalto e fucile a pompa si trovano in giro (src/pickups.js)
+    const START = { pistol: 45, smg: 60 };
+    this.inv = WEAPONS.map((d) => ({ def: d, owned: d.id in START, mag: d.id in START ? d.mag : 0, reserve: START[d.id] || 0 }));
     this.cur = 0; this.drawn = false;
     this.aimYaw = 0; this.aimPitch = 0; this.ads = 0; this.adsWant = false; this.fireHeld = false; this.firePressed = false;
     this.fireCd = 0; this.reload = null; this.autoReload = 0; this.bloom = 0; this.burstN = 0; this.lastShotAt = -9; this.recPend = 0; this.recArm = false;
@@ -146,7 +149,7 @@ export class Weapons {
       this.aimPitch = clamp(this.aimPitch + dp, -1.0, 1.2);
       if (dp < 0 && this.recPend > 0) this.recPend = Math.max(0, this.recPend + dp);   // il recupero fatto a mano conta
     });
-    cv.addEventListener('wheel', (e) => { if (!armed()) return; e.preventDefault(); this.select((this.cur + (e.deltaY > 0 ? 1 : this.inv.length - 1)) % this.inv.length); }, { passive: false });
+    cv.addEventListener('wheel', (e) => { if (!armed()) return; e.preventDefault(); this.select(this.nextOwned(this.cur, e.deltaY > 0 ? 1 : -1)); }, { passive: false });
     addEventListener('keydown', (e) => {
       if (!G.started || G.paused || !G.foot || !G.foot.on) return;
       if (e.code === 'Tab') { e.preventDefault(); this.toggle(); }
@@ -167,8 +170,27 @@ export class Weapons {
     if (document.pointerLockElement) document.exitPointerLock();
     for (const m of this.models) m.visible = false;
   }
+  // la prossima arma posseduta (dir +1 / -1), ciclando
+  nextOwned(from, dir) {
+    const n = this.inv.length;
+    for (let k = 1; k <= n; k++) { const i = ((from + dir * k) % n + n) % n; if (this.inv[i].owned) return i; }
+    return from;
+  }
+  // arma trovata o comprata: se e' nuova si prende con il caricatore pieno e meta' riserva,
+  // altrimenti si aggiungono due caricatori (fino a una volta e mezza la riserva piena)
+  give(id) {
+    const w = this.inv.find((q) => q.def.id === id);
+    if (!w) return false;
+    const fresh = !w.owned;
+    if (fresh) { w.owned = true; w.mag = w.def.mag; w.reserve = Math.round(w.def.reserve / 2); }
+    else w.reserve = Math.min(Math.round(w.def.reserve * 1.5), w.reserve + w.def.mag * 2);
+    return fresh;
+  }
+  // scatola di munizioni: meta' riserva in piu' per ogni arma posseduta
+  ammoBox() { for (const w of this.inv) if (w.owned) w.reserve = Math.min(Math.round(w.def.reserve * 1.5), w.reserve + Math.round(w.def.reserve / 2)); }
   select(i) {
     if (i === this.cur || i < 0 || i >= this.inv.length) return;
+    if (!this.inv[i].owned) { this.G.toast && this.G.toast(`🔒 ${this.inv[i].def.name}: non ce l'hai ancora, si trova in giro (anello luminoso a terra)`, 1800); return; }
     this.cur = i; this.reload = null; this.fireCd = 0.35; this.burstN = 0; this.drawT = 0.35;
     this.G.audio && this.G.audio.gunMech && this.G.audio.gunMech('draw');
     this.G.toast && this.G.toast('🔫 ' + this.w.def.name, 900);
@@ -181,7 +203,7 @@ export class Weapons {
     this.G.audio && this.G.audio.gunMech && this.G.audio.gunMech('reload');
   }
   // munizioni comprate (negozi): riempie la riserva
-  refill() { for (const w of this.inv) w.reserve = w.def.reserve; }
+  refill() { for (const w of this.inv) if (w.owned) w.reserve = Math.max(w.reserve, w.def.reserve); }
 
   // ------------------------------------------------------------ ciclo
   update(dt, ctl) {
@@ -211,8 +233,7 @@ export class Weapons {
         if (sel === 0) { if (this.drawn) this.holster(); }
         else { if (!this.drawn) this.toggle(); this.select(sel - 1); }
       } else if (!this.drawn) this.toggle();
-      else if (this.cur < this.inv.length - 1) this.select(this.cur + 1);
-      else { this.holster(); this.cur = 0; }
+      else { const nx = this.nextOwned(this.cur, 1); if (nx > this.cur) this.select(nx); else { this.holster(); this.cur = this.nextOwned(this.inv.length - 1, 1); } }
       this.wheelT = 0; this.wheelOpen = false; this.wheelSel = undefined;
     }
     this.wheelHud();
@@ -512,7 +533,7 @@ export class Weapons {
       el.innerHTML = names.map((n, i) => { const a = i * Math.PI * 2 / 5; return `<div style="left:${50 + Math.sin(a) * 36}%;top:${50 - Math.cos(a) * 36}%"><b>${icons[i]}</b>${n}<small></small></div>`; }).join('');
     }
     const cur = this.drawn ? this.cur + 1 : 0, sel = this.wheelSel === undefined ? cur : this.wheelSel;
-    [...el.children].forEach((d, i) => { d.classList.toggle('sel', i === sel); d.lastChild.textContent = i ? `${this.inv[i - 1].mag} / ${this.inv[i - 1].reserve}` : ''; });
+    [...el.children].forEach((d, i) => { d.classList.toggle('sel', i === sel); d.style.opacity = i && !this.inv[i - 1].owned ? 0.35 : 1; d.lastChild.textContent = i ? (this.inv[i - 1].owned ? `${this.inv[i - 1].mag} / ${this.inv[i - 1].reserve}` : 'da trovare') : ''; });
   }
   // mirino, munizioni, segnale di colpo
   hud() {

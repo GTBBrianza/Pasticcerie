@@ -1,3 +1,4 @@
+import { Pickups } from './pickups.js';
 import { Life } from './life.js';
 import { updateWind } from './vegetation.js';
 import { CrashSystem } from './crash.js';
@@ -250,6 +251,7 @@ function ensureGame() {
   scene.add(G.traffic.group);
   G.peds = new Pedestrians(G.world);
   G.weapons = new Weapons(G);
+  G.pickups = new Pickups(G);          // armi e munizioni da raccogliere in giro (src/pickups.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   G.playerModel = G.soft ? new StylePlayer(G) : new PlayerModel(G);
   if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
@@ -611,6 +613,7 @@ function policeEvents() {
     if (e.type === 'stars') { showToast(`🚨 Polizia: ${'★'.repeat(e.stars)} — ti stanno cercando!`, 2200); if (G.say) G.say('radio', e.stars); }
     if (G.career) G.career.onPolice(e);
     if (e.type === 'runnerHit' || e.type === 'runnerCaught' || e.type === 'runnerLost') continue;
+    else if (e.type === 'suv') showToast('🚙 Arriva il SUV Patrol!', 2200);
     else if (e.type === 'roadblock') { showToast('🚧 Posto di blocco più avanti!', 2200); if (G.say) G.say('roadblock'); }
     else if (e.type === 'escape') { showToast(`😮‍💨 Hai seminato la polizia (${'★'.repeat(Math.max(1, e.stars))})`, 3000); if (G.say) G.say('escape'); if (G.onEscape) G.onEscape(e.stars); }
     else if (e.type === 'arrest') {
@@ -1267,6 +1270,7 @@ function loop(now) {
   if (!flying() && !G.loadingWorld) { G.police.update(dt, p, now); policeEvents(); }
   G.crash.sync([[v, G.carModel], ...G.police.cars.map((c) => [c.v, c.model])], dt);
   G.crash.update(dt);
+  if (G.pickups && !G.loadingWorld) G.pickups.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;

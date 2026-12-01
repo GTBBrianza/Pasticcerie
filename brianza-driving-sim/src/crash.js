@@ -274,6 +274,29 @@ export class CrashSystem {
     if (a === G.vehicle || ob === G.vehicle) G.shake = Math.max(G.shake || 0, k * 0.5);
   }
 
+  // guardrail sfondato: si tolgono le collisioni del tratto colpito (e dei vicini entro ~4,5 m) e la
+  // lama si piega verso l'esterno e si abbassa, di piu' dove e' stata colpita. true = ha ceduto.
+  breakGuard(o, px, pz, nx, nz, speed) {
+    const seg = o.grSeg, G = this.G;
+    if (!seg) return false;
+    const C = G.world.collision, list = seg.list || [seg];
+    const near = list.filter((q) => q === seg || (!q.broken && q.cos.some((co) => Math.hypot((co.minx + co.maxx) / 2 - px, (co.minz + co.maxz) / 2 - pz) < 4.5)));
+    const mesh = list.mesh, P = mesh && mesh.geometry.attributes.position, push = Math.min(1.4, 0.4 + speed * 0.08);
+    for (const q of near) {
+      q.broken = true;
+      for (const co of q.cos) C.remove(co);
+      if (!P) continue;
+      for (let i = q.v0; i < q.v1; i++) {
+        const x = P.getX(i), z = P.getZ(i), d = Math.hypot(x - px, z - pz), k = Math.max(0.15, 1 - d / 6);
+        P.setXYZ(i, x - nx * push * k, P.getY(i) - 0.35 * k, z - nz * push * k);
+      }
+    }
+    if (P) { P.needsUpdate = true; mesh.geometry.computeVertexNormals(); }
+    this.debris.spawn(px, G.terrain.height(px, pz) + 0.7, pz, -nx * speed * 0.4, -nz * speed * 0.4, 8, 0xc8ccd0, false);
+    if (G.audio && G.audio.crash) { const cam = G.camera.position; G.audio.crash(Math.min(1, speed / 14), 0, Math.hypot(px - cam.x, pz - cam.z)); }
+    return true;
+  }
+
   // un'auto del traffico colpita forte esce dalla corsia: diventa un relitto libero
   wreckTraffic(c, vx, vz, w) {
     const T = this.G.traffic, got = T.take(c);
@@ -366,7 +389,8 @@ export class CrashSystem {
       if (vn >= 0) continue;
       const rn = ox * hit.nz - oz * hit.nx;
       const inv2 = Number.isFinite(m2) ? 1 / m2 : 0;
-      const jn = -(1 + 0.18) * vn / (1 / s.mass + rn * rn / I + inv2);
+      const sfonda = !!(hit.o && hit.o.grSeg && Math.hypot(s.vx, s.vz) * 3.6 > 35 && -vn > 2.5 && this.breakGuard(hit.o, cx - hit.nx * r, cz - hit.nz * r, hit.nx, hit.nz, -vn));
+      const jn = -(sfonda ? 1 : 1.18) * vn / (1 / s.mass + rn * rn / I + inv2) * (sfonda ? 0.3 : 1);
       s.vx += jn * hit.nx / s.mass; s.vz += jn * hit.nz / s.mass; s.w += jn * rn / I;
       s.w = Math.max(-3, Math.min(3, s.w));
       const mEff = 1 / (1 / s.mass + inv2);

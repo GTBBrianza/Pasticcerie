@@ -177,6 +177,56 @@ export class RoadPrep extends RoadNetwork {
     return moved;
   }
 
+  // Rampe affiancate alla superstrada: dove una rampa (immissione o uscita) corre accanto alla
+  // carreggiata principale, le due quote si raccordano. Prima ognuna seguiva il suo terreno lisciato
+  // e accanto alla SS36 a Verano la carreggiata stava 1,5 m sopra la rampa: un gradino grigio lungo
+  // l'immissione e i guardrail della superstrada sospesi sopra la rampa. Il peso va da 1 (carreggiate
+  // a contatto) a 0 (6 m di distanza tra i bordi), cosi' la rampa si stacca piano. Va chiamata dopo
+  // ensureProfile su tutte le vie e prima di carveWay.
+  alignParallel(maxGap = 6) {
+    let changed = 0;
+    for (let wi = 0; wi < this.ways.length; wi++) {
+      const w = this.ways[wi];
+      if (w.abs || !w.drivable || !w.prof || !(w.flags & F.LINK)) continue;
+      const P = w.prof, N = P.length, tgt = new Float32Array(N), wt = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const [x, z, k] = this.pointAt(w, Math.min(w.len, i * w.pstep));
+        const a = w.nodes[k], b = w.nodes[Math.min(w.nodes.length - 1, k + 1)];
+        const wdx = this.nx[b] - this.nx[a], wdz = this.nz[b] - this.nz[a], wl = Math.hypot(wdx, wdz) || 1;
+        let best = null;
+        this.segmentsNear(x, z, 25, (wj, kj) => {
+          if (wj === wi) return;
+          const o = this.ways[wj];
+          if (!o.drivable || o.abs || !o.prof || o.cls > CLS.TRUNK || (o.flags & F.LINK)) return;
+          const pr = this.projectOnSeg(wj, kj, x, z), gap = pr.d - o.width / 2 - w.width / 2;
+          if (gap > maxGap) return;
+          const cos = Math.abs((pr.dx * wdx + pr.dz * wdz) / ((Math.hypot(pr.dx, pr.dz) || 1) * wl));
+          if (cos < 0.9) return;
+          const h = this.profAt(o, o.cum[kj] + pr.t * (o.cum[kj + 1] - o.cum[kj]));
+          if (Math.abs(h - P[i]) > 4) return;
+          const g = Math.min(1, Math.max(0, 1 - Math.max(0, gap) / maxGap));
+          if (!best || g > best.g) best = { g, h };
+        });
+        if (best) { tgt[i] = best.h; wt[i] = best.g; }
+      }
+      // pesi lisciati (niente scalini dove la vicina compare o sparisce tra due campioni)
+      const ws = new Float32Array(N);
+      for (let i = 0; i < N; i++) { let sum = 0, cnt = 0; for (let j = Math.max(0, i - 3); j <= Math.min(N - 1, i + 3); j++) { sum += wt[j]; cnt++; } ws[i] = sum / cnt; }
+      let any = false;
+      for (let i = 0; i < N; i++) {
+        if (ws[i] <= 0.01) continue;
+        let h = tgt[i];
+        if (!wt[i]) { // campione senza vicina ma con peso dai vicini: quota della vicina interpolata
+          let l = i, r = i; while (l > 0 && !wt[l]) l--; while (r < N - 1 && !wt[r]) r++;
+          h = wt[l] && wt[r] ? tgt[l] + (tgt[r] - tgt[l]) * (i - l) / Math.max(1, r - l) : wt[l] ? tgt[l] : wt[r] ? tgt[r] : P[i];
+        }
+        P[i] += (h - P[i]) * ws[i]; any = true;
+      }
+      if (any) changed++;
+    }
+    return changed;
+  }
+
   ensureProfile(w) {
     if (w.prof || w.abs) return;
     const raw = this.rawProfile(w), N = raw.length, P = new Float32Array(raw);

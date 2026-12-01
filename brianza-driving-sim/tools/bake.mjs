@@ -148,7 +148,9 @@ const R = new RoadPrep(roads, T, meta);
 log('rete preparata: nodi', R.nodeCount, 'vie', R.ways.length, 'rotatorie', R.roundabouts.length);
 let nCarved = 0;
 console.log('quote di ponti e gallerie corrette (tratti troppo ripidi):', R.relaxAbsEnds());
-for (const w of R.ways) if (!w.abs) { R.ensureProfile(w); R.carveWay(w); nCarved++; }
+for (const w of R.ways) if (!w.abs) R.ensureProfile(w);
+console.log('rampe raccordate alla carreggiata affiancata:', R.alignParallel());
+for (const w of R.ways) if (!w.abs) { R.carveWay(w); nCarved++; }
 log('profili e spianamento:', nCarved, 'vie, angoli abbassati', R.loweredCorners);
 
 const TX = meta.tilesX, TZ = meta.tilesZ;

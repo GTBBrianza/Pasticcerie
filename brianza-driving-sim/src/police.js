@@ -17,6 +17,8 @@ import { CLS } from './roads.js';
 //    comandi restano bloccati un attimo e le volanti tornano in servizio normale. Fuga: nessuna volante ti vede per
 //    abbastanza tempo (piu' stelle, piu' tempo).
 export const SPEC = { ...(CARS.find((c) => c.id === 'crv') || CARS.find((c) => c.id === 'sedan')), fixedColor: false, name: 'Volante', kw: 200, nm: 430, grip: 1.12, brake: 15500, color: '#1d3d7a' };
+// SUV Patrol (da 3 stelle): SUV grande nero, piu' potente e pesante (sperona piu' forte), barra lunga
+export const SUV_SPEC = { ...(CARS.find((c) => c.id === 'tahoe') || CARS.find((c) => c.id === 'crv')), fixedColor: false, name: 'SUV Patrol', kw: 310, nm: 620, grip: 1.08, brake: 18500, color: '#15171c' };
 // auto in fuga (missione di inseguimento): una compatta veloce
 const RUNNER = { ...(CARS.find((c) => c.id === 'accord') || CARS.find((c) => c.id === 'compact')), name: 'Fuggitivo', kw: 150, color: '#c9c9c4' };
 
@@ -108,8 +110,8 @@ export class Police {
     return true;
   }
 
-  makeCar(x, z, h, runner = false) {
-    const G = this.G, spec = runner ? RUNNER : SPEC, v = new Vehicle(spec, G.world);
+  makeCar(x, z, h, runner = false, suv = false) {
+    const G = this.G, spec = runner ? RUNNER : suv ? SUV_SPEC : SPEC, v = new Vehicle(spec, G.world);
     v.place(x, z, h);
     const model = stripLights(buildCarModel(spec, { color: spec.color }));
     if (runner) {
@@ -118,10 +120,17 @@ export class Police {
       this.cars.push(c);
       return c;
     }
-    // fascia bianca e barra luminosa
+    // fascia bianca e barra luminosa, sulla sagoma vera del modello (le auto cartoon sono un po' piu'
+    // larghe e alte delle misure della scheda: con quelle le fasce e la barra finivano dentro la scocca)
+    model.root.updateMatrixWorld(true);
+    const bb = new THREE.Box3();
+    model.ext.traverse((o) => { if (o.isMesh && !o.userData.noShadow && o.geometry) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+    const inv = new THREE.Matrix4().copy(model.ext.matrixWorld).invert(); bb.applyMatrix4(inv);
+    const halfW = Number.isFinite(bb.max.x) ? Math.max(Math.abs(bb.min.x), bb.max.x) : spec.W / 2, topY = Number.isFinite(bb.max.y) ? bb.max.y : spec.H;
     const white = new THREE.MeshLambertMaterial({ color: 0xf2f2f2 });
-    for (const s of [-1, 1]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, SPEC.L * 0.78), white); band.position.set(s * SPEC.W * 0.505, SPEC.H * 0.42, 0); model.ext.add(band); }
-    const bar = new THREE.Group(); bar.position.set(0, SPEC.H + 0.06, -0.1);
+    for (const s of [-1, 1]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, suv ? 0.3 : 0.22, spec.L * 0.7), white); band.position.set(s * (halfW + 0.012), topY * 0.45, 0); model.ext.add(band); }
+    const bar = new THREE.Group(); bar.position.set(0, topY + 0.05, -0.1);
+    if (suv) bar.scale.set(1.25, 1.1, 1.1);
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.28), new THREE.MeshLambertMaterial({ color: 0x222222 })); bar.add(base);
     const lamps = [];
     for (const s of [-1, 1]) {
@@ -130,7 +139,7 @@ export class Police {
     }
     model.ext.add(bar);
     G.scene.add(model.root);
-    const c = { v, model, lamps, mode: 'patrol', route: null, routeT: 0, routeTo: null, stuck: 0, rev: 0, id: 'pol' + Math.random().toString(36).slice(2, 7), siren: false, block: null };
+    const c = { v, model, lamps, mode: 'patrol', route: null, routeT: 0, routeTo: null, stuck: 0, rev: 0, id: (suv ? 'suv' : 'pol') + Math.random().toString(36).slice(2, 7), siren: false, block: null, suv };
     this.cars.push(c);
     return c;
   }
@@ -184,7 +193,7 @@ export class Police {
   toLane(c, d) {
     const T = this.G.traffic, v = c.v;
     if (!T || !T.addAgent || c.mode === 'runner') return false;
-    const a = T.addAgent(v.x, v.z, v.h, { halfL: SPEC.L / 2, halfW: SPEC.W / 2 }, { speed: Math.max(0, v.u), radius: d > 160 ? 40 : 6, mood: 0.97 });
+    const a = T.addAgent(v.x, v.z, v.h, { halfL: v.spec.L / 2, halfW: v.spec.W / 2 }, { speed: Math.max(0, v.u), radius: d > 160 ? 40 : 6, mood: 0.97 });
     if (!a) return false;
     let dh = a.h - v.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     if (d < 160 && (Math.hypot(a.x - v.x, a.z - v.z) > 3.5 || Math.abs(dh) > 0.7)) { T.removeAgent(a); return false; }
@@ -351,10 +360,10 @@ export class Police {
 
   // urti tra volanti e auto del giocatore (scambio di quantita' di moto lungo la normale)
   bump(c, pv, any = false) {
-    const v = c.v, rP = (pv.spec.W || 1.8) / 2, rC = SPEC.W / 2;
+    const v = c.v, rP = (pv.spec.W || 1.8) / 2, rC = v.spec.W / 2;
     const pts = (q, r, L) => { const fx = Math.sin(q.h), fz = Math.cos(q.h), s = L / 2 - r; return [[q.x + fx * s, q.z + fz * s], [q.x, q.z], [q.x - fx * s, q.z - fz * s]]; };
     let hit = null;
-    for (const [ax, az] of pts(pv, rP, pv.spec.L || 4.3)) for (const [bx, bz] of pts(v, rC, SPEC.L)) {
+    for (const [ax, az] of pts(pv, rP, pv.spec.L || 4.3)) for (const [bx, bz] of pts(v, rC, v.spec.L)) {
       const dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz);
       if (d < rP + rC && (!hit || rP + rC - d > hit.depth)) hit = { nx: d > 1e-6 ? dx / d : 1, nz: d > 1e-6 ? dz / d : 0, depth: rP + rC - d, ax, az };
     }
@@ -396,7 +405,8 @@ export class Police {
       // passo (e si toglievano velocita'), avanzando a 3-5 km/h per decine di secondi
       this.spawnT = pursuit ? 3 : 6;
       if (sp && this.cars.some((o) => Math.hypot(o.v.x - sp.x, o.v.z - sp.z) < 25)) this.spawnT = 0.5;
-      else if (sp) { const c = this.makeCar(sp.x, sp.z, sp.h); c.mode = pursuit ? 'pursuit' : 'patrol'; if (!pursuit && !this.toLane(c, 1e9)) this.remove(c); }
+      // da 3 stelle almeno un SUV Patrol nell'inseguimento (e circa una volante su tre)
+      else if (sp) { const suv = pursuit && this.stars >= 3 && (!active.some((q) => q.suv) || Math.random() < 0.35); const c = this.makeCar(sp.x, sp.z, sp.h, false, suv); if (suv && !active.some((q) => q.suv)) this.events.push({ type: 'suv' }); c.mode = pursuit ? 'pursuit' : 'patrol'; if (!pursuit && !this.toLane(c, 1e9)) this.remove(c); }
     }
     // posto di blocco davanti al giocatore (da 3 stelle)
     this.blockT -= dt;
@@ -407,7 +417,7 @@ export class Police {
         const w = sp.w, half = Math.min(w.width / 2, 4);
         for (const s of [-1, 1]) {
           const ox = Math.cos(sp.h) * s * half * 0.55, oz = -Math.sin(sp.h) * s * half * 0.55;
-          const c = this.makeCar(sp.x + ox, sp.z + oz, sp.h + Math.PI / 2 * s);
+          const c = this.makeCar(sp.x + ox, sp.z + oz, sp.h + Math.PI / 2 * s, false, this.stars >= 4 && s > 0);   // da 4 stelle un SUV nel posto di blocco
           c.mode = 'block'; c.block = 60;
         }
         this.events.push({ type: 'roadblock' });

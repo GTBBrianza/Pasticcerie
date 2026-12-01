@@ -324,9 +324,13 @@ export class Vehicle {
       const px = vx + this.w * o * lx - V2x, pz = vz + this.w * o * lz - V2z;      // velocita' relativa del punto di contatto
       const vn = px * hit.nx + pz * hit.nz;
       if (vn >= 0) continue;
-      const e = 0.18, mu = 0.35;
+      // guardrail preso forte (oltre 35 km/h, e non di striscio): cede, si piega e lo si sfonda;
+      // l'auto perde molta meno velocita' che contro un muro
+      const sfonda = !!(hit.o && hit.o.grSeg && W.crash && Math.hypot(this.u, this.v) * 3.6 > 35 && -vn > 2.5 &&
+        W.crash.breakGuard(hit.o, cx - hit.nx * r, cz - hit.nz * r, hit.nx, hit.nz, -vn));
+      const e = sfonda ? 0 : 0.18, mu = 0.35;
       const rn = o * (lx * hit.nx + lz * hit.nz);
-      const jn = -(1 + e) * vn / (1 / this.m + rn * rn / this.I + inv2);
+      const jn = -(1 + e) * vn / (1 / this.m + rn * rn / this.I + inv2) * (sfonda ? 0.3 : 1);
       let tx = px - vn * hit.nx, tz = pz - vn * hit.nz;
       const vt = Math.hypot(tx, tz);
       let jt = 0;
@@ -339,7 +343,7 @@ export class Vehicle {
       if (W.crash) {
         const qx = cx - hit.nx * r, qz = cz - hit.nz * r;
         const ob = W.crash.pushOther(hit, -(jn * hit.nx + jt * tx), -(jn * hit.nz + jt * tz), qx, qz) || (hit.st && hit.st.model ? hit.st : null);
-        W.crash.impact(this, ob, qx, this.y + 0.55, qz, hit.nx, hit.nz, vn, 1 / (1 / this.m + inv2));
+        W.crash.impact(this, ob, qx, this.y + 0.55, qz, hit.nx, hit.nz, sfonda ? vn * 0.55 : vn, 1 / (1 / this.m + inv2));
       }
       vx += (jn * hit.nx + jt * tx) / this.m; vz += (jn * hit.nz + jt * tz) / this.m;
       this.w += jn * rn / this.I;

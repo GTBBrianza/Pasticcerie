@@ -863,13 +863,15 @@ export class RoadNetwork {
             if (this.coveredBy(wi, (e0[side * 3] + e1[side * 3]) / 2 + rx * off, (e0[side * 3 + 2] + e1[side * 3 + 2]) / 2 + rz * off, 0.8)) continue;
             const x0 = e0[side * 3] + rx * off, z0 = e0[side * 3 + 2] + rz * off, y0 = e0[side * 3 + 1];
             const x1 = e1[side * 3] + rx * off, z1 = e1[side * 3 + 2] + rz * off, y1 = e1[side * 3 + 1];
+            const gv0 = guard.n;
             const i0 = guard.v(x0, y0 + 0.85, z0), i1 = guard.v(x1, y1 + 0.85, z1), i2 = guard.v(x1, y1 + 0.5, z1), i3 = guard.v(x0, y0 + 0.5, z0);
             guard.quad(i0, i1, i2, i3);
-            guardCol.push([x0, z0, x1, z1, y0, y1, rx * sg, rz * sg, wi]);
             if (s % 2 === 0) {
               const j0 = guard.v(x0, y0 + 0.85, z0), j1 = guard.v(x0 + sx * 0.12, y0 + 0.85, z0 + sz * 0.12), j2 = guard.v(x0 + sx * 0.12, y0 - 0.2, z0 + sz * 0.12), j3 = guard.v(x0, y0 - 0.2, z0);
               guard.quad(j0, j1, j2, j3);
             }
+            // vertici del tratto (per piegarlo quando lo si sfonda, src/crash.js)
+            guardCol.push([x0, z0, x1, z1, y0, y1, rx * sg, rz * sg, wi, gv0, guard.n]);
           }
         }
       }
@@ -914,7 +916,7 @@ export class RoadNetwork {
     if (!wall.empty) group.add(yield* wall.meshGen(M.wall, true));
     if (!tube.empty) group.add(yield* tube.meshGen(M.tube));
     if (!tlamp.empty) group.add(yield* tlamp.meshGen(M.tlamp));
-    if (!guard.empty) group.add(yield* guard.meshGen(M.guard));
+    if (!guard.empty) { const gm = yield* guard.meshGen(M.guard); group.add(gm); group.userData.guardMesh = gm; }
     if (!isl.empty) group.add(yield* isl.meshGen(M.island));
     group.userData.guards = guardCol;
     return group;
@@ -1268,6 +1270,21 @@ export class RoadNetwork {
     return g.empty ? null : g.mesh(this.materials().mark);
   }
 
+  // quota a cui sta un guardrail: quella della carreggiata piu' vicina entro 6 m dal suo bordo (anche su
+  // rilevato o in trincea), altrimenti il terreno
+  guardHeight(x, z, T) {
+    let best = null, bd = 1e9;
+    this.segmentsNear(x, z, 30, (wi, k) => {
+      const w = this.ways[wi];
+      if (!w.drivable || (w.flags & F.TUNNEL)) return;
+      const pr = this.projectOnSeg(wi, k, x, z), d = pr.d - w.width / 2;
+      if (d > 6 || d >= bd) return;
+      bd = d; best = this.heightOn(wi, k, pr.t, x, z);
+    });
+    const th = T.height(x, z);
+    return best === null || Math.abs(best - th) > 12 ? th : best;
+  }
+
   // un punto sta dentro la sede di una strada (o di un sentiero) alla quota del terreno?
   // anyHeight: per i guardrail conta qualunque carreggiata, anche su rilevato o in trincea; il raggio
   // di ricerca copre le carreggiate larghe (caselli, autostrade a piu' corsie fino a ~60 m)
@@ -1321,7 +1338,8 @@ export class RoadNetwork {
   *buildBarriersGen(tile, collision, tileKey) {
     if (!tile || !tile.ba || !tile.ba.length) return null;
     let yc = 0;
-    const T = this.terrain, g = new GeoBuilder(true, false), gs = new GeoBuilder(true, false), gg = new GeoBuilder(true, true);
+    const T = this.terrain, g = new GeoBuilder(true, false), gs = new GeoBuilder(true, false), gg = new GeoBuilder(true, true), gr = new GeoBuilder(false, false);
+    const grSegs = [];      // tratti di guardrail mappati: vertici e collisioni (per sfondarli)
     const STY = [{ c: [0.72, 0.68, 0.6], th: 0.3 }, { c: [0.2, 0.36, 0.14], th: 0.9 }, { c: [0.56, 0.54, 0.5], th: 0.5 }, { c: [0.75, 0.77, 0.8], th: 0.08 }];
     for (const rec of tile.ba) {
       if ((++yc % 20) === 0) yield;
@@ -1342,6 +1360,38 @@ export class RoadNetwork {
         }
         continue;
       }
+      // guardrail mappato: lama ondulata (da 50 a 85 cm) e paletti ogni 2 m, alla quota della strada
+      // accanto (prima seguiva il terreno: sulle rampe in rilevato e in trincea diventava una lastra
+      // grigia alta o spariva a pezzi). A tratti di al massimo 6 m, ognuno con la sua collisione.
+      if (rec[0] === 3) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az);
+          if (L < 0.3) continue;
+          const np = Math.max(1, Math.ceil(L / 6)), ux = (bx - ax) / L, uz = (bz - az) / L;
+          for (let q = 0; q < np; q++) {
+            const px0 = ax + (bx - ax) * q / np, pz0 = az + (bz - az) * q / np, px1 = ax + (bx - ax) * (q + 1) / np, pz1 = az + (bz - az) * (q + 1) / np;
+            const ha = this.guardHeight(px0, pz0, T), hb = this.guardHeight(px1, pz1, T);
+            const v0 = gr.n;
+            const a0 = gr.v(px0, ha + 0.85, pz0), a1 = gr.v(px1, hb + 0.85, pz1), a2 = gr.v(px1, hb + 0.5, pz1), a3 = gr.v(px0, ha + 0.5, pz0);
+            gr.quad(a0, a1, a2, a3);
+            const segL = L / np;
+            for (let d = 0; d < segL - 0.2; d += 2) {      // paletti
+              const x = px0 + ux * d, z = pz0 + uz * d, h = ha + (hb - ha) * d / segL, nx = -uz * 0.1, nz = ux * 0.1;
+              const b0 = gr.v(x + nx, h + 0.8, z + nz), b1 = gr.v(x + nx + ux * 0.1, h + 0.8, z + nz + uz * 0.1), b2 = gr.v(x + nx + ux * 0.1, h - 0.2, z + nz + uz * 0.1), b3 = gr.v(x + nx, h - 0.2, z + nz);
+              gr.quad(b0, b1, b2, b3);
+            }
+            const seg = { v0, v1: gr.n, list: grSegs, cos: [] };
+            grSegs.push(seg);
+            if (collision && segL > 0.8 && !(this.inCarriageway((px0 + px1) / 2, (pz0 + pz1) / 2, T, true) || this.inCarriageway(px0, pz0, T, true) || this.inCarriageway(px1, pz1, T, true))) {
+              // niente tratti dentro la carreggiata stimata (sarebbero un muro invisibile in corsia)
+              const ex = -uz * 0.25, ez = ux * 0.25;
+              const co = collision.addPolygon(tileKey, Float32Array.from([px0 - ex, pz0 - ez, px1 - ex, pz1 - ez, px1 + ex, pz1 + ez, px0 + ex, pz0 + ez]), Math.max(ha, hb) + 0.95, true, Math.min(ha, hb) - 0.5);
+              if (co) { co.src = 'guardrail'; co.grSeg = seg; seg.cos.push(co); }
+            }
+          }
+        }
+        continue;
+      }
       for (let i = 0; i < pts.length - 1; i++) {
         const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
         const L = Math.hypot(bx - ax, bz - az);
@@ -1352,7 +1402,7 @@ export class RoadNetwork {
           const t0 = s / n, t1 = (s + 1) / n;
           const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
           const y0 = T.height(x0, z0), y1 = T.height(x1, z1);
-          const base = rec[0] === 3 ? 0.45 : -0.3;
+          const base = -0.3;
           const c = st.c, d = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
           if (rec[0] === 1) {
             // siepe potata: fianchi dritti e dorso arrotondato (sezione con 7 punti)
@@ -1374,20 +1424,7 @@ export class RoadNetwork {
             g.quad(q0, q1, q2, q3);
           }
         }
-        if (collision && rec[0] === 3 && L > 1) {
-          // guardrail mappato: solido (prima si attraversava). Niente tratti dentro la carreggiata
-          // stimata, dove sarebbe un muro invisibile in mezzo alla corsia
-          // a pezzi di al massimo 6 m, ognuno controllato (i tratti OSM lunghi tagliavano le corsie)
-          const np = Math.max(1, Math.ceil(L / 6)), ex = -(bz - az) / L * 0.25, ez = (bx - ax) / L * 0.25;
-          for (let q = 0; q < np; q++) {
-            const px0 = ax + (bx - ax) * q / np, pz0 = az + (bz - az) * q / np, px1 = ax + (bx - ax) * (q + 1) / np, pz1 = az + (bz - az) * (q + 1) / np;
-            if (this.inCarriageway((px0 + px1) / 2, (pz0 + pz1) / 2, T, true) || this.inCarriageway(px0, pz0, T, true) || this.inCarriageway(px1, pz1, T, true)) continue;
-            const ha = T.height(px0, pz0), hb = T.height(px1, pz1);
-            const co = collision.addPolygon(tileKey, Float32Array.from([px0 - ex, pz0 - ez, px1 - ex, pz1 - ez, px1 + ex, pz1 + ez, px0 + ex, pz0 + ez]), Math.max(ha, hb) + 0.95, true, Math.min(ha, hb) - 0.5);
-            if (co) co.src = 'guardrail';
-          }
-        }
-        if (collision && rec[0] !== 3 && L > 1.5) {
+        if (collision && L > 1.5) {
           const e = Math.max(0.4, st.th / 2), ex = -(bz - az) / L * e, ez = (bx - ax) / L * e;
           const co = collision.addPolygon(tileKey, Float32Array.from([ax - ex, az - ez, bx - ex, bz - ez, bx + ex, bz + ez, ax + ex, az + ez]), Math.max(T.height(ax, az), T.height(bx, bz)) + H, false, Math.min(T.height(ax, az), T.height(bx, bz)) - (rec[0] === 2 ? 1.5 : 0.3));
           if (co) co.src = 'muro ' + rec[0];
@@ -1397,6 +1434,7 @@ export class RoadNetwork {
     }
     const grp = new THREE.Group();
     if (!g.empty) grp.add(g.mesh(this.materials().barrier, true));
+    if (!gr.empty) { const m = gr.mesh(this.materials().guard, true); grp.add(m); grSegs.mesh = m; }
     if (!gs.empty) grp.add(gs.mesh(fenceMaterials().solid, false));
     if (!gg.empty) {
       const m = gg.mesh(fenceMaterials().grille, false);

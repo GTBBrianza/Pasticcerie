@@ -3,7 +3,7 @@
 // fetch() cosi' il gioco funziona anche aprendo index.html da disco (file://).
 const pending = new Map();
 
-window.BDS_DATA = (key, fmt, b64) => {
+(typeof window !== "undefined" ? window : globalThis).BDS_DATA = (key, fmt, b64) => {
   const p = pending.get(key);
   if (p) { pending.delete(key); p.resolve({ fmt, b64 }); }
 };
