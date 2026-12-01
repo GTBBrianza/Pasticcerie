@@ -114,6 +114,7 @@ async function boot() {
   // caricano al posto di quelle vere. Cambiarlo nel menu ricarica la pagina.
   // (dalla versione con lo stile "Animazione 3D" si riparte da quello, anche se prima era lo stilizzato)
   let st = null; try { st = localStorage.getItem('bds_style'); if (!localStorage.getItem('bds_style2')) { st = 'anim'; localStorage.setItem('bds_style2', '1'); localStorage.setItem('bds_style', st); } } catch (e) { /* niente memoria */ }
+  if (st === 'soft') st = 'anim';          // lo stile "Stilizzato" (colori vivi) non c'e' piu'
   G.style = STYLES[st] ? st : 'anim';
   G.soft = G.style === 'soft' || G.style === 'anim';      // famiglia stilizzata: personaggi, auto e prati cartoon
   const sel = $('gstyle'); sel.value = G.style;
@@ -266,7 +267,7 @@ function ensureGame() {
     // si disegna su un'immagine intermedia a 4 campioni per pixel (bordi lisci come senza effetti)
     G.post = new Post(renderer, scene, G.camera, q);
     G.post.setPixelRatio(renderer.getPixelRatio()); G.post.setSize(innerWidth, innerHeight);
-    G.post.outline = ST.outline ? 1.9 * Math.max(1, innerHeight * renderer.getPixelRatio() / 900) : 0;
+    G.post.outline = ST.outline ? 1.0 * Math.max(1, innerHeight * renderer.getPixelRatio() / 900) : 0;   // contorni sottili
     G.post.bloomExtra = ST.bloom || 0;
     G.composer = G.post;
   }

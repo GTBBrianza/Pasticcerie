@@ -89,8 +89,10 @@ const CombineShader = {
           float wl = invZ(vUv - vec2(px.x, 0.0)), wr = invZ(vUv + vec2(px.x, 0.0)), wu = invZ(vUv + vec2(0.0, px.y)), wd = invZ(vUv - vec2(0.0, px.y));
           float lap = abs(wl + wr + wu + wd - 4.0 * wc) / wc;
           float dist = 1.0 / wc;
-          float e = smoothstep(0.018, 0.05, lap) * (1.0 - smoothstep(250.0, 900.0, dist) * 0.8);
-          col = mix(col, col * 0.12 + vec3(0.004, 0.004, 0.008), e);
+          // contorni leggeri: solo i bordi netti, una tinta scura dello stesso colore (non nero), che
+          // svanisce in lontananza
+          float e = smoothstep(0.03, 0.08, lap) * (1.0 - smoothstep(120.0, 500.0, dist));
+          col = mix(col, col * 0.5, e * 0.7);
         }
       }
       gl_FragColor = vec4(col, 1.0);

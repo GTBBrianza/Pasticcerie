@@ -470,10 +470,12 @@ Le isole delle rotatorie e delle rotonde non sono più un muro: ci si sale sopra
 - Prova: un'auto a 35 km/h attraversa dritta un'isola di 9 m di raggio a Seregno senza urti
   sull'isola.
 
-## Stile grafico: animazione 3D, stilizzato, realistico, cartoon
+## Stile grafico: animazione 3D, realistico, cartoon
 
-Nel menu iniziale, **Stile grafico** (`src/style.js`). Lo stile predefinito è **Animazione 3D**: chi
-aveva scelto lo stilizzato riparte da questo una volta, poi la scelta si ricorda. Cambiarlo ricarica
+Nel menu iniziale, **Stile grafico** (`src/style.js`): Animazione 3D (predefinito), Realistico, Cartoon.
+Lo stile "Stilizzato" (colori vivi) non c'è più nel menu: chi lo aveva scelto passa ad Animazione 3D,
+che ne tiene personaggi, auto giocattolo e prati (la descrizione qui sotto resta come riferimento).
+La scelta si ricorda. Cambiarlo ricarica
 la pagina, perché auto e shader si preparano all'avvio.
 
 **Animazione 3D** (come un film d'animazione): parte dallo stilizzato (stessi personaggi, auto
@@ -566,8 +568,11 @@ Gli altri stili:
     - colori più vivi senza arancioni, poca grana.
   - **Strade**: le texture disegnate, senza foto.
   - **Alberi**: verde più vivo; da vicino i modelli Quaternius, già nello stile giusto.
-- **Cartoon**: contorni scuri attorno a oggetti e spigoli (dalla profondità: la derivata seconda
+- **Cartoon**: contorni attorno a oggetti e spigoli (dalla profondità: la derivata seconda
   dell'inverso della distanza è zero sui piani e grande sui bordi), luce a due fasce, colori pieni.
+  - Contorni leggeri (dicembre 2026): spessi la metà di prima, solo sui bordi netti.
+  - Non più neri ma una tinta scura dello stesso colore, al 70%.
+  - Svaniscono tra 120 e 500 m.
 
 Gli shader della luce si cambiano una volta sola, all'avvio, prima che si compilino i materiali.
 Per cambiare stile basta sceglierlo nel menu: la pagina si ricarica da sola e lo ricorda.
