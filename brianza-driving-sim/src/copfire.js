@@ -209,7 +209,9 @@ export class CopFire {
     const wanted = P.stars >= 1 && !busy && !G.loadingWorld && !(G.vehicle && G.vehicle.isPlane);
     const armed = wanted && P.stars >= 3;
     // le volanti sparite si portano via i loro agenti
-    for (const a of this.officers.slice()) if (!P.cars.includes(a.car)) { G.scene.remove(a.P.root); this.officers.splice(this.officers.indexOf(a), 1); }
+    for (const a of this.officers.slice()) if (!P.cars.includes(a.car) && !a.orphan) { G.scene.remove(a.P.root); this.officers.splice(this.officers.indexOf(a), 1); }
+    // agenti rimasti a piedi (volante rubata): niente auto a cui tornare; spariscono finita la ricerca o lontani
+    for (const a of this.officers.slice()) if (a.orphan && (!wanted || Math.hypot(a.x - T.x, a.z - T.z) > 120)) { G.scene.remove(a.P.root); this.officers.splice(this.officers.indexOf(a), 1); }
     // caduti: dopo qualche secondo spariscono, il loro posto in auto resta vuoto
     for (const a of this.officers.slice()) if (!a.alive && a.deadT <= 0) this.board(a);
     for (const c of P.cars) {
@@ -246,7 +248,7 @@ export class CopFire {
       if (!a.alive) { a.deadT -= dt; a.P.mixer.update(dt); continue; }
       // ritorno all'auto: corre alla sua portiera e risale
       let gx = T.x, gz = T.z;
-      if (a.back && !busy) {
+      if (a.back && !busy && !a.orphan) {
         const v = a.car.v, side = a.seat ? -1 : 1, out = v.spec.W / 2 + 0.55, sz = this.seat(a.car, a.seat).z;
         gx = v.x + Math.cos(v.h) * side * out + Math.sin(v.h) * sz; gz = v.z - Math.sin(v.h) * side * out + Math.cos(v.h) * sz;
         if (Math.hypot(gx - a.x, gz - a.z) < 0.7) { this.board(a); continue; }

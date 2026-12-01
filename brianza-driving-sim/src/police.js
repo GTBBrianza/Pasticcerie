@@ -93,6 +93,15 @@ export class Police {
     if (this.stars > before) this.events.push({ type: 'stars', stars: this.stars, kind });
   }
 
+  // furti (dicembre 2026): almeno n stelle subito, senza bisogno di testimoni
+  wanted(n, x, z, kind) {
+    if (!this.enabled) return;
+    const before = this.stars;
+    this.heat = Math.min(5.99, Math.max(this.heat, n + 0.2));
+    this.lastSeen = [x, z]; this.unseen = 0;
+    if (this.stars > before) this.events.push({ type: 'stars', stars: this.stars, kind });
+  }
+
   witness(x, z, r = WITNESS_R) {
     for (const c of this.cars) if (c.mode !== 'runner' && c.mode !== 'caught' && Math.hypot(c.v.x - x, c.v.z - z) < r && this.los(c.v, x, z)) return true;
     return false;
@@ -145,7 +154,7 @@ export class Police {
       // tra i due passaruota (prima, lunga il 62% dell'auto, passava sopra la ruota anteriore del SUV)
       const wz = model.wheels.map((w) => w.pivot.position.z), wr = model.wheels.length ? model.wheels[0].pivot.position.y : 0.35;
       const zf = wz.length ? Math.max(...wz) - wr - 0.12 : spec.L * 0.31, zr = wz.length ? Math.min(...wz) + wr + 0.12 : -spec.L * 0.31;
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, suv ? 0.26 : 0.2, Math.max(0.5, zf - zr)), white); band.position.set(s * (x + 0.01), bandY, (zf + zr) / 2); model.ext.add(band);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, suv ? 0.26 : 0.2, Math.max(0.5, zf - zr)), white); band.position.set(s * (x + 0.01), bandY, (zf + zr) / 2); band.userData.policeDeco = true; model.ext.add(band);
     }
     const bar = new THREE.Group(); bar.position.set(0, topY + 0.05, -0.1);
     if (suv) bar.scale.set(1.25, 1.1, 1.1);
@@ -153,8 +162,9 @@ export class Police {
     const lamps = [];
     for (const s of [-1, 1]) {
       const m = new THREE.MeshBasicMaterial({ color: 0x2050ff, toneMapped: false });
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.26), m); l.position.set(s * 0.29, 0.1, 0); bar.add(l); lamps.push(m);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.26), m); l.position.set(s * 0.29, 0.1, 0); l.userData.policeLamp = true; bar.add(l); lamps.push(m);
     }
+    bar.userData.policeDeco = true;
     model.ext.add(bar);
     G.scene.add(model.root);
     const c = { v, model, lamps, topY, mode: 'patrol', route: null, routeT: 0, routeTo: null, stuck: 0, rev: 0, id: (suv ? 'suv' : 'pol') + Math.random().toString(36).slice(2, 7), siren: false, block: null, suv };

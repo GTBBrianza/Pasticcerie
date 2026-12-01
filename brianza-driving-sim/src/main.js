@@ -85,6 +85,7 @@ const G = { started: false, paused: false, mapOpen: false, camMode: 0, route: nu
 // posizione "viva" del giocatore: l'auto oppure la persona a piedi
 const focus = () => (G.foot.on ? G.foot : G.vehicle);
 window.BDS = G; // utile per il debug dalla console
+G.THREE = THREE;  // (per le prove: raggi, vettori)
 // pilota addestrato (tools/agent/train.mjs): ambiente di allenamento e rete
 G.agent = { DriveEnv, Policy, OBS_N, AgentDriver, loadDriver, loadPursuit, make: (opts = {}) => new DriveEnv(G, opts.pursuit ? POLICE_SPEC : CARS.find((c) => c.id === (opts.car || 'crv')) || CARS[0], opts) };
 G.THREE = THREE;
@@ -412,7 +413,7 @@ function makePlayer(spec = CARS[G.carIdx], color = null, body = null) {
     G.vehicle.isBike = true; G.vehicle.lean = 0;
     G.carModel = buildBikeModel(spec, { color });
   } else {
-    G.vehicle = new Vehicle(spec, G.world); G.vehicle.esc = !G.escOff;
+    G.vehicle = new Vehicle(spec, G.world); G.vehicle.esc = !G.escOff; G.vehicle.player = true;
     G.carModel = buildCarModel(spec, { interior: true, color, body });
     // auto vera: finche' il modello completo (con le texture) non e' caricato si guida quello del
     // traffico; appena arriva si sostituisce, senza toccare la fisica
@@ -422,6 +423,8 @@ function makePlayer(spec = CARS[G.carIdx], color = null, body = null) {
       loadHero(rid).then((h) => {
         if (!h || G.vehicle !== veh || !G.carModel || G.carModel.realId !== rid || G.carModel.root.userData.full) return;
         const old = G.carModel, nm = buildCarModel(spec, { interior: true, color, body });
+        // fascia e barra di una volante rubata: passano al modello completo
+        if (old.deco) { nm.deco = old.deco; for (const o of old.deco) { const k = o.clone(); k.traverse((m) => { if (m.isMesh) m.geometry = m.geometry.clone(); }); nm.ext.add(k); } }
         nm.headlight.intensity = old.headlight ? old.headlight.intensity : 0;
         G.scene.remove(old.root); G.carModel = nm; G.scene.add(nm.root);
         nm.root.position.copy(old.root.position); nm.root.quaternion.copy(old.root.quaternion);
@@ -502,8 +505,16 @@ function enterCar() {
   const dOwn = Math.hypot(v.x - f.x, v.z - f.z) - v.spec.W / 2;
   const car = T.nearestCar(f.x, f.z, 2.6), spot = T.nearestParked(f.x, f.z, 2.6);
   const dCar = car ? Math.hypot(car.x - f.x, car.z - f.z) - car.box.halfW : 1e9, dSpot = spot ? Math.hypot(spot.x - f.x, spot.z - f.z) - spot.box.halfW : 1e9;
-  const best = Math.min(dOwn, dCar, dSpot);
+  // volante ferma: si puo' solo rubare (2 stelle)
+  let cop = null, dCop = 1e9;
+  if (G.police) for (const c of G.police.cars) {
+    if (c.mode === 'runner' || c.mode === 'caught' || Math.abs(c.v.u) > 2) continue;
+    const d = Math.hypot(c.v.x - f.x, c.v.z - f.z) - c.v.spec.W / 2;
+    if (d < dCop) { dCop = d; cop = c; }
+  }
+  const best = Math.min(dOwn, dCar, dSpot, dCop);
   if (best > 2.6) { showToast('Nessun veicolo abbastanza vicino', 1200); return; }
+  if (best === dCop && best !== dOwn) { stealPolice(cop); f.on = false; G.orbit.yaw = 0; G.camInit = true; return; }
   if (best !== dOwn) {
     // lascia l'auto precedente dov'e' e prende l'altra
     const old = G.carModel; old.interior.visible = false; for (const e of old.exterior) e.visible = true;
@@ -516,9 +527,34 @@ function enterCar() {
     const spec = wreckSpec(got);
     makePlayer(spec, '#' + trafficColour(got.colour).toString(16).padStart(6, '0'), got.body);
     G.vehicle.place(got.x, got.z, got.h);
-    showToast(spec.name, 1500);
+    // furto d'auto: 1 stella (dal traffico o dal parcheggio)
+    if (G.police) G.police.wanted(1, got.x, got.z, 'theft');
+    showToast(`🚗 ${spec.name} — auto rubata ★`, 1800);
   }
   f.on = false; G.orbit.yaw = 0; G.camInit = true;
+}
+
+// Volante rubata (2 stelle): l'equipaggio a bordo scende e resta a piedi; si guida la stessa auto,
+// con fascia e barra luminosa, e con la sua scheda tecnica (il SUV Patrol ha 310 kW)
+function stealPolice(c) {
+  const P = G.police, T = G.traffic, v = G.vehicle;
+  if (G.copFire) { if (!c.officers) G.copFire.spawnOfficers(c); for (const a of c.officers || []) a.orphan = true; }
+  c.stolen = true;
+  const old = G.carModel; old.interior.visible = false; for (const e of old.exterior) e.visible = true;
+  stripLights(old);
+  T.statics.push({ x: v.x, z: v.z, h: v.h, box: ownBox(), model: old });
+  G.carModel = null;
+  if (T.statics.length > 6) { const s = T.statics.shift(); G.scene.remove(s.model.root); }
+  const x = c.v.x, z = c.v.z, h = c.v.h, spec = c.v.spec, deco = [];
+  c.model.ext.traverse((o) => { if (o.userData.policeDeco) deco.push(o); });
+  makePlayer(spec, spec.color, null);
+  const keep = deco.map((o) => { const k = o.clone(); k.traverse((m) => { if (m.isMesh) m.geometry = m.geometry.clone(); }); return k; });
+  G.carModel.deco = keep;
+  for (const o of keep) { const k = o.clone(); G.carModel.ext.add(k); }
+  P.remove(c);
+  G.vehicle.place(x, z, h);
+  P.wanted(2, x, z, 'theftCop');
+  showToast(`🚓 Hai rubato ${c.suv ? 'il SUV Patrol' : 'una volante'}! ★★`, 2200);
 }
 
 // A piedi, alla GTA: camminata, scatto con il fiato contato (15 s di corsa, poi 5 s di fiatone in
@@ -606,9 +642,11 @@ function updateFoot(dt, ctl) {
     const yc = f.air && f.vault ? Math.max(f.y, f.vault - 0.2) : f.y;
     const a = fr && fr.flags & 8 ? null : G.world.collision.resolveCircle(f.x, f.z, 0.32, yc);
     if (a) { f.x += a.nx * a.depth; f.z += a.nz * a.depth; if (pass === 0 && f.air) f.u *= 0.6; }
-    G.traffic.statics.push(own);
+    // anche le volanti sono ostacoli a piedi (prima ci si passava attraverso)
+    const cops = G.police ? G.police.cars.map((c) => ({ x: c.v.x, z: c.v.z, h: c.v.h, box: { halfL: c.v.spec.L / 2, halfW: c.v.spec.W / 2 } })) : [];
+    G.traffic.statics.push(own, ...cops);
     const b = G.traffic.resolveCircle(f.x, f.z, 0.32);
-    G.traffic.statics.pop();
+    G.traffic.statics.length -= 1 + cops.length;
     if (b) { f.x += b.nx * b.depth; f.z += b.nz * b.depth; }
   }
   // quota: gradini fino a 55 cm si salgono, dai bordi piu' alti si cade

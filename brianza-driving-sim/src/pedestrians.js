@@ -85,7 +85,10 @@ export class Pedestrians {
     const onRoad = Math.abs(p.lat) < w.width / 2 + 0.2;
     p.onRoad = onRoad && !(w.flags & F.NOCAR);
     const t = Math.min(1, Math.max(0, along / L));
-    p.y = onRoad ? R.heightOn(p.wi, p.k, t, p.x, p.z) : this.T.height(p.x, p.z) + ((w.sw !== 4 && this.R.sidewalkSides(w, p.x, p.z)) ? 0.31 : 0.12);
+    // quota: la superficie vera (carreggiata, marciapiede o terreno), come per il giocatore. Prima fuori
+    // dalla carreggiata si usava il terreno + 31 cm: dove la strada sta piu' in alto del terreno i
+    // pedoni sui marciapiedi affondavano
+    p.y = onRoad ? R.heightOn(p.wi, p.k, t, p.x, p.z) : R.surfaceAt(p.x, p.z, (p.y || this.T.height(p.x, p.z)) + 0.7, p.wi).h;
   }
 
   next(p) {

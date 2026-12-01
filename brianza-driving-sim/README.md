@@ -1099,6 +1099,34 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Marciapiedi, furti, volanti rubabili, sterzo (dicembre 2026)
+
+**Pedoni e giocatore che affondavano**:
+- **Causa**: i marciapiedi sono disegnati 13 cm sopra la quota della strada per 1,6 m oltre il cordolo, ma
+  il calcolo dell'altezza dei piedi (`RoadNetwork.surfaceAt`) li ignorava e lì usava il terreno. Dove la
+  strada sta più in alto del terreno, giocatore, pedoni e agenti affondavano fino a mezzo metro. I pedoni
+  usavano poi una regola loro (terreno + 31 cm).
+- **Correzione**: ora `surfaceAt` conosce i marciapiedi, decisi come chi li disegna (al centro del tratto,
+  dal lato giusto); la carreggiata finisce al cordolo e i pedoni usano la stessa funzione del giocatore.
+- **Misura** (2.400 punti a caso attorno a Giussano e a Monza, altezza dei piedi contro la superficie
+  disegnata, trovata con un raggio dall'alto): sui marciapiedi, piedi oltre 15 cm sotto la superficie da
+  352 su 421 a 10 su 494 a Giussano, 16 su 790 a Monza. Mediana da 35 cm a 0. Sul terreno nessuno
+  sfasamento (il calcolo usa gli stessi triangoli del disegno).
+
+**Polizia e furti**:
+- A piedi le volanti sono ostacoli: prima ci si passava attraverso.
+- **Furto d'auto** (dal traffico o dal parcheggio): 1 stella.
+- **Furto di una volante**: 2 stelle. Le volanti si guidano solo rubandole: devono essere ferme (sotto
+  7 km/h) e ci si sale con il tasto per salire. L'equipaggio a bordo scende e resta a piedi (con le stelle
+  ti insegue). Si guida la stessa auto con la sua scheda (il SUV Patrol ha 310 kW), con fascia bianca e
+  barra luminosa, anche dopo il caricamento del modello completo.
+
+**Sterzo** (solo l'auto del giocatore; traffico e volanti restano come prima perché i piloti addestrati
+sono tarati su quella fisica):
+- angolo massimo +15%;
+- sterzata concessa in velocità +30% (a 50 km/h da circa 0,16 a 0,21 rad);
+- volante più rapido: 2,9 rad/s in entrata (prima 2,0), 4,2 in uscita (prima 3,2).
+
 ## Distanza visiva, qualità Ultra e ottimizzazioni (dicembre 2026)
 
 **Distanza visiva** (cursore nel menu e nella pausa, 2-8 km, ricordato tra una partita e l'altra; parte

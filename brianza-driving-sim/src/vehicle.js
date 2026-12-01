@@ -94,10 +94,14 @@ export class Vehicle {
     // --- sterzo (riduzione con la velocita' per tastiera/gamepad)
     const spd = Math.abs(this.u);
     // tastiera/gamepad: sterzata massima commisurata all'aderenza disponibile
-    const gripSteer = 1.15 * this.L * s.grip * G / Math.max(1, spd * spd);
-    const maxSteer = inp.analogWheel ? s.steer : Math.min(s.steer, Math.max(0.035, gripSteer));
+    // auto del giocatore (dicembre 2026): sterzo piu' ampio (+15%), piu' sterzata concessa in velocita'
+    // (+30%) e volante piu' rapido. Traffico e volanti restano come prima (i piloti addestrati sono
+    // tarati su questa fisica)
+    const pl = this.player ? 1 : 0;
+    const gripSteer = (pl ? 1.5 : 1.15) * this.L * s.grip * G / Math.max(1, spd * spd);
+    const maxSteer = inp.analogWheel ? s.steer : Math.min(s.steer * (pl ? 1.15 : 1), Math.max(0.035, gripSteer));
     const target = inp.steer * maxSteer + (this.steerBias || 0);   // ruota storta dopo un urto: tira da un lato
-    const rate = inp.analogWheel ? 20 : (Math.abs(target) < Math.abs(this.steer) ? 3.2 : 2.0);
+    const rate = inp.analogWheel ? 20 : (Math.abs(target) < Math.abs(this.steer) ? (pl ? 4.2 : 3.2) : (pl ? 2.9 : 2.0));
     this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
 
     // --- superficie e pendenza

@@ -451,10 +451,27 @@ export class RoadNetwork {
     const near = yRef < 1e8;
     const cand = this._cand || (this._cand = []);
     cand.length = 0;
-    this.segmentsNear(x, z, 8, (wi, k) => {
+    let swH = -1e9;      // marciapiede piu' alto sotto il punto (quota della strada + 13 cm)
+    this.segmentsNear(x, z, 9.5, (wi, k) => {
       const w = this.ways[wi];
       const pr = this.projectOnSeg(wi, k, x, z);
-      const lim = w.width / 2 + 0.35;
+      // marciapiedi (disegnati dal bordo della carreggiata per 1,6 m, 13 cm sopra la strada): prima qui
+      // valeva il terreno e chi camminava sul marciapiede (giocatore, pedoni, agenti) affondava fino a
+      // mezzo metro dove la strada sta piu' in alto del terreno
+      let lim = w.width / 2 + 0.35;
+      if (w.drivable && pr.d > w.width / 2 - 0.02 && pr.d <= w.width / 2 + SW_W + 0.05) {
+        // come chi li disegna (buildSidewalk): si decide al centro del tratto, non nel punto
+        const na = w.nodes[k], nb = w.nodes[k + 1];
+        const sides = this.sidewalkSides(w, (this.nx[na] + this.nx[nb]) / 2, (this.nz[na] + this.nz[nb]) / 2);
+        if (sides) {
+          const right = (x - pr.px) * -pr.dz + (z - pr.pz) * pr.dx > 0;      // lato +normale (miter) = bit 2
+          if (sides & (right ? 2 : 1)) {
+            const hs = this.heightOn(wi, k, pr.t, x, z) + SW_H;
+            if (!(near && hs > yRef + 1.3) && hs > swH) swH = hs;
+            lim = w.width / 2 - 0.02;              // la carreggiata finisce al cordolo
+          }
+        }
+      }
       if (pr.d > lim) return;
       const h = this.heightOn(wi, k, pr.t, x, z);
       if (h > yRef + 1.3) return;
@@ -486,6 +503,8 @@ export class RoadNetwork {
       if (sw > 0) bestH = sh / sw;
     }
     const th = this.terrain.height(x, z);
+    // sul marciapiede (e non su un'altra carreggiata): la sua quota
+    if (!best && swH > -1e8 && swH > th - 1.5) return { h: swH, road: null, sidewalk: true };
     // isola di una rotatoria: ci si sale sopra (non piu' un muro); chi passa molto piu' in basso o in
     // alto (galleria sotto, cavalcavia sopra) non la sente
     if (this.rbCells) {
