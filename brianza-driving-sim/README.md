@@ -1099,6 +1099,21 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Auto che cambiavano modello o colore avvicinandosi (corretto, dicembre 2026)
+
+**Parcheggi**: il modello di un'auto parcheggiata dipende dal "posto" del disegno a istanze che le tocca.
+Ogni 1,5 s i posti visibili si riassegnavano da capo agli stalli più vicini, in ordine di distanza:
+avvicinandosi, lo stesso stallo passava a un altro posto e quindi a un altro modello (una berlina
+diventava un taxi giallo o un furgone). Ora ogni stallo sceglie una volta sola la sua carrozzeria, dalla
+posizione e pesata come i posti, e tiene il suo posto finché resta tra quelli visibili. Si libera solo
+quando esce o quando lo prendi.
+**Prova** (26 passi da 500 m a 0 verso un parcheggio di Monza): prima 1.310 cambi su 4.109 osservazioni,
+ora 0 su 3.432.
+
+**Relitti e auto prese**: prendevano il colore dalla tavolozza realistica, mentre il traffico cartoon usa
+quella cartoon. Dopo un urto, o salendo su un'auto del traffico, il colore cambiava. Ora usano la stessa
+tavolozza del traffico.
+
 ## Recinzioni dalle particelle del catasto
 
 `tools/add_parcel_fences.py` (dicembre 2026). Il DBGT e OpenStreetMap hanno solo le recinzioni viste

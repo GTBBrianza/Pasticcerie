@@ -62,8 +62,18 @@ export class Traffic {
     this.group.add(this.fleet.group, this.parkFleet.group);
     this.free = [];
     for (let i = SLOTS - 1; i >= 0; i--) { this.free.push(i); this.fleet.setAt(i, FAR, FAR, 0, 0, -100); }
+    // posti delle auto parcheggiate per tipo e per carrozzeria (bodyOf: il modello e' legato al posto)
     this.parkPools = { car: [], wagon: [], van: [] };
-    for (let i = 0; i < PARK_SLOTS; i++) { this.parkFleet.setAt(i, FAR, FAR, 0, 0, -100); const t = fleetTypeFor(i); if (this.parkPools[t]) this.parkPools[t].push(i); }
+    this.parkBodies = { car: {}, wagon: {}, van: {} };
+    this.parkOwner = new Array(PARK_SLOTS).fill(null);      // posto -> stallo che lo usa
+    for (let i = 0; i < PARK_SLOTS; i++) {
+      this.parkFleet.setAt(i, FAR, FAR, 0, 0, -100);
+      const t = fleetTypeFor(i);
+      if (!this.parkPools[t]) continue;
+      this.parkPools[t].push(i);
+      const b = this.parkFleet.bodyOf ? this.parkFleet.bodyOf(i) : t;
+      (this.parkBodies[t][b] || (this.parkBodies[t][b] = [])).push(i);
+    }
     // fascio dei fari a terra (solo di notte)
     const bc = document.createElement('canvas'); bc.width = 32; bc.height = 64;
     const bx = bc.getContext('2d'), bg = bx.createRadialGradient(16, 60, 2, 16, 40, 44);
@@ -402,6 +412,11 @@ export class Traffic {
 
   removeTile(tileKey) { this.parkSpots.delete(tileKey); this.parkTimer = 0; }
 
+  // Auto parcheggiate da disegnare: le piu' vicine, quante ce ne stanno. Ogni stallo sceglie una
+  // volta la sua carrozzeria (dalla posizione, stabile tra una partita e l'altra) e tiene il suo
+  // posto finche' resta tra quelle visibili. Prima a ogni aggiornamento (1,5 s) i posti si
+  // riassegnavano da capo in ordine di distanza: avvicinandosi, lo stesso stallo poteva passare a un
+  // altro posto e quindi a un altro modello (una berlina diventava un taxi, un furgone...).
   refreshParked(px, pz) {
     if (this.parkFleet.setViewer) this.parkFleet.setViewer(px, pz);
     const byType = { car: [], wagon: [], van: [] };
@@ -411,11 +426,31 @@ export class Traffic {
       if (d < 520) { s._d = d; byType[s.type].push(s); }
     }
     nextNormal.x = 0; nextNormal.y = 1; nextNormal.z = 0;
+    const owner = this.parkOwner;
     for (const t of Object.keys(byType)) {
-      const list = byType[t].sort((a, b) => a._d - b._d), pool = this.parkPools[t];
-      for (let i = 0; i < pool.length; i++) {
-        const s = list[i];
-        if (s) { this.parkFleet.setAt(pool[i], s.x, s.z, s.h, s.colour, s.y); s.slot = pool[i]; } else this.parkFleet.setAt(pool[i], FAR, FAR, 0, 0, -100);
+      const pool = this.parkPools[t], bodies = this.parkBodies[t], names = Object.keys(bodies);
+      if (!pool.length) continue;
+      const want = byType[t].sort((a, b) => a._d - b._d).slice(0, pool.length), wantSet = new Set(want);
+      // chi esce dalle visibili libera il posto
+      for (const i of pool) { const o = owner[i]; if (o && (!wantSet.has(o) || o.taken)) { o.slot = undefined; owner[i] = null; } }
+      const free = new Set(pool.filter((i) => !owner[i]));
+      for (const s of want) {
+        if (s.slot !== undefined && owner[s.slot] === s) continue;           // tiene il suo
+        if (!s.body && names.length) {
+          // scelta pesata come i posti (i modelli piu' comuni hanno piu' posti), fissa per lo stallo
+          let h = (Math.imul(Math.round(s.x * 10) | 0, 374761393) + Math.imul(Math.round(s.z * 10) | 0, 668265263)) | 0;
+          h = Math.imul(h ^ (h >>> 13), 1274126177); h = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+          s.body = this.parkFleet.bodyOf ? this.parkFleet.bodyOf(pool[Math.floor(h * pool.length)]) : names[0];
+        }
+        // un posto della sua carrozzeria; se sono finiti, uno qualsiasi del tipo
+        let slot = (bodies[s.body] || []).find((i) => free.has(i));
+        if (slot === undefined) slot = free.values().next().value;
+        if (slot === undefined) break;
+        free.delete(slot); owner[slot] = s; s.slot = slot;
+      }
+      for (const i of pool) {
+        const o = owner[i];
+        if (o) this.parkFleet.setAt(i, o.x, o.z, o.h, o.colour, o.y); else this.parkFleet.setAt(i, FAR, FAR, 0, 0, -100);
       }
     }
   }
@@ -428,6 +463,7 @@ export class Traffic {
 
   takeParked(s) {
     s.taken = true;
+    if (s.slot !== undefined && this.parkOwner[s.slot] === s) { this.parkOwner[s.slot] = null; this.parkFleet.setAt(s.slot, FAR, FAR, 0, 0, -100); }
     for (const o of s.objs) this.world.collision.remove(o);
     this.parkTimer = 0;
     const body = s.slot !== undefined && this.parkFleet.bodyOf ? this.parkFleet.bodyOf(s.slot) : s.type;

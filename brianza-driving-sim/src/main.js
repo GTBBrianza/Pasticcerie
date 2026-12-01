@@ -29,7 +29,9 @@ import { EngineAudio } from './audio.js';
 import { Pedestrians } from './pedestrians.js';
 import { signalState } from './signs.js';
 import { NT } from './roads.js';
-import { fleetPalette, FLEET_STYLE } from './vendor/city/car.js';
+import { fleetPalette, toyPalette, FLEET_STYLE } from './vendor/city/car.js';
+// colore di un'auto del traffico: la stessa tavolozza che usa il traffico (cartoon o realistica)
+const trafficColour = (i) => { const P = FLEET_STYLE.toy ? toyPalette : fleetPalette; return P[i % P.length]; };
 import { Post } from './post.js';
 import { updateFog } from './fog.js';
 import { ROAD_WET } from './roads.js';
@@ -457,7 +459,7 @@ function wreckSpec(got) {
   return CARS.find((c) => c.id === byBody) || CARS.find((c) => c.id === ids[got.colour % ids.length]);
 }
 function buildWreck(got) {
-  const spec = wreckSpec(got), colour = fleetPalette[got.colour % fleetPalette.length];
+  const spec = wreckSpec(got), colour = trafficColour(got.colour);
   const model = buildCarModel(spec, { color: '#' + colour.toString(16).padStart(6, '0'), body: got.body });
   stripLights(model);
   return { model, spec, colour };
@@ -481,7 +483,7 @@ function enterCar() {
     const got = best === dCar ? T.take(car) : T.takeParked(spot);
     // si guida proprio la carrozzeria che si vedeva (con i dati tecnici del modello piu' vicino)
     const spec = wreckSpec(got);
-    makePlayer(spec, '#' + fleetPalette[got.colour % fleetPalette.length].toString(16).padStart(6, '0'), got.body);
+    makePlayer(spec, '#' + trafficColour(got.colour).toString(16).padStart(6, '0'), got.body);
     G.vehicle.place(got.x, got.z, got.h);
     showToast(spec.name, 1500);
   }
