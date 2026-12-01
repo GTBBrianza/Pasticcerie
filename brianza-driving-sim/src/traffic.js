@@ -378,8 +378,65 @@ export class Traffic {
       for (const o of objs) o.park = spot;     // un urto forte la sposta (src/crash.js)
       spots.push(spot);
     }
+    this.addPrivateSpots(tileKey, tile, spots, hash);
     this.parkSpots.set(tileKey, spots);
     this.parkTimer = 0;
+  }
+
+  // Posti privati davanti alle case (dicembre 2026): in circa una casa su tre (villette, case, palazzine
+  // piccole) un'auto nel cortile tra la facciata e la strada, perpendicolare alla strada, muso verso casa
+  // (ogni tanto entrata in retromarcia). Si scarta se tocca carreggiata o marciapiede, edifici, muri,
+  // recinzioni (gia' costruiti: World li fa prima), alberi (dai dati del blocco) o un'altra auto.
+  addPrivateSpots(tileKey, tile, spots, hash) {
+    const B = (tile && tile.b) || [];
+    if (!B.length) return;
+    const R = this.R, T = this.world.terrain, col = this.world.collision;
+    // alberi del blocco in celle da 10 m
+    const trees = new Map(), tr = tile.tr || [];
+    for (let i = 0; i < tr.length; i += 2) { const x = tr[i] / 10, z = tr[i + 1] / 10, k = Math.floor(x / 10) + ',' + Math.floor(z / 10); (trees.get(k) || trees.set(k, []).get(k)).push(x, z); }
+    const nearTree = (x, z, r) => {
+      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const L = trees.get((Math.floor(x / 10) + a) + ',' + (Math.floor(z / 10) + c)); if (L) for (let i = 0; i < L.length; i += 2) if (Math.hypot(L[i] - x, L[i + 1] - z) < r) return true; }
+      return false;
+    };
+    const box = VEHICLE_BOX.car;
+    for (const rec of B) {
+      const kind = rec[0];
+      if (kind !== 1 && kind !== 2 && kind !== 0) continue;
+      const ring = []; let x = 0, z = 0;
+      for (let i = 8; i < rec.length - 1; i += 2) { x += rec[i]; z += rec[i + 1]; ring.push([x / 10, z / 10]); }
+      if (ring.length < 3) continue;
+      let cx = 0, cz = 0, area = 0;
+      for (let i = 0; i < ring.length; i++) { const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length]; area += ax * bz - bx * az; cx += ax; cz += az; }
+      area = Math.abs(area) / 2; cx /= ring.length; cz /= ring.length;
+      if (area < 50 || area > (kind === 2 ? 600 : 450)) continue;
+      if (hash(Math.round(cx * 10), Math.round(cz * 10)) > 0.34) continue;
+      const nr = R.nearest(cx, cz, 45, (w) => w.drivable && w.cls >= 3 && w.cls <= 8 && !(w.flags & (F.BRIDGE | F.TUNNEL)));
+      if (!nr) continue;
+      const w = R.ways[nr.wi];
+      let nx = nr.px - cx, nz = nr.pz - cz; const L = Math.hypot(nx, nz); if (L < 4) continue; nx /= L; nz /= L;
+      // la facciata verso la strada: proiezione massima dei vertici su n
+      let e = -1e9; for (const [px, pz] of ring) e = Math.max(e, (px - cx) * nx + (pz - cz) * nz);
+      const off = e + 1.5 + box.halfL;                      // 1,5 m tra la facciata e il muso (fuori dalla gronda)
+      const sx = cx + nx * off, sz = cz + nz * off;
+      // spazio fino alla strada: carreggiata + marciapiede + l'auto + un po' di cortile
+      const room = L - off;
+      if (room < w.width / 2 + 1.6 + box.halfL + 0.8) continue;
+      if (R.inCarriageway(sx, sz, T) || R.inCarriageway(sx + nx * box.halfL, sz + nz * box.halfL, T)) continue;
+      const fx = -nx, fz = -nz;      // muso verso casa
+      const cA = [[sx + fx * 1.1, sz + fz * 1.1], [sx - fx * 1.1, sz - fz * 1.1]];
+      if (cA.some(([ax, az]) => col.resolveCircle(ax, az, box.halfW + 0.15, T.height(ax, az) + 0.3))) continue;   // case, muri, recinzioni
+      if (cA.some(([ax, az]) => nearTree(ax, az, 1.6))) continue;
+      if (spots.some((o) => Math.hypot(o.x - sx, o.z - sz) < 4.2)) continue;
+      const th = T.height(sx, sz), sf = R.surfaceAt(sx, sz, th + 1.5, -1);
+      const rev = hash(Math.round(sx * 10) + 11, Math.round(sz * 10) + 3) < 0.3;
+      const h = Math.atan2(fx, fz) + (rev ? Math.PI : 0);
+      const r2 = hash(Math.round(sx * 10) + 5, Math.round(sz * 10) + 9), type = r2 < 0.75 ? 'car' : 'wagon';
+      const bx2 = VEHICLE_BOX[type];
+      const objs = [col.addCircle(tileKey, cA[0][0], cA[0][1], bx2.halfW - 0.08), col.addCircle(tileKey, cA[1][0], cA[1][1], bx2.halfW - 0.08)];
+      const spot = { x: sx, z: sz, y: Math.max(th, Math.abs(sf.h - th) < 1.2 ? sf.h : th) + 0.03, h, type, box: bx2, colour: Math.floor(hash(Math.round(sx * 7), Math.round(sz * 7)) * PALETTE), taken: false, objs, priv: true };
+      for (const o of objs) o.park = spot;
+      spots.push(spot);
+    }
   }
 
   // Stallo che invade una carreggiata: lo si sposta oltre il bordo (fino a 1,6 m, a cavallo del

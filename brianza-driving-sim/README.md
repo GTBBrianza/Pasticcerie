@@ -1121,6 +1121,15 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
   ti insegue). Si guida la stessa auto con la sua scheda (il SUV Patrol ha 310 kW), con fascia bianca e
   barra luminosa, anche dopo il caricamento del modello completo.
 
+**Auto nei cortili delle case**: in circa una casa su tre (villette, case, palazzine piccole) c'è un'auto
+parcheggiata nel cortile tra la facciata e la strada:
+- perpendicolare alla strada, col muso verso casa (3 su 10 entrate in retromarcia), a 1,5 m dalla
+  facciata;
+- scartata se tocca carreggiata o marciapiede, edifici, muri e recinzioni, alberi o un'altra auto;
+- come le altre auto parcheggiate: si può rubare (1 stella) e si sposta negli urti.
+
+A Giussano sono 1.626 dei 12.694 posti auto della zona caricata.
+
 **Sterzo** (solo l'auto del giocatore; traffico e volanti restano come prima perché i piloti addestrati
 sono tarati su quella fisica):
 - angolo massimo +15%;
