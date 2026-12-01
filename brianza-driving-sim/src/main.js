@@ -55,7 +55,28 @@ const QUALITY = {
   low: { viewTiles: 1, shadows: false, pixelRatio: 1, trees: 0.5, bloom: false, peds: 20, parked: 160, farKm: 0, detailDist: 450 },
   mid: { viewTiles: 2, shadows: true, softShadows: false, pixelRatio: 1, trees: 0.8, bloom: true, ao: 'half', peds: 45, parked: 360, farKm: 5, detailKm: 1.8, detailDist: 800 },
   high: { viewTiles: 3, shadows: true, softShadows: true, pixelRatio: 1.5, trees: 1, bloom: true, ao: 'full', peds: 70, parked: 560, farKm: 7, detailKm: 2.6, detailDist: 1100 },
+  // ultra (PC da gioco): piu' auto parcheggiate e pedoni, risoluzione piena; la distanza la decide il cursore
+  ultra: { viewTiles: 4, shadows: true, softShadows: true, pixelRatio: 2, trees: 1, bloom: true, ao: 'full', peds: 90, parked: 720, farKm: 10, detailKm: 3.4, detailDist: 1500 },
 };
+// Distanza visiva (cursore nel menu e nella pausa, 2-8 km): regola insieme la zona caricata a blocchi
+// da 1 km (fino a 4 blocchi attorno: oltre, memoria e caricamenti crescono troppo), i palazzi con le
+// facciate, i dettagli di strade e palazzi, la foschia e, piu' in la', i palazzi semplificati (blocchi
+// leggeri, fino a 3 km oltre la distanza scelta: si vedono i paesi lontani anche da terra).
+const VIEW_DEFAULT = { low: 2, mid: 3, high: 4, ultra: 6 };
+const FOG_BASE_KM = 3.8;          // foschia di giorno con le impostazioni di prima (stile cartoon, qualita' alta)
+function applyViewDist(km) {
+  const S = G.settings; if (!S) return;
+  km = Math.max(2, Math.min(8, +km || 4));
+  S.viewKm = km;
+  S.viewTiles = Math.max(1, Math.min(4, Math.round(km * 0.75)));
+  S.detailKm = Math.min(S.viewTiles + 0.3, Math.max(1.2, km * 0.65));
+  S.detailDist = Math.max(450, Math.min(1800, km * 280));
+  S.farKm = km + 3;
+  if (G.world) G.world.initFar();
+  for (const id of ['viewdistv', 'pviewdistv']) { const e = $(id); if (e) e.textContent = km + ' km'; }
+  for (const id of ['viewdist', 'pviewdist']) { const e = $(id); if (e) e.value = km; }
+  try { localStorage.setItem('bds_view', String(km)); } catch (e) { /* niente memoria */ }
+}
 
 const G = { started: false, paused: false, mapOpen: false, camMode: 0, route: null, dest: null, voice: true, carIdx: 0,
   foot: { on: false, x: 0, z: 0, y: 0, h: 0, u: 0, gait: 0 },       // giocatore a piedi
@@ -178,6 +199,16 @@ function startOptions() {
 }
 
 function setupMenu() {
+  // distanza visiva: l'ultima scelta, altrimenti quella della qualita'; cambiando qualita' si riparte
+  // dal suo valore tipico
+  const vd = $('viewdist'), lbl = () => { $('viewdistv').textContent = vd.value + ' km'; };
+  let saved = null; try { saved = localStorage.getItem('bds_view'); } catch (e) { /* niente memoria */ }
+  if (!vd.dataset.init) {
+    vd.dataset.init = '1';
+    vd.value = saved || VIEW_DEFAULT[$('quality').value] || 3; lbl();
+    vd.oninput = () => { lbl(); try { localStorage.setItem('bds_view', vd.value); } catch (e) { /* niente memoria */ } };
+    $('quality').addEventListener('change', () => { vd.value = VIEW_DEFAULT[$('quality').value] || 3; vd.oninput(); });
+  }
   const menu = $('menu');
   if (!G.padUI) { G.padUI = true; setupPadUI(); }
   menu.classList.remove('hidden');
@@ -684,11 +715,7 @@ function checkInfractions(v, kmh, now) {
 function startGame() {
   G.audio && G.audio.start();
   ensureGame();
-  G.settings.viewTiles = (QUALITY[$('quality').value] || QUALITY.mid).viewTiles;
-  G.settings.farKm = (QUALITY[$('quality').value] || QUALITY.mid).farKm;
-  G.settings.detailKm = (QUALITY[$("quality").value] || QUALITY.mid).detailKm;
-  G.settings.detailDist = (QUALITY[$("quality").value] || QUALITY.mid).detailDist;
-  if (G.settings.farKm > 0) G.world.initFar();   // edifici in lontananza: blocchi caricati in sottofondo
+  applyViewDist(+$('viewdist').value);           // zona caricata, dettagli, foschia, edifici in lontananza
   G.traffic.target = +$('traffic').value;
   $('ptraffic').value = $('traffic').value;
   G.sky.hours = +$('tod').value;
@@ -1073,6 +1100,7 @@ function setupPauseUI() {
   $('resume').onclick = () => togglePause(false);
   $('tomenu').onclick = () => { togglePause(false); G.started = false; $('hud').classList.add('hidden'); setupMenu(); };
   $('ptraffic').onchange = (e) => { G.traffic.target = +e.target.value; if (!G.traffic.target) G.traffic.clear(); };
+  $('pviewdist').oninput = (e) => applyViewDist(+e.target.value);
   $('ptime').onchange = (e) => { G.sky.speed = +e.target.value; };
   $('pvoice').onchange = (e) => { G.voice = e.target.value === '1'; };
   $('paudio').onchange = (e) => { G.audio.muted = e.target.value === '0'; };
@@ -1307,7 +1335,7 @@ function loop(now) {
   if (flying() && v.u > 60) { const ah = Math.min(1200, v.u * 4); G.world.update(p.x + Math.sin(v.h) * ah, p.z + Math.cos(v.h) * ah); }
   else G.world.update(p.x, p.z);
   G.world.pump(G.loadingWorld ? 40 : flying() ? 12 : 7);
-  if (G.settings.farKm > 0) { G.world.updateFar(p.x, p.z, flying() ? G.settings.farKm * 1000 : Math.min(G.settings.farKm * 1000, 3200)); G.world.pumpFar(G.loadingWorld ? 12 : 3); }
+  if (G.settings.farKm > 0) { G.world.updateFar(p.x, p.z, flying() ? G.settings.farKm * 1000 : Math.min(G.settings.farKm * 1000, Math.max(3200, (G.settings.viewKm || 4) * 1000 - 800))); G.world.pumpFar(G.loadingWorld ? 12 : 3); }
   if (G.loadingWorld) {
     if (G.world.ready(v.x, v.z)) {
       G.loadingWorld = false;
@@ -1446,7 +1474,9 @@ function loop(now) {
   autoQuality(frame);
   // in quota l'aria e' piu' limpida: la foschia si allontana e si vedono i paesi vicini
   const clear = flying() ? 1 + Math.min(1.9, v.agl / 130) : 1;
-  G.scene.fog.near *= clear; G.scene.fog.far *= clear;
+  // distanza visiva scelta: la foschia si allontana (non la nebbia vera del meteo)
+  const vk = 1 + ((G.settings.viewKm || FOG_BASE_KM) / FOG_BASE_KM - 1) * (1 - Math.min(1, (G.weather.cur.fog || 0) * 1.5));
+  G.scene.fog.near *= clear * vk; G.scene.fog.far *= clear * vk;
   G.camera.far = Math.max(1700, G.scene.fog.far * 1.06);   // oltre la foschia non si disegna nulla
   G.world.buildings.setNight(G.sky.night);
   G.world.signage.update(now / 1000, G.sky.night);

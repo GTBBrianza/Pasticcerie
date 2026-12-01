@@ -297,13 +297,28 @@ export class GrassField {
       const [d, i, j] = this.todo.pop(), key = i + ',' + j;
       if (this.cells.has(key)) continue;
       if (!this.T.tileAt || !this.T.tileAt((i + 0.5) * CELL, (j + 0.5) * CELL)) { skipped.push([d, i, j]); continue; }   // tessera del suolo non ancora caricata
-      this.cells.set(key, { i, j, d: this.buildCell(i, j) }); built++; this.dirty = true;
+      const cd = this.buildCell(i, j);
+      this.cells.set(key, { i, j, d: cd }); built++;
+      // si ridisegna solo se la cella nuova cambia qualcosa: erba e fiori dentro il raggio, cespugli
+      // (fino a 1,6 volte il raggio). Prima ogni cella della fascia di scorta, costruita di continuo
+      // mentre si va, faceva ricaricare sulla scheda tutte le istanze a ogni fotogramma (~8 MB)
+      if (d < rad + CELL && (cd.g.length || cd.f.length)) this.dirty = true;
+      if (cd.b.length) this.dirtyB = true;
     }
     if (skipped.length) this.todo = null;           // si riprova al prossimo fotogramma
     const moved = !this.last || Math.hypot(cam.x - this.last.x, cam.z - this.last.z) > 4;
-    if (!moved && !this.dirty) return;
-    this.last = { x: cam.x, z: cam.z }; this.dirty = false;
-    U.uCenter.value.set(cam.x, 0, cam.z);
+    if (!moved && !this.dirty && !this.dirtyB) return;
+    const doGrass = moved || this.dirty, doBush = moved || this.dirtyB;
+    if (moved) this.last = { x: cam.x, z: cam.z };
+    this.dirty = false; this.dirtyB = false;
+    if (doGrass) U.uCenter.value.set(this.last.x, 0, this.last.z);
+    const up = (m, n) => {     // sulla scheda solo le istanze usate
+      m.count = n;
+      m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n * 16); m.instanceMatrix.needsUpdate = true;
+      m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, n * 3); m.instanceColor.needsUpdate = true;
+    };
+    const cx = this.last.x, cz = this.last.z;
+    if (doGrass) {
     // ciuffi delle celle nel raggio
     const M = this.mesh, A = M.instanceMatrix.array, C = M.instanceColor.array;
     let n = 0;
@@ -312,9 +327,15 @@ export class GrassField {
       if (!cc) continue;
       const cell = cc.d.g;
       for (let q = 0; q < cell.length && n < this.cap; q += 8) {
-        const dx = cell[q] - cam.x, dz = cell[q + 2] - cam.z;
-        if (dx * dx + dz * dz > rad * rad) continue;
-        const h = cell[q + 4], s = 1.9, c = Math.cos(cell[q + 3]), si = Math.sin(cell[q + 3]), o = n * 16;
+        const dx = cell[q] - cx, dz = cell[q + 2] - cz, d2 = dx * dx + dz * dz;
+        if (d2 > rad * rad) continue;
+        // diradamento con la distanza: tutti fino al 55% del raggio, poi uno su due, oltre l'80% uno
+        // su tre (piu' larghi, cosi' il prato resta pieno). Prima con il raggio a 100 m l'erba arrivava
+        // a quasi un milione di triangoli nei campi, piu' di tutto il resto della scena
+        const k = q >> 3, f2 = d2 / (rad * rad);
+        let s = 1.9;
+        if (f2 > 0.64) { if (k % 3) continue; s = 2.9; } else if (f2 > 0.3) { if (k & 1) continue; s = 2.45; }
+        const h = cell[q + 4], c = Math.cos(cell[q + 3]), si = Math.sin(cell[q + 3]), o = n * 16;
         A[o] = c * s; A[o + 1] = 0; A[o + 2] = -si * s; A[o + 3] = 0;
         A[o + 4] = 0; A[o + 5] = h; A[o + 6] = 0; A[o + 7] = 0;
         A[o + 8] = si * s; A[o + 9] = 0; A[o + 10] = c * s; A[o + 11] = 0;
@@ -323,7 +344,7 @@ export class GrassField {
         n++;
       }
     }
-    M.count = n; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true;
+    up(M, n);
     // fiori delle stesse celle
     const F = this.flowers, FA = F.instanceMatrix.array, FC = F.instanceColor.array;
     let nf = 0;
@@ -332,8 +353,9 @@ export class GrassField {
       if (!cc) continue;
       const cell = cc.d.f;
       for (let q = 0; q < cell.length && nf < this.fcap; q += 8) {
-        const dx = cell[q] - cam.x, dz = cell[q + 2] - cam.z;
-        if (dx * dx + dz * dz > rad * rad) continue;
+        const dx = cell[q] - cx, dz = cell[q + 2] - cz, d2 = dx * dx + dz * dz;
+        if (d2 > rad * rad) continue;
+        if (d2 > rad * rad * 0.42 && ((q >> 3) & 1)) continue;          // fiori: la meta' oltre il 65% del raggio
         const s = cell[q + 4], c = Math.cos(cell[q + 3]), si = Math.sin(cell[q + 3]), o = nf * 16;
         FA[o] = c * s; FA[o + 1] = 0; FA[o + 2] = -si * s; FA[o + 3] = 0;
         FA[o + 4] = 0; FA[o + 5] = s; FA[o + 6] = 0; FA[o + 7] = 0;
@@ -343,14 +365,16 @@ export class GrassField {
         nf++;
       }
     }
-    F.count = nf; F.instanceMatrix.needsUpdate = true; F.instanceColor.needsUpdate = true;
+    up(F, nf);
+    }
+    if (!doBush) return;
     // cespugli (fino a 1,6 volte il raggio dell'erba: sono piu' grandi e si vedono di piu')
     const B = this.bushes, BA = B.instanceMatrix.array, BC = B.instanceColor.array, br = rad * 1.6;
     let nb = 0;
     for (const cc of this.cells.values()) {
       const cell = cc.d.b;
       for (let q = 0; q < cell.length && nb < this.bcap; q += 8) {
-        const dx = cell[q] - cam.x, dz = cell[q + 2] - cam.z;
+        const dx = cell[q] - cx, dz = cell[q + 2] - cz;
         if (dx * dx + dz * dz > br * br) continue;
         const s = cell[q + 4], c = Math.cos(cell[q + 3]), si = Math.sin(cell[q + 3]), o = nb * 16;
         BA[o] = c * s; BA[o + 1] = 0; BA[o + 2] = -si * s; BA[o + 3] = 0;
@@ -361,7 +385,7 @@ export class GrassField {
         nb++;
       }
     }
-    B.count = nb; B.instanceMatrix.needsUpdate = true; B.instanceColor.needsUpdate = true;
+    up(B, nb);
     // celle lontane: si dimenticano
     if (this.cells.size > 4500) for (const [k, c] of this.cells) if (Math.hypot((c.i + 0.5) * CELL - cam.x, (c.j + 0.5) * CELL - cam.z) > rad * 2.5) this.cells.delete(k);
   }

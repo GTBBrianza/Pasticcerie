@@ -60,6 +60,14 @@ function pbrMaterial(T, { normal = 1, rough = 1, mean = 0.25, macro = 0.4, puddl
 }
 
 // Classi stradali (come tools/build_data.py)
+// distanza minima tra due segmenti (0 se si incrociano)
+function segSegDist(ax, az, bx, bz, cx, cz, dx, dz) {
+  const cr = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);
+  const d1 = cr(cx, cz, dx, dz, ax, az), d2 = cr(cx, cz, dx, dz, bx, bz), d3 = cr(ax, az, bx, bz, cx, cz), d4 = cr(ax, az, bx, bz, dx, dz);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  const ps = (px, pz, sx, sz, ex, ez) => { const vx = ex - sx, vz = ez - sz, L2 = vx * vx + vz * vz || 1e-9; let t = ((px - sx) * vx + (pz - sz) * vz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(px - sx - vx * t, pz - sz - vz * t); };
+  return Math.min(ps(ax, az, cx, cz, dx, dz), ps(bx, bz, cx, cz, dx, dz), ps(cx, cz, ax, az, bx, bz), ps(dx, dz, ax, az, bx, bz));
+}
 export const CLS = { MOTORWAY: 0, TRUNK: 1, PRIMARY: 2, SECONDARY: 3, TERTIARY: 4, UNCLASSIFIED: 5, RESIDENTIAL: 6, LIVING: 7, SERVICE: 8, TRACK: 9, PEDESTRIAN: 10 };
 export const F = { ONEWAY: 1, ROUNDABOUT: 2, BRIDGE: 4, TUNNEL: 8, LINK: 16, PRIVATE: 32, UNPAVED: 64, NOCAR: 128, OVERPASS: 256, AISLE: 512 };
 export const NT = { GATE: 14, SIGNALS: 1, STOP: 2, GIVE_WAY: 3, CROSSING: 4, MINI_RB: 5, LEVEL_CROSSING: 6, BUMP: 7, CROSSING_SIGNALS: 10, TABLE: 11, TURNING: 12, JUNCTION: 13 };
@@ -1307,13 +1315,37 @@ export class RoadNetwork {
   // muri e recinzioni: si tolgono i tratti che cadono dentro la carreggiata (larghezze stimate,
   // varchi non disegnati): restano i pezzi fuori, ognuno con almeno due punti
   clipBarrier(pts, T) {
+    // strade vicine cercate una volta per tutta la recinzione (prima: una ricerca ogni 1,5 m).
+    // Il raggio copre tutte le celle che avrebbero guardato i singoli campioni.
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const cands = [];
+    this.segmentsNear((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 9, (wi, k) => cands.push(wi, k));
+    // nessuna strada abbastanza vicina da toccarla: la recinzione resta intera (il caso piu' comune)
+    let near = false;
+    for (let c = 0; c < cands.length && !near; c += 2) {
+      const w = this.ways[cands[c]], k = cands[c + 1], a = w.nodes[k], b = w.nodes[k + 1], lim = w.width / 2 + 0.25;
+      for (let i = 0; i < pts.length - 1; i++) if (segSegDist(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], this.nx[a], this.nz[a], this.nx[b], this.nz[b]) <= lim) { near = true; break; }
+    }
+    if (!near) return [pts];
+    const inC = (x, z) => {
+      let th = null;
+      for (let c = 0; c < cands.length; c += 2) {
+        const wi = cands[c], k = cands[c + 1], w = this.ways[wi], pr = this.projectOnSeg(wi, k, x, z);
+        if (pr.d > w.width / 2 + 0.25) continue;
+        if (th === null) th = T.height(x, z);
+        if (Math.abs(this.heightOn(wi, k, pr.t, x, z) - th) > 4.5) continue;   // ponte sopra o galleria sotto
+        return true;
+      }
+      return false;
+    };
     const runs = [];
     let cur = [], last = null;
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 1.5));
       for (let s = i === 0 ? 0 : 1; s <= n; s++) {
         const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n, p = [x, z];
-        if (!this.inCarriageway(x, z, T)) {
+        if (!inC(x, z)) {
           if (!cur.length || s === n) { cur.push(p); last = null; } else last = p;
         } else {
           if (cur.length) { if (last) cur.push(last); if (cur.length >= 2) runs.push(cur); }
@@ -1338,7 +1370,11 @@ export class RoadNetwork {
   *buildBarriersGen(tile, collision, tileKey) {
     if (!tile || !tile.ba || !tile.ba.length) return null;
     let yc = 0;
-    const T = this.terrain, g = new GeoBuilder(true, false), gs = new GeoBuilder(true, false), gg = new GeoBuilder(true, true), gr = new GeoBuilder(false, false);
+    const T = this.terrain, g = new GeoBuilder(true, false), gr = new GeoBuilder(false, false);
+    // recinzioni (reti, cancellate, staccionate, ringhiere: la gran parte dei triangoli, con i paletti)
+    // divise in riquadri da 250 m: ognuno si vede solo da vicino (World.update, fenceLod)
+    const FC = 250, fchunks = new Map();
+    const fenceB = (x, z) => { const k = Math.floor(x / FC) + ',' + Math.floor(z / FC); let c = fchunks.get(k); if (!c) fchunks.set(k, c = { gs: new GeoBuilder(true, false), gg: new GeoBuilder(true, true) }); return c; };
     const grSegs = [];      // tratti di guardrail mappati: vertici e collisioni (per sfondarli)
     const STY = [{ c: [0.72, 0.68, 0.6], th: 0.3 }, { c: [0.2, 0.36, 0.14], th: 0.9 }, { c: [0.56, 0.54, 0.5], th: 0.5 }, { c: [0.75, 0.77, 0.8], th: 0.08 }];
     for (const rec of tile.ba) {
@@ -1350,7 +1386,8 @@ export class RoadNetwork {
       // muretti, siepi e recinzioni basse attorno alle isole delle rotatorie: via (ci si sale sopra)
       if (H <= 1.2 && rec[0] !== 2 && rec[0] !== 3 && this.barrierOnIsland(pts)) continue;
       if (rec[0] >= 4) {   // recinzioni: cancellata, rete, staccionata, ringhiera
-        buildFence(gs, gg, pts, rec[0], H, T, rec[2] + rec[3] * 31);
+        const fb = fenceB(pts[0][0], pts[0][1]);
+        buildFence(fb.gs, fb.gg, pts, rec[0], H, T, rec[2] + rec[3] * 31);
         if (collision && rec[0] !== 7) for (let i = 0; i < pts.length - 1; i++) {
           const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az);
           if (L < 1.5) continue;
@@ -1435,10 +1472,13 @@ export class RoadNetwork {
     const grp = new THREE.Group();
     if (!g.empty) grp.add(g.mesh(this.materials().barrier, true));
     if (!gr.empty) { const m = gr.mesh(this.materials().guard, true); grp.add(m); grSegs.mesh = m; }
-    if (!gs.empty) grp.add(gs.mesh(fenceMaterials().solid, false));
-    if (!gg.empty) {
-      const m = gg.mesh(fenceMaterials().grille, false);
-      grp.add(m);
+    for (const { gs, gg } of fchunks.values()) {
+      for (const [b, mat] of [[gs, fenceMaterials().solid], [gg, fenceMaterials().grille]]) {
+        if (b.empty) continue;
+        const m = b.mesh(mat, false);
+        m.userData.fenceLod = true;          // bounding sphere gia' calcolata (GeoBuilder.build)
+        grp.add(m);
+      }
     }
     return grp.children.length ? grp : null;
   }

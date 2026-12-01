@@ -67,25 +67,23 @@ export function panel(g, ax, az, ya, bx, bz, yb, h0, h1, band, period, col, u0 =
 // parallelepipedo orientato (asse x locale lungo (dx,dz)) con facce separate; ends: 1 testa su -x,
 // 2 testa su +x (nei tratti consecutivi di un muretto le teste interne non si vedono)
 export function box(g, cx, cy, cz, sx, sy, sz, dx, dz, col, topCol = null, ends = 3) {
-  const hx = sx / 2, hz = sz / 2;
-  const ex = [dx * hx, dz * hx], ez = [-dz * hz, dx * hz];
-  const P = (i, j, k) => [cx + ex[0] * i + ez[0] * k, cy + j * sy, cz + ex[1] * i + ez[1] * k];
-  const sh = [1, 0.62, 0.8, 0.8, 0.72, 0.72];
-  const faces = [
-    [P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)],
-    [P(-1, 0, -1), P(1, 0, -1), P(1, 0, 1), P(-1, 0, 1)],
-    [P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1)],
-    [P(1, 0, -1), P(-1, 0, -1), P(-1, 1, -1), P(1, 1, -1)],
-    [P(1, 0, 1), P(1, 0, -1), P(1, 1, -1), P(1, 1, 1)],
-    [P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1)],
-  ];
-  faces.forEach((f, fi) => {
-    if (fi === 1) return;                       // la faccia di sotto poggia a terra: non si vede mai
-    if ((fi === 4 && !(ends & 2)) || (fi === 5 && !(ends & 1))) return;
-    const c = fi === 0 && topCol ? topCol : col, s = fi === 0 && topCol ? 1 : sh[fi];
-    const ids = f.map((p) => g.v(p[0], p[1], p[2], c[0] * s, c[1] * s, c[2] * s));
-    g.quad(ids[0], ids[1], ids[2], ids[3]);
-  });
+  // gli 8 spigoli calcolati una volta (prima: 24 piccoli array e 6 facce a ogni chiamata, anche
+  // quelle poi scartate; con centinaia di migliaia di paletti e muretti pesava sul caricamento)
+  const hx = sx / 2, hz = sz / 2, ax = dx * hx, az = dz * hx, bx = -dz * hz, bz = dx * hz, y0 = cy, y1 = cy + sy;
+  // xIK / zIK: i = -1 (m) o +1 (p) lungo x locale, k = -1 (m) o +1 (p) lungo z locale
+  const xmm = cx - ax - bx, zmm = cz - az - bz, xmp = cx - ax + bx, zmp = cz - az + bz;
+  const xpm = cx + ax - bx, zpm = cz + az - bz, xpp = cx + ax + bx, zpp = cz + az + bz;
+  const face = (c, s, x0, ya, z0, x1, yb, z1, x2, yc, z2, x3, yd, z3) => {
+    const r = c[0] * s, gg = c[1] * s, b = c[2] * s;
+    const a = g.v(x0, ya, z0, r, gg, b); g.v(x1, yb, z1, r, gg, b); g.v(x2, yc, z2, r, gg, b); g.v(x3, yd, z3, r, gg, b);
+    g.quad(a, a + 1, a + 2, a + 3);
+  };
+  // stesse facce, stesso ordine dei vertici e stesse tinte di prima (la faccia di sotto non si vede mai)
+  face(topCol || col, topCol ? 1 : 1, xmm, y1, zmm, xmp, y1, zmp, xpp, y1, zpp, xpm, y1, zpm);
+  face(col, 0.8, xmp, y0, zmp, xpp, y0, zpp, xpp, y1, zpp, xmp, y1, zmp);
+  face(col, 0.8, xpm, y0, zpm, xmm, y0, zmm, xmm, y1, zmm, xpm, y1, zpm);
+  if (ends & 2) face(col, 0.72, xpp, y0, zpp, xpm, y0, zpm, xpm, y1, zpm, xpp, y1, zpp);
+  if (ends & 1) face(col, 0.72, xmm, y0, zmm, xmp, y0, zmp, xmp, y1, zmp, xmm, y1, zmm);
 }
 
 const IRON = [0.17, 0.19, 0.18], IRON_GREEN = [0.13, 0.22, 0.16], WOOD = [0.45, 0.32, 0.2], ZINC = [0.62, 0.64, 0.62];

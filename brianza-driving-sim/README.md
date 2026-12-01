@@ -1099,6 +1099,42 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Distanza visiva, qualità Ultra e ottimizzazioni (dicembre 2026)
+
+**Distanza visiva** (cursore nel menu e nella pausa, 2-8 km, ricordato tra una partita e l'altra; parte
+da 2/3/4/6 km per qualità bassa/media/alta/ultra). Regola insieme:
+- la zona caricata a blocchi da 1 km: fino a 4 blocchi attorno, oltre memoria e caricamenti crescono troppo;
+- i palazzi con le facciate e i dettagli di strade e palazzi;
+- la foschia (non la nebbia vera del meteo);
+- i palazzi semplificati lontani, fino a 3 km oltre la distanza scelta (si vedono i paesi all'orizzonte).
+
+Misura a Giussano: da 3 a 8 km la foschia passa da 3,0 a 8,0 km, i blocchi caricati da 16 a 56, i palazzi
+lontani da 42 a 236 blocchi, la memoria JavaScript da 410 a 491 MB.
+
+**Qualità Ultra** (PC da gioco): risoluzione piena (fino a 2×), 720 auto parcheggiate, 90 pedoni.
+
+**Ottimizzazioni** (misurate con il profilo della CPU e contando ciò che si manda alla scheda video, in
+guida automatica a Monza e a Giussano):
+- **Dati caricati sulla scheda a ogni fotogramma: da 16,8 a ~2-5 MB.** L'erba e i fiori tengono posto
+  per 80.000 e 28.000 istanze, ma ne usano 10.000-15.000. Si ricaricavano per intero ogni volta che la
+  telecamera si spostava di 4 m, e a ogni cella costruita nella fascia di scorta (cioè di continuo). Ora
+  si carica solo la parte usata, e solo quando cambia qualcosa dentro il raggio (cespugli a parte).
+- **Erba: da 961.000 a 629.000 triangoli nei campi (-35%).** Tutti i ciuffi fino al 55% del raggio, poi
+  uno su due, oltre l'80% uno su tre ma più larghi: il prato resta pieno. Anche i fiori si diradano oltre
+  il 65%.
+- **Recinzioni costruite in metà tempo**, con lo stesso numero esatto di triangoli (886.708 in 9 blocchi):
+  - il controllo "è in carreggiata?" cerca le strade vicine una volta per recinzione, non ogni 1,5 m, e
+    se nessuna strada è abbastanza vicina la recinzione resta intera senza campionarla;
+  - i parallelepipedi di muretti e paletti calcolano gli 8 spigoli una volta e solo le facce visibili.
+  - Misura: da ~1.190 a ~600-770 ms per 9 blocchi.
+- **Reti e cancellate a riquadri di 250 m**, visibili entro ~420 m (prima: tutto il blocco da 1 km fino a
+  1,1 km). Muri, siepi e guardrail restano come prima.
+- Il predefinito dei palazzi lontani da terra resta a 3,2 km come prima; si allarga solo alzando il
+  cursore.
+- **Verificato e già a posto**: durante la guida si compila al massimo uno shader nuovo; i passaggi
+  vicino/lontano del traffico non ricaricano nulla; i palazzi lontani spariscono dove ci sono quelli
+  dettagliati.
+
 ## Auto che cambiavano modello o colore avvicinandosi (corretto, dicembre 2026)
 
 **Parcheggi**: il modello di un'auto parcheggiata dipende dal "posto" del disegno a istanze che le tocca.

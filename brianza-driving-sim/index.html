@@ -181,7 +181,8 @@
       <label>Polizia<select id="police"><option value="1" selected>Attiva (inseguimenti)</option><option value="0">Disattivata</option></select></label>
       <label>Traffico<select id="traffic"><option value="0">Nessuno</option><option value="18">Leggero</option><option value="35" selected>Normale</option><option value="60">Intenso</option></select></label>
       <label style="display:none">Stile grafico<select id="gstyle"><option value="toon" selected>Cartoon</option><option value="anim">Animazione 3D</option><option value="real">Realistico</option></select></label>
-      <label>Qualità grafica<select id="quality"><option value="low">Bassa (PC datati)</option><option value="mid" selected>Media</option><option value="high">Alta</option></select></label>
+      <label>Qualità grafica<select id="quality"><option value="low">Bassa (PC datati)</option><option value="mid" selected>Media</option><option value="high">Alta</option><option value="ultra">Ultra (PC da gioco)</option></select></label>
+      <label>Distanza visiva <b id="viewdistv">3 km</b><input type="range" id="viewdist" min="2" max="8" step="0.5" value="3"></label>
     </div>
     <div class="start-row">
       <button class="primary" id="go">▶ Parti</button>
@@ -271,6 +272,7 @@
     <div class="opts">
       <label>Traffico<select id="ptraffic"><option value="0">Nessuno</option><option value="18">Leggero</option><option value="35">Normale</option><option value="60">Intenso</option></select></label>
       <label>Velocità del tempo<select id="ptime"><option value="0">Fermo</option><option value="1">Reale (1×)</option><option value="30">Veloce (30×)</option><option value="300">Rapidissimo (300×)</option></select></label>
+      <label>Distanza visiva <b id="pviewdistv">3 km</b><input type="range" id="pviewdist" min="2" max="8" step="0.5" value="3"></label>
       <label>Indicazioni vocali<select id="pvoice"><option value="1">Attive</option><option value="0">Disattivate</option></select></label>
       <label>Audio motore<select id="paudio"><option value="1">Attivo</option><option value="0">Muto</option></select></label>
     </div>

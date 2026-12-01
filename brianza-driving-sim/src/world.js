@@ -523,7 +523,15 @@ export class World {
         t.parts.buildings = null; t.bldPending = true;
       }
       t.bldFar = d >= detail;
-      if (t.fence) t.fence.visible = d < 1100;
+      if (t.fence) {
+        t.fence.visible = d < 1100;
+        // reti e cancellate (riquadri da 250 m): solo entro ~420 m dal bordo del riquadro. Sottili, piu'
+        // in la' non occupano un pixel ma erano la parte piu' pesante della scena (paletti ogni 3 m)
+        if (t.fence.visible) for (const m of t.fence.children) if (m.userData.fenceLod) {
+          const bs = m.geometry.boundingSphere;
+          m.visible = !bs || Math.hypot(bs.center.x - x, bs.center.z - z) - bs.radius < 420;
+        }
+      }
       const veg = t.parts.veg;
       if (veg && veg.userData.lod) {         // alberi: chioma piena vicino, semplificata lontano
         const L = veg.userData.lod, near = t.de < (L.isNear ? 320 : 240);   // dal bordo della tessera
