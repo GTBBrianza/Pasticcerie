@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeCar, registerBody, bodySpec } from './vendor/city/car.js';
+import { makeCar, registerBody, bodySpec, FLEET_STYLE } from './vendor/city/car.js';
 import { PLANE_SPEC } from './plane.js';
 import { JET_SPEC } from './jet.js';
 import { BIKES } from './bike.js';
@@ -79,10 +79,15 @@ export function stripLights(model) {
   return model;
 }
 
+const TOY_BODY = { city: 'rc-mini', compact: 'rc-accord', sedan: 'rc-model3', suv: 'rc-crv', sport: 'rc-camaro', van: 'rc-k-van' };
 export function buildCarModel(spec, opts = {}) {
   const root = new THREE.Group();
   // opts.body: carrozzeria precisa (l'auto del traffico su cui si e' saliti), altrimenti quella del modello
-  const name = opts.body && bodySpec(opts.body) ? opts.body : bodyName(spec), B = bodySpec(name);
+  let name = opts.body && bodySpec(opts.body) ? opts.body : bodyName(spec);
+  // stili cartoon: le auto "di base" (disegnate a scatole) prendono un modello Kenney della stessa
+  // categoria, cosi' nessun veicolo guidabile resta una forma inventata
+  if (!opts.body && FLEET_STYLE.toy && TOY_BODY[spec.id] && bodySpec(TOY_BODY[spec.id])) name = TOY_BODY[spec.id];
+  const B = bodySpec(name);
   if (B.real) return buildRealModel(spec, B, opts);
   const ext = makeCar(new THREE.Color(opts.color || spec.color).getHex(), { body: name });
   // la scocca arretra di un soffio nel depth buffer: fanali e modanature a filo non sfarfallano

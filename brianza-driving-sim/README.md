@@ -528,6 +528,28 @@ giocattolo, prati, colori pastello) e aggiunge la luce e il colore dei film in c
   - Ruote con perno, fanali che si accendono e polizia come prima.
   - Foglio di prova di tutti i modelli: `tools/carpreview/index.html?set=cars_soft&car=<id>&view=heroside`
     (o `view=hero34`).
+- **Quali auto si usano (verifica di dicembre 2026)**. Prima, negli stili cartoon, c'erano 12 auto Kenney
+  ma solo 7 forme diverse (4 sportive uguali, 2 berline, 2 SUV di lusso, una forma ciascuna per CR-V,
+  Mini, Odyssey e F-150). Restavano poi le carrozzerie disegnate dal gioco, "a scatole": furgoni, monovolume,
+  autobus (circa 1 veicolo su 5 del traffico) e le 6 auto base guidabili (city, compatta, berlina, SUV,
+  sportiva, furgone). Ora:
+  - **Menu "Auto (stili cartoon)"**:
+    - **Modelli veri, colori cartoon** (predefinito): le 12 auto vere (Mini, Model 3, Accord, Camaro,
+      Mustang, Corvette C8, Miata, CR-V, Grand Cherokee, Tahoe, Odyssey, F-150) con vernice laccata a
+      tinta piena e vetri chiari, come la Mini;
+    - **Giocattolo (Kenney)**: le versioni del Car Kit.
+  - **Veicoli Kenney in più**, in entrambi i casi: furgone, furgone con cassone, cassonato, pick-up a
+    pianale, taxi, ambulanza, camion dei rifiuti. Taxi, ambulanza e camion dei rifiuti tengono i loro
+    colori. Il pick-up a pianale, senza colori vivi nella tavolozza, si vernicia sulla fascia bassa.
+  - **Niente più carrozzerie a scatole**:
+    - il traffico usa solo modelli 3D (l'autobus resta, e si alterna al camion dei rifiuti);
+    - le 6 auto base prendono un modello vero: city → Mini, compatta → Accord, berlina → Model 3,
+      SUV → CR-V, sportiva → Camaro, furgone → furgone Kenney;
+    - la Mini non è più doppia nella lista delle station wagon.
+- **Palazzi pastello** (dicembre 2026): intonaci in tinte pastello (crema, pesca, menta, azzurro, rosa,
+  lavanda), tetti in cotto più chiaro, persiane pastello. I pixel scuri delle facciate disegnate si
+  schiariscono verso un grigio-azzurro, così niente sembra tetro. Nello stile Animazione 3D le ombre sono
+  appena sollevate e l'esposizione è un po' più alta.
 - **Prati veri** (`src/grass.js`): ciuffi d'erba attorno alla telecamera.
   - Raggio e densità: 45 m e ~2,4 ciuffi/m² in qualità media, 60 m e ~3,2 in alta.
   - Solo dove la mappa del suolo dice prato, parco, giardino, aiuola, campo sportivo, pascolo o
@@ -1057,6 +1079,23 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     1,5 m sopra la rampa, con un gradino grigio lungo l'immissione e i guardrail sospesi sopra la rampa.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
+
+## Polizia che spara (dalle 3 stelle)
+
+`src/copfire.js`:
+- **Dal finestrino**: dalle 3 stelle le volanti a meno di 60 m che vedono il giocatore sparano, un colpo
+  ogni 0,9-1,6 s.
+- **Agenti a piedi**: quando una volante si ferma vicino (meno di 45 m) e il giocatore è a piedi,
+  scendono 1 agente (2 dal SUV Patrol). Sono il manichino di Quaternius in divisa blu, con la pistola in
+  mano, e sparano a raffiche brevi. Si possono colpire: incassano il colpo o cadono. Tornano in auto se
+  la volante riparte, se le stelle scendono o se il giocatore è lontano.
+- **Mira**: la dispersione cresce con la distanza, con la velocità del giocatore e con quella di chi
+  spara. I colpi seguono un raggio vero: muri, auto e palazzi riparano. Si vedono le scie.
+- **Salute**: barra in basso e bordo rosso quando si è colpiti. Un colpo toglie 5-8 punti a piedi e
+  2-4 in auto. Dopo 7 s senza colpi la salute torna a 6 punti al secondo.
+- **A zero**: "Ricoverato!". Si perde il 10% dei soldi, la polizia smette di cercare e si riparte
+  lontano (500-800 m), con salute piena.
+- **Prova**: fermi a piedi davanti a tre agenti, la salute va da 100 a 2 in circa 15 s (15 colpi su 37).
 
 ## Polizia: SUV Patrol
 

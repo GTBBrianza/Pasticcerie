@@ -60,12 +60,13 @@ const CHURCH = ['#e8dcc4', '#d9c09a', '#c98f6a', '#b9a58a', '#efe6d2', '#a95b43'
 // stile stilizzato (src/style.js): tinte pastello vivaci, tetti in cotto acceso, vetri azzurri
 export const BSTYLE = { soft: false };
 const SOFT = {
-  plaster: ['#ffd98a', '#ffb98a', '#f8e7c6', '#ffc9a8', '#bfe6c8', '#ffe8a3', '#f6c4c4', '#c9dcff', '#ffd3e2', '#ffe9c9', '#ffe1b8', '#f2a97f'],
+  // pastello da film d'animazione: burro, pesca, menta, celeste, rosa, lavanda, crema, acqua, albicocca
+  plaster: ['#ffe9b8', '#ffd6c2', '#d4f0df', '#d3e6ff', '#fadbe8', '#fff3d6', '#e7dcff', '#d9f3f0', '#ffe2c4', '#fbe7a8', '#f7d2bf', '#ecf3d6'],
   ind: ['#e2e9f0', '#cddcea', '#ece5d2', '#d8eadb', '#f0e0c8', '#d4dcf2'],
-  roofTile: ['#e2553a', '#d9482f', '#f06a42', '#cc4b33', '#e8653f', '#d65a3c', '#c84630'],
+  roofTile: ['#ee8a6c', '#e97c5f', '#f39a78', '#e2775c', '#f0906e', '#e8846a', '#dd7058'],
   roofFlat: ['#a9b4bf', '#b8c0c8', '#9fb0bd', '#c2c7cc'],
   church: ['#fff1d6', '#ffe0b0', '#f2b48a', '#e9d6b8', '#fff7e6', '#e07a5a', '#f5e8d0'],
-  shutters: ['#34b05a', '#2f8fd8', '#f0a43a', '#22b3a0', '#e0564f', '#7a6cf0'],
+  shutters: ['#7fd39a', '#7fb8ee', '#f6c27a', '#7fd6c8', '#f29a92', '#b2a8f6'],
 };
 const pal = (real, soft) => (BSTYLE.soft ? SOFT[soft] : real);
 const tmpC = new THREE.Color();
@@ -357,6 +358,17 @@ function makeFacadeTextures() {
         e.fillStyle = r === 3 ? '#b8c8d8' : Math.random() < 0.15 ? '#000' : r === 1 ? '#ffc070' : '#ffe8c0'; e.fillRect(gx, gy, gw, gh);
       }
     }
+  }
+  // stili cartoon: facciate pastello. Gli scuri disegnati (vetri, infissi, zoccoli, marcapiani) si
+  // schiariscono verso un grigio-azzurro tenue, le parti chiare restano: niente buchi neri sulle case
+  if (BSTYLE.soft) for (const [k, c] of Object.entries(cv)) {
+    if (k.startsWith('emi')) continue;
+    const g = x2[k], im = g.getImageData(0, 0, S, S), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const l = (d[i] + d[i + 1] + d[i + 2]) / 765, k2 = Math.max(0, 0.62 - l) * 0.85;      // quanto e' scuro
+      d[i] = d[i] + (205 - d[i]) * k2; d[i + 1] = d[i + 1] + (218 - d[i + 1]) * k2; d[i + 2] = d[i + 2] + (235 - d[i + 2]) * k2;
+    }
+    g.putImageData(im, 0, 0);
   }
   const tex = (c) => {
     const t = new THREE.CanvasTexture(c);

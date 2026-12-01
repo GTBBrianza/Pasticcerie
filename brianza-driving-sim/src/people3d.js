@@ -68,6 +68,32 @@ function locoWeights(sp) {
   const k = Math.min(1, (sp - 2.2) / 1.4); return { Idle: 0, Walk: 1 - k, Run: k };
 }
 
+// agente di polizia (src/copfire.js): una persona con la divisa blu scuro, la pistola in mano, posa di mira
+// (busto dallo sparo, gambe ferme), e le clip per lo sparo, il colpo ricevuto e la caduta
+export function makeOfficer(k = 1) {
+  if (!lib) return null;
+  const P = makePerson(k, 31 + k * 7);
+  P.root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (/skin|hair/i.test(m.name)) continue;
+      const c = m.color, l = (c.r + c.g + c.b) / 3;
+      m.color.setRGB(0.05 + l * 0.05, 0.08 + l * 0.06, 0.2 + l * 0.12);     // divisa blu notte
+    }
+  });
+  const C = lib.clips, m = P.mixer;
+  for (const a of Object.values(P.act)) a.setEffectiveWeight(0);
+  P.act.Idle.setEffectiveWeight(1);
+  const aim = m.clipAction(upperClip(C.Shoot_OneHanded)); aim.play(); aim.paused = true; aim.time = C.Shoot_OneHanded.duration * 0.42; aim.setEffectiveWeight(1);
+  const legs = m.clipAction(lowerClip(C.Idle)); legs.play(); legs.setEffectiveWeight(1);
+  P.act.Idle.setEffectiveWeight(0);
+  for (const n of ['Death', 'RecieveHit']) if (P.act[n]) { P.act[n].setLoop(THREE.LoopOnce, 1); P.act[n].clampWhenFinished = true; }
+  P.aim = aim; P.legs = legs;
+  P.hand = P.root.getObjectByName('FistR') || P.root.getObjectByName('LowerArmR');
+  return P;
+}
+export function peopleReady() { return !!lib; }
+
 // ------------------------------------------------------------------ giocatore
 export class StylePlayer {
   constructor(G, k = 0) {

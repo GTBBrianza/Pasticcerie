@@ -32,7 +32,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 //   (0,3) azzurro chiaro: vetri; (1,3) giallo sul muso: fari; (2,3) rosso dietro: stop;
 //   il resto (grigi, scuri, bianchi, lampeggianti) sono finiture, con i colori della tavolozza nei vertici.
 const srgb2lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-async function readKenney3(file) {
+async function readKenney3(file, keepColors = false) {
   const doc = await io.read(file);
   const tex = doc.getRoot().listTextures()[0];
   const img = await sharp(Buffer.from(tex.getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -57,7 +57,14 @@ async function readKenney3(file) {
   // vernice: la casella della riga dei colori vivi piu' usata dalla scocca (le volanti bianche non ne hanno)
   const count = {};
   for (const t of tris) if (!t.wheel && /,1$/.test(t.cell)) count[t.cell] = (count[t.cell] || 0) + 1;
-  const paintCell = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+  let paintCell = keepColors ? null : Object.entries(count).sort((a, b) => b[1] - a[1])[0];   // taxi e ambulanza: colori propri
+  // modelli senza colori vivi (il pianale bianco): vernice = la casella chiara piu' usata dalla scocca
+  if (!keepColors && (!paintCell || paintCell[1] <= 20)) {
+    const all = {};
+    for (const t of tris) if (!t.wheel && !/^(0,3|0,0|1,3|2,3)$/.test(t.cell)) all[t.cell] = (all[t.cell] || 0) + 1;
+    paintCell = Object.entries(all).sort((a, b) => b[1] - a[1])[0];
+  }
+  if (process.env.KDEBUG) console.log(file, 'vernice', paintCell);
   const zs = tris.map((t) => t.z), zmax = Math.max(...zs), zmin = Math.min(...zs), ys = tris.map((t) => t.y), ymax = Math.max(...ys);
   const roleOfTri = (t) => {
     if (t.wheel) return 'trim';
@@ -207,15 +214,24 @@ function writeGlb(id, prep, mode) {
     id, length: +(b.hi[2] - b.lo[2]).toFixed(3), width: +(b.hi[0] - b.lo[0]).toFixed(3), height: +b.hi[1].toFixed(3),
     noseZ: +b.hi[2].toFixed(3), tailZ: +b.lo[2].toFixed(3), halfW: +b.hi[0].toFixed(3),
     wheelR: +((W[0].r + W[2].r) / 2).toFixed(3), wheelX: +((W[0].hub[0] + W[2].hub[0]) / 2).toFixed(3), wheelZ: [+W[0].hub[2].toFixed(3), +W[2].hub[2].toFixed(3)],
-    paintable: true, style: 'kenney',
+    paintable: !prep.keepColors, style: 'kenney',
   });
   return io.writeBinary(doc);
 }
 
-for (const [id, kn] of Object.entries(MAP)) {
-  const r = REAL_INDEX[id];
+// veicoli in piu' (solo negli stili cartoon): furgoni, cassonati, taxi, ambulanza, camion dei rifiuti.
+// Misure tipiche dei veicoli veri; keep: colori propri (non si riverniciano)
+export const EXTRA = {
+  'k-van': ['van', 5.1, 1.95, 2.15], 'k-delivery': ['delivery', 5.6, 2.05, 2.6], 'k-deliveryflat': ['delivery-flat', 5.6, 2.05, 2.3],
+  'k-truckflat': ['truck-flat', 5.3, 1.95, 1.9], 'k-taxi': ['taxi', 4.6, 1.8, 1.55, true], 'k-ambulance': ['ambulance', 5.9, 2.1, 2.65, true],
+  'k-garbage': ['garbage-truck', 7.6, 2.45, 3.1, true],
+};
+const jobs = [...Object.entries(MAP).map(([id, kn]) => [id, kn, REAL_INDEX[id], false]),
+  ...Object.entries(EXTRA).map(([id, [kn, length, width, height, keep]]) => [id, kn, { length, width, height }, !!keep])];
+for (const [id, kn, r, keep] of jobs) {
   if (!r) continue;
-  const prep = prepare(await readKenney3(path.join(dir, kn + '.glb')), { length: r.length, width: r.width * 0.92, height: r.height });
+  const prep = prepare(await readKenney3(path.join(dir, kn + '.glb'), keep), { length: r.length, width: r.width * 0.92, height: r.height });
+  prep.keepColors = keep;
   for (const [suffix, mode] of [['', 'hero'], ['_fleet', 'fleet']]) {
     const glb = await writeGlb(id, prep, mode);
     const gz = zlib.gzipSync(Buffer.from(glb), { level: 9 });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeCarFleet, registerBody, bodySpec } from './vendor/city/car.js';
+import { makeCarFleet, registerBody, bodySpec, FLEET_STYLE } from './vendor/city/car.js';
 
 // Carrozzerie del traffico: oltre alle quattro di base, quelle delle auto guidabili (bds-*, registrate
 // in cars.js) e sei sagome in piu' solo per il traffico. Ogni posto della flotta ne ha una fissa.
@@ -19,12 +19,18 @@ const FLEET_DRAWN = {
   bus: ['bus'],
 };
 const FLEET_REAL = {
-  car: ['rc-accord', 'rc-accord', 'rc-model3', 'rc-model3', 'rc-camaro', 'rc-mustang', 'rc-c8', 'rc-miata'],
-  wagon: ['rc-crv', 'rc-crv', 'rc-mini', 'rc-mini', 'rc-odyssey', 'rc-grandcherokee', 'rc-tahoe'],
-  van: ['van', 'bds-van', 'tr-minivan', 'rc-f150'],
-  bus: ['bus'],
+  car: ['rc-accord', 'rc-accord', 'rc-model3', 'rc-model3', 'rc-camaro', 'rc-mustang', 'rc-c8', 'rc-miata', 'rc-k-taxi'],
+  wagon: ['rc-crv', 'rc-crv', 'rc-mini', 'rc-odyssey', 'rc-grandcherokee', 'rc-tahoe'],
+  van: ['van', 'bds-van', 'tr-minivan', 'rc-f150', 'rc-k-van', 'rc-k-delivery', 'rc-k-deliveryflat', 'rc-k-truckflat', 'rc-k-ambulance'],
+  bus: ['bus', 'rc-k-garbage'],
 };
-export const FLEET_VARIANTS = new Proxy({}, { get: (_, t) => { const r = (FLEET_REAL[t] || []).filter((n) => bodySpec(n)); return r.some((n) => n.startsWith('rc-')) ? r : FLEET_DRAWN[t]; } });
+// negli stili cartoon (FLEET_STYLE.toy) solo i modelli 3D (rc-...: auto vere o Kenney): niente carrozzerie disegnate a scatole
+// (l'autobus resta: il kit non ne ha uno; si alterna al camion dei rifiuti)
+export const FLEET_VARIANTS = new Proxy({}, { get: (_, t) => {
+  const r = (FLEET_REAL[t] || []).filter((n) => bodySpec(n));
+  if (FLEET_STYLE.toy) { const k = r.filter((n) => n.startsWith('rc-')); if (k.length) return t === 'bus' ? ['bus', ...k] : k; }
+  return r.some((n) => n.startsWith('rc-')) ? r : FLEET_DRAWN[t];
+} });
 // a quale veicolo guidabile corrisponde una carrozzeria (salendo su un'auto del traffico)
 export const BODY_SPEC = { car: 'sedan', wagon: 'compact', van: 'van', bus: 'bus', 'tr-hatch': 'city', 'tr-estate': 'compact', 'tr-mpv': 'suv', 'tr-coupe': 'sport', 'tr-limo': 'sedan', 'tr-minivan': 'van' };
 import { VEHICLE_BOX, fleetTypeFor } from './vendor/city/vehicles.js';

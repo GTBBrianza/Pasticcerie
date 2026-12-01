@@ -110,13 +110,13 @@ export class EngineAudio {
   }
   // Spari sintetizzati: schiocco (rumore acuto, pochi ms), corpo (rumore filtrato basso), botta
   // (sinusoide che cala) ed eco tra le case (rumore cupo in ritardo). Valori per arma.
-  gunShot(kind) {
-    if (!this.ctx || this.muted) return;
+  gunShot(kind, gain = 1) {
+    if (!this.ctx || this.muted || gain < 0.03) return;
     const C = this.ctx, t = C.currentTime;
     const P = { pistol: [0.9, 900, 0.09, 110, 0.5], smg: [0.75, 1100, 0.07, 120, 0.4], rifle: [1.0, 750, 0.12, 95, 0.65], shotgun: [1.15, 450, 0.22, 70, 0.9] }[kind] || [0.9, 900, 0.1, 100, 0.5];
     const [vol, body, dur, boom, tail] = P;
     if (!this.noiseBuf) { const n = C.sampleRate * 2, b = C.createBuffer(1, n, C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.noiseBuf = b; }
-    const out = C.createGain(); out.gain.value = 0.5 * vol; out.connect(C.destination);
+    const out = C.createGain(); out.gain.value = 0.5 * vol * gain; out.connect(C.destination);
     const burst = (type, f, q, g0, dly, len) => {
       const s = C.createBufferSource(); s.buffer = this.noiseBuf; s.playbackRate.value = 0.9 + Math.random() * 0.2;
       const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;

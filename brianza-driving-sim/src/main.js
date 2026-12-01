@@ -1,3 +1,4 @@
+import { CopFire } from './copfire.js';
 import { Pickups } from './pickups.js';
 import { Life } from './life.js';
 import { updateWind } from './vegetation.js';
@@ -9,7 +10,7 @@ import { RoadNetwork, CLS } from './roads.js';
 import { World } from './world.js';
 import { Sky } from './sky.js';
 import { CARS, buildCarModel, drawCluster, stripLights } from './cars.js';
-import { loadRealFleet, loadHero, realCredits, CAR_SET } from './realcars.js';
+import { loadRealFleet, loadHero, realCredits, CAR_SET, KENNEY_EXTRA } from './realcars.js';
 import { Weapons } from './weapons.js';
 import { PlayerModel } from './player3d.js';
 import { DriveEnv, OBS_N } from './agent/env.js';
@@ -119,7 +120,15 @@ async function boot() {
   G.soft = G.style === 'soft' || G.style === 'anim';      // famiglia stilizzata: personaggi, auto e prati cartoon
   const sel = $('gstyle'); sel.value = G.style;
   sel.onchange = () => { try { localStorage.setItem('bds_style', sel.value); } catch (e) { /* niente memoria */ } location.reload(); };
-  if (G.soft) { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; FLEET_STYLE.toy = true; }
+  // auto negli stili cartoon: quelle vere con colori e materiali cartoon (predefinito) o i giocattoli Kenney
+  let cl = null; try { cl = localStorage.getItem('bds_cars'); } catch (e) { /* niente memoria */ }
+  G.carLook = cl === 'toy' ? 'toy' : 'real';
+  const csel = $('carlook'); csel.value = G.carLook;
+  csel.onchange = () => { try { localStorage.setItem('bds_cars', csel.value); } catch (e) { /* niente memoria */ } location.reload(); };
+  if (G.soft) {
+    if (G.carLook === 'toy') { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; } else CAR_SET.toon = true;
+    CAR_SET.extra = KENNEY_EXTRA; FLEET_STYLE.toy = true;
+  }
   await loadRealFleet((d, n) => setLoad(0.92 + d / n * 0.08, `Auto: ${d} di ${n} modelli`));
   setLoad(1, 'Pronto');
   clearInterval(BOOT.timer);
@@ -173,7 +182,7 @@ function setupMenu() {
   }
   if (!$('carcredit')) {
     const p = document.createElement('div'); p.id = 'carcredit';
-    p.textContent = 'Modelli 3D delle auto (dal progetto OSDS, CC BY 4.0): ' + realCredits().join('; ') + '.';
+    p.textContent = 'Modelli 3D delle auto (dal progetto OSDS, CC BY 4.0): ' + realCredits().join('; ') + '. Furgoni, taxi, ambulanza, camion dei rifiuti e auto "giocattolo": Car Kit di Kenney (CC0).';
     document.querySelector('#menu .credits').appendChild(p);
   }
   const carsEl = $('cars');
@@ -252,7 +261,8 @@ function ensureGame() {
   scene.add(G.traffic.group);
   G.peds = new Pedestrians(G.world);
   G.weapons = new Weapons(G);
-  G.pickups = new Pickups(G);          // armi e munizioni da raccogliere in giro (src/pickups.js)
+  G.pickups = new Pickups(G);
+  G.copFire = new CopFire(G);          // la polizia spara da 3 stelle, salute del giocatore (src/copfire.js)          // armi e munizioni da raccogliere in giro (src/pickups.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   G.playerModel = G.soft ? new StylePlayer(G) : new PlayerModel(G);
   if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
@@ -701,6 +711,21 @@ function snapToLane(v) {
   const h = Math.atan2(pr.dx * dir, pr.dz * dir), off = R.laneCenter(w, dir);
   v.place(pr.px - Math.cos(h) * off, pr.pz + Math.sin(h) * off, h);
 }
+
+// dopo il ricovero: si ricompare su una strada a ~600 m, a piedi o in auto come si era
+G.respawnFar = () => {
+  const v = G.vehicle, f = G.foot, R = G.roads, p = f.on ? f : v;
+  for (let k = 0; k < 12; k++) {
+    const a = Math.random() * Math.PI * 2, d = 500 + Math.random() * 300;
+    const nr = R.nearest(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 200, (w) => w.drivable && w.cls >= 3 && w.cls <= 6);
+    if (!nr) continue;
+    const w = R.ways[nr.wi], A = w.nodes[nr.k], B = w.nodes[nr.k + 1], h = Math.atan2(R.nx[B] - R.nx[A], R.nz[B] - R.nz[A]);
+    if (f.on) { const lx = Math.cos(h), lz = -Math.sin(h), o = w.width / 2 + 1.5; f.x = nr.px + lx * o; f.z = nr.pz + lz * o; f.y = R.surfaceAt(f.x, f.z, G.terrain.height(f.x, f.z) + 2).h; f.u = 0; }
+    else { v.place(nr.px, nr.pz, h); if (G.crash) G.crash.repair(v); }
+    G.camInit = true;
+    return;
+  }
+};
 
 function respawnOnRoad() {
   const v = G.vehicle, R = G.roads;
@@ -1272,6 +1297,7 @@ function loop(now) {
   G.crash.sync([[v, G.carModel], ...G.police.cars.map((c) => [c.v, c.model])], dt);
   G.crash.update(dt);
   if (G.pickups && !G.loadingWorld) G.pickups.update(dt);
+  if (G.copFire) G.copFire.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;

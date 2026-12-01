@@ -342,7 +342,7 @@ export class Weapons {
       const dmg = lerp(d.dmg[0], d.dmg[1], clamp((dist - d.range[0]) / (d.range[1] - d.range[0]), 0, 1)) * (h.head ? d.head : 1);
       hitAny = this.impact(h, dir, dmg) || hitAny;
       if (h.kind === 'ped') ped.push(h.obj);
-      if (h.kind === 'cop') cops.push(h.obj);
+      if (h.kind === 'cop' || h.kind === 'officer') cops.push(h.obj);
     }
     // rinculo (recoilShot)
     this.burstN = now - this.lastShotAt < 0.3 ? this.burstN + 1 : 0; this.lastShotAt = now;
@@ -389,6 +389,12 @@ export class Weapons {
       const t = rayCyl(o, d, p.x, p.y, p.z, 0.3, 1.8);
       if (t !== null) take(t, 'ped', p, { head: o.y + d.y * t - p.y > 1.5 });
     }
+    // agenti scesi dalle volanti (src/copfire.js)
+    if (G.copFire) for (const a of G.copFire.officers) {
+      if (!a.alive) continue;
+      const t = rayCyl(o, d, a.x, a.y, a.z, 0.32, 1.8);
+      if (t !== null) take(t, 'officer', a, { head: o.y + d.y * t - a.y > 1.5 });
+    }
     // veicoli: scatole orientate (traffico, parcheggiate, lasciate, volanti)
     const car = (x, y, z, h, box, kind, obj, hgt = 1.45) => {
       if (Math.abs(x - o.x) > 230 || Math.abs(z - o.z) > 230) return;
@@ -428,6 +434,11 @@ export class Weapons {
   // effetti e conseguenze di un colpo; true se ha preso qualcuno o qualcosa che conta (segnale di colpo)
   impact(h, dir, dmg) {
     const G = this.G, p = h.p, S = this.parts[0], D = this.parts[1];
+    if (h.kind === 'officer') {
+      for (let k = 0; k < 8; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.5, 2) + rand(-0.6, 0.6), rand(-0.2, 1.2), dir.z * rand(0.5, 2) + rand(-0.6, 0.6), 0.45, 0.02, 0.02, rand(0.3, 0.6));
+      if (G.copFire) G.copFire.hitOfficer(h.obj, dmg * (h.head ? 1.6 : 1));
+      return true;
+    }
     if (h.kind === 'ped') {
       for (let k = 0; k < 8; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.5, 2) + rand(-0.6, 0.6), rand(-0.2, 1.2), dir.z * rand(0.5, 2) + rand(-0.6, 0.6), 0.45, 0.02, 0.02, rand(0.3, 0.6));
       if (G.peds && G.peds.shoot) G.peds.shoot(h.obj, dir.x, dir.z, dmg, h.head);
@@ -572,7 +583,7 @@ function coneDir(f, spread) {
   const u = new THREE.Vector3().crossVectors(f, up).normalize(), v = new THREE.Vector3().crossVectors(u, f);
   return f.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).normalize();
 }
-function rayCyl(o, d, cx, cy, cz, r, h) {
+export function rayCyl(o, d, cx, cy, cz, r, h) {
   const ox = o.x - cx, oz = o.z - cz, a = d.x * d.x + d.z * d.z;
   if (a < 1e-9) return null;
   const b = ox * d.x + oz * d.z, c = ox * ox + oz * oz - r * r, disc = b * b - a * c;

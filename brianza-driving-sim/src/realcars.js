@@ -13,7 +13,13 @@ import { REAL_INDEX } from './realcars-data.js';
 export const REAL_IDS = Object.keys(REAL_INDEX);
 // cartella dei modelli: le auto vere (stile realistico) o quelle Kenney adattate (stile stilizzato,
 // tools/import-kenney.mjs); si sceglie all'avvio, prima di caricare il traffico
-export const CAR_SET = { dir: 'data/cars/', key: 'car_' };
+// toon: auto vere con i materiali cartoon (vernice laccata a tinta piena, vetri chiari), scelta
+// predefinita negli stili cartoon; i veicoli Kenney in piu' (k-...) stanno sempre in data/cars_soft
+export const CAR_SET = { dir: 'data/cars/', key: 'car_', extra: [], toon: false };
+const srcOf = (id) => (id.startsWith('k-') ? ['data/cars_soft/', 'carS_'] : [CAR_SET.dir, CAR_SET.key]);
+// veicoli in piu' degli stili cartoon (Kenney, tools/import-kenney.mjs): furgoni, cassonati, taxi,
+// ambulanza, camion dei rifiuti. Nello stile realistico non ci sono.
+export const KENNEY_EXTRA = ['k-van', 'k-delivery', 'k-deliveryflat', 'k-truckflat', 'k-taxi', 'k-ambulance', 'k-garbage'];
 const loader = new GLTFLoader();
 const heroes = new Map();     // id -> gltf scene (modello completo)
 const pendingHero = new Map();
@@ -40,9 +46,10 @@ const meshOf = (n) => (n ? (n.isMesh ? n : n.children.find((c) => c.isMesh)) : n
 // carica le versioni per il traffico e registra le carrozzerie 'rc-<id>'
 export async function loadRealFleet(onProgress) {
   let done = 0;
-  await Promise.all(REAL_IDS.map(async (id) => {
+  const ids = [...REAL_IDS, ...CAR_SET.extra];
+  await Promise.all(ids.map(async (id) => {
     try {
-      const scene = await parse(CAR_SET.key + id + '_fleet', CAR_SET.dir + id + '_fleet.js');
+      const [dir, key] = srcOf(id), scene = await parse(key + id + '_fleet', dir + id + '_fleet.js');
       const meta = carNode(scene).userData;
       const geo = {};
       for (const lod of ['fleetHi', 'fleetLo']) {
@@ -55,7 +62,7 @@ export async function loadRealFleet(onProgress) {
       registerRealBody('rc-' + id, { id, meta, geo });
     } catch (e) { console.warn('auto ' + id + ' non caricata', e); }
     done++;
-    if (onProgress) onProgress(done, REAL_IDS.length);
+    if (onProgress) onProgress(done, ids.length);
   }));
 }
 
@@ -63,7 +70,8 @@ export const heroReady = (id) => heroes.has(id);
 export function loadHero(id) {
   if (heroes.has(id)) return Promise.resolve(heroes.get(id));
   if (!pendingHero.has(id)) {
-    pendingHero.set(id, parse(CAR_SET.key + id, CAR_SET.dir + id + '.js').then((s) => { heroes.set(id, s); return s; }).catch((e) => { console.warn('modello completo ' + id + ' non caricato', e); return null; }));
+    const [dir, key] = srcOf(id);
+    pendingHero.set(id, parse(key + id, dir + id + '.js').then((s) => { heroes.set(id, s); return s; }).catch((e) => { console.warn('modello completo ' + id + ' non caricato', e); return null; }));
   }
   return pendingHero.get(id);
 }
@@ -80,7 +88,7 @@ let shadowMatC = null;
 // costruito dalla versione "vicina" del traffico (subito disponibile).
 export function buildRealCar(spec, colour, { police = false } = {}) {
   const R = spec.real, M = R.meta, car = new THREE.Group();
-  const toy = M.style === 'kenney';      // auto cartoon: vernice da giocattolo, vetri azzurri
+  const toy = M.style === 'kenney' || CAR_SET.toon;      // auto cartoon: vernice da giocattolo, vetri azzurri
   // giocattolo: vernice laccata (lucido trasparente sopra il colore pieno), come un modellino
   const paint = toy ? new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.05, roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.1 })
     : new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
@@ -94,7 +102,7 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
     const cache = new Map();
     hero.traverse((o) => {
       if (!o.isMesh) return;
-      if (toy) o.geometry = soften(o.geometry);          // anche le gomme: piu' tonde
+      if (M.style === 'kenney') o.geometry = soften(o.geometry);          // anche le gomme: piu' tonde
       const m = o.material, role = m.userData && m.userData.role;
       if (role === 'paint') { o.material = M.paintable === false ? m : paint; return; }
       if (role === 'glass') { o.material = glassM; o.renderOrder = 2; return; }

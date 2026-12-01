@@ -62,7 +62,8 @@ export function stylizeLook(look, style, night) {
   look.split = (S.split || 0) * (1 - 0.6 * night);
   look.dof = S.dof || 0;
   if (S.aoTint) { look.aoTint = look.aoTint || new THREE.Vector3(); look.aoTint.set(...S.aoTint); } else look.aoTint = null;
-  if (style === 'anim') { look.lift.set(0.03, 0.03, 0.07).multiplyScalar(1 - 0.5 * night); look.ao = Math.min(1.3, look.ao * 1.25); }
+  // animazione: ombre sollevate (niente zone cupe), un po' piu' di luce, contrasto morbido
+  if (style === 'anim') { look.lift.set(0.035, 0.035, 0.07).multiplyScalar(1 - 0.5 * night); look.ao = Math.min(1.15, look.ao * 1.1); look.exposure *= 1 + 0.03 * (1 - night); }
   return look;
 }
 
