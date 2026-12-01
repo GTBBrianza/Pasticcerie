@@ -658,7 +658,7 @@ export function makeCarFleet(count, opts = {}) {
   // "lontano" (scocca leggera, ruote a 8 lati, niente ombra proiettata). Ogni insieme disegna solo
   // le istanze in uso (count = auto presenti): prima ogni posto, anche vuoto e spostato a 1e6,
   // passava comunque per la scheda video (360 auto x ~3.000 triangoli, ombre comprese).
-  const LOD_IN = 60, LOD_OUT = 75;     // metri dal punto di vista (isteresi)
+  const LOD_IN = 110, LOD_OUT = 130;   // metri dal punto di vista (isteresi): auto dettagliate fino a ~120 m
   const meshes = {};              // type -> {sets: [vicino, lontano], spec}
   const route = new Array(count); // slot i -> {type, set (0 nessuno, 1 vicino, 2 lontano), local}
   const viewer = {x: 0, z: 0};

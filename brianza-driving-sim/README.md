@@ -1081,6 +1081,39 @@ Da 3 stelle nell'inseguimento c'è sempre almeno un **SUV Patrol**, e poi circa 
 - Fasce e barra delle volanti si mettono sulla sagoma vera del modello. Le auto cartoon sono un po' più
   larghe e alte delle misure della scheda, e prima fasce e barra finivano dentro la carrozzeria.
 
+## Natura e dettagli (dicembre 2026)
+
+`src/grass.js`, `src/vegetation.js`, `src/traffic.js`, `src/main.js`:
+- **Prato più vivo**:
+  - raffiche larghe che attraversano il prato nella direzione del vento (la stessa degli alberi) e si
+    vedono come un'onda chiara sui fili piegati;
+  - piegatura più ampia e un fremito veloce dei fili;
+  - nei prati incolti e nei campi qualche ciuffo alto con le punte dorate.
+- **Fiori**: margherite, papaveri, tarassaco, lavanda, fiordalisi e fiori rosa.
+  - Stelo con foglioline e corolla a coppa di 6 petali con il centro, alti sopra l'erba.
+  - Ondeggiano con il vento. Sono a macchie di una specie (quadrati di 3 m) in parchi, giardini,
+    prati, cimiteri e frutteti, e fitti nelle aiuole (dove l'erba è più rada).
+- **Cespugli**: arbusti tondi e irregolari, con ombra, che ondeggiano piano.
+  - Si trovano in giardini, parchi, cimiteri, aiuole, macchie e cortili, fuori da strade, case e muri.
+  - Si vedono fino a 1,6 volte il raggio dell'erba.
+- **Alberi**: ondeggiamento più ampio (+55%) e foglie che fremono il doppio.
+- **Distanze dei dettagli** (qualità media / alta):
+
+  | Dettaglio | Media | Alta |
+  |---|---|---|
+  | Segnaletica, arredo e cancelli | 800 m (prima 500) | 1.100 m (prima 750) |
+  | Edifici dettagliati | 1,8 km | 2,6 km |
+  | Alberi veri | 150 m | 220 m |
+  | Erba e fiori | 60 m | 80 m |
+  | Cespugli | ~100 m | ~130 m |
+  | Auto dettagliate (traffico e parcheggi) | fino a ~120 m (prima 60) | fino a ~120 m (prima 60) |
+  | Auto parcheggiate | 360 | 560 |
+
+- **Auto nei parcheggi**:
+  - stanno sulla superficie vera dello stallo (l'asfalto è 18 cm sopra il terreno e prima le ruote ci
+    affondavano);
+  - gli stalli dei dati che farebbero compenetrare due auto (doppi o più stretti dell'auto) si scartano.
+
 ## Incidenti: urti tra auto, carrozzerie che si deformano, relitti
 
 Idee prese da progetti aperti su GitHub e riscritte da zero (`src/crash.js`):

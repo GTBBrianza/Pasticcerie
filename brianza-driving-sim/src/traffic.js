@@ -350,8 +350,15 @@ export class Traffic {
       const [x2, z2] = fit;
       if (x2 !== x || z2 !== z) { x = x2; z = z2; }
       const fx = Math.sin(h), fz = Math.cos(h);
-      const objs = [col.addCircle(tileKey, x + fx * 1.1, z + fz * 1.1, box.halfW - 0.08), col.addCircle(tileKey, x - fx * 1.1, z - fz * 1.1, box.halfW - 0.08)];
-      const spot = { x, z, y: T.height(x, z) + 0.06, h, type, box, colour: Math.floor(hash(pk[i] + 3, pk[i + 1] + 5) * PALETTE), taken: false, objs };
+      // niente auto compenetrate: stalli dei dati piu' stretti dell'auto o doppi si scartano
+      const cA = [[x + fx * 1.1, z + fz * 1.1], [x - fx * 1.1, z - fz * 1.1]];
+      if (spots.some((o) => { const ofx = Math.sin(o.h), ofz = Math.cos(o.h), rr = box.halfW + o.box.halfW - 0.12;
+        return cA.some(([ax, az]) => [[o.x + ofx * 1.1, o.z + ofz * 1.1], [o.x - ofx * 1.1, o.z - ofz * 1.1]].some(([bx, bz]) => (ax - bx) ** 2 + (az - bz) ** 2 < rr * rr)); })) continue;
+      const objs = [col.addCircle(tileKey, cA[0][0], cA[0][1], box.halfW - 0.08), col.addCircle(tileKey, cA[1][0], cA[1][1], box.halfW - 0.08)];
+      // quota: la superficie sotto l'auto (asfalto del parcheggio o della via, che sta 18 cm sopra il
+      // terreno, oppure il terreno): prima le auto sugli stalli asfaltati affondavano con le ruote
+      const th = T.height(x, z), sf = this.world.roads.surfaceAt(x, z, th + 1.5, -1);
+      const spot = { x, z, y: Math.max(th, Math.abs(sf.h - th) < 1.2 ? sf.h : th) + 0.03, h, type, box, colour: Math.floor(hash(pk[i] + 3, pk[i + 1] + 5) * PALETTE), taken: false, objs };
       for (const o of objs) o.park = spot;     // un urto forte la sposta (src/crash.js)
       spots.push(spot);
     }

@@ -48,9 +48,9 @@ import './geo.js';   // aggancio di computeVertexNormals (normali nulle) prima d
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
   // farKm: raggio degli edifici semplificati in lontananza (in volo; a terra bastano 3 km per la foschia)
-  low: { viewTiles: 1, shadows: false, pixelRatio: 1, trees: 0.5, bloom: false, peds: 20, parked: 132, farKm: 0, detailDist: 350 },
-  mid: { viewTiles: 2, shadows: true, softShadows: false, pixelRatio: 1, trees: 0.8, bloom: true, ao: 'half', peds: 45, parked: 288, farKm: 5, detailKm: 1.5, detailDist: 500 },
-  high: { viewTiles: 3, shadows: true, softShadows: true, pixelRatio: 1.5, trees: 1, bloom: true, ao: 'full', peds: 70, parked: 432, farKm: 7, detailKm: 2.2, detailDist: 750 },
+  low: { viewTiles: 1, shadows: false, pixelRatio: 1, trees: 0.5, bloom: false, peds: 20, parked: 160, farKm: 0, detailDist: 450 },
+  mid: { viewTiles: 2, shadows: true, softShadows: false, pixelRatio: 1, trees: 0.8, bloom: true, ao: 'half', peds: 45, parked: 360, farKm: 5, detailKm: 1.8, detailDist: 800 },
+  high: { viewTiles: 3, shadows: true, softShadows: true, pixelRatio: 1.5, trees: 1, bloom: true, ao: 'full', peds: 70, parked: 560, farKm: 7, detailKm: 2.6, detailDist: 1100 },
 };
 
 const G = { started: false, paused: false, mapOpen: false, camMode: 0, route: null, dest: null, voice: true, carIdx: 0,
@@ -231,7 +231,7 @@ function ensureGame() {
   G.world = new World(scene, G.meta, G.terrain, G.roads, G.settings);
   // alberi vicini con i modelli veri (qualita' media e alta)
   G.world.vegetation.soft = G.soft;
-  if (q.bloom) G.world.vegetation.enableNear(scene, q.ao === 'full' ? 160 : 110, q.ao === 'full' ? 900 : 550);
+  if (q.bloom) G.world.vegetation.enableNear(scene, q.ao === 'full' ? 220 : 150, q.ao === 'full' ? 1500 : 900);   // alberi veri: piu' lontano (dettagli)
   G.fx = new DriveFX(scene);
   G.weather = new Weather(scene);
   G.envMap = new EnvMap(renderer, G.sky);
@@ -258,7 +258,7 @@ function ensureGame() {
   if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
   // prati con l'erba vera attorno alla telecamera (stilizzato, qualita' media e alta; src/grass.js)
   G.life = new Life(scene);
-  if (G.soft && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 60, density: 3.2, cap: 32000 } : { radius: 45, density: 2.4, cap: 17000 });
+  if (G.soft && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 80, density: 3.0, cap: 50000, collision: G.world.collision } : { radius: 60, density: 2.3, cap: 28000, collision: G.world.collision });
   G.peds.setTarget(q.peds);
   G.peds.onHit = (p, speed, t) => { if (t.player) infraction('ped'); };
   scene.add(G.peds.group);

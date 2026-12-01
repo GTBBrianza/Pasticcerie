@@ -30,9 +30,9 @@ function swayCode(kind) {
     // raffica: onda lenta che attraversa il paesaggio, piu' un'oscillazione propria dell'albero
     float swG = 0.55 + 0.45 * sin(uWindT * 0.45 - dot(swIo.xz, uWindDir) * 0.025);
     float swA = (sin(uWindT * 1.25 + swPh * 6.0) * 0.55 + sin(uWindT * 2.3 + swPh * 9.0) * 0.25 + 0.5) * swG;
-    vec3 swW = vec3(uWindDir.x, 0.0, uWindDir.y) * swA * uWindS * 0.32 * swHk;
+    vec3 swW = vec3(uWindDir.x, 0.0, uWindDir.y) * swA * uWindS * 0.5 * swHk;
     // fremito delle foglie
-    swW += vec3(sin(uWindT * 7.3 + position.x * 5.1 + swPh * 13.0), sin(uWindT * 6.1 + position.y * 4.3) * 0.5, sin(uWindT * 8.1 + position.z * 4.7 + swPh * 7.0)) * 0.035 * uWindS * swHk;
+    swW += vec3(sin(uWindT * 7.3 + position.x * 5.1 + swPh * 13.0), sin(uWindT * 6.1 + position.y * 4.3) * 0.5, sin(uWindT * 8.1 + position.z * 4.7 + swPh * 7.0)) * 0.06 * uWindS * swHk;
     transformed += transpose(swM) * swW / swS2;`;
 }
 function hideNear(mat, key, sway = 'none') {
