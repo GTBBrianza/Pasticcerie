@@ -117,11 +117,13 @@ async function boot() {
   // (dalla versione con lo stile "Animazione 3D" si riparte da quello, anche se prima era lo stilizzato)
   let st = null; try { st = localStorage.getItem('bds_style'); if (!localStorage.getItem('bds_style2')) { st = 'anim'; localStorage.setItem('bds_style2', '1'); localStorage.setItem('bds_style', st); } } catch (e) { /* niente memoria */ }
   if (st === 'soft') st = 'anim';          // lo stile "Stilizzato" (colori vivi) non c'e' piu'
-  // dal dicembre 2026 c'e' solo lo stile cartoon "Animazione 3D" (gli altri restano nel codice:
-  // ?stile=real o ?stile=toon nell'indirizzo, solo per prove)
-  st = new URLSearchParams(location.search).get('stile') || 'anim';
-  G.style = STYLES[st] ? st : 'anim';
+  // dal dicembre 2026 c'e' solo lo stile "Cartoon" (contorni, colori pieni); gli altri restano nel
+  // codice per le prove: ?stile=anim o ?stile=real nell'indirizzo
+  st = new URLSearchParams(location.search).get('stile') || 'toon';
+  G.style = STYLES[st] ? st : 'toon';
   G.soft = G.style === 'soft' || G.style === 'anim';      // famiglia stilizzata: personaggi, auto e prati cartoon
+  // cartoon e famiglia stilizzata: palazzi pastello, verde vivo, erba, auto vere con materiali cartoon
+  G.cartoon = G.soft || G.style === 'toon';
   const sel = $('gstyle'); sel.value = G.style;
   sel.onchange = () => { try { localStorage.setItem('bds_style', sel.value); } catch (e) { /* niente memoria */ } location.reload(); };
   // auto negli stili cartoon: quelle vere con colori e materiali cartoon (predefinito) o i giocattoli Kenney
@@ -129,7 +131,7 @@ async function boot() {
   G.carLook = cl === 'toy' ? 'toy' : 'real';
   const csel = $('carlook'); csel.value = G.carLook;
   csel.onchange = () => { try { localStorage.setItem('bds_cars', csel.value); } catch (e) { /* niente memoria */ } location.reload(); };
-  if (G.soft) {
+  if (G.cartoon) {
     if (G.carLook === 'toy') { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; } else CAR_SET.toon = true;
     CAR_SET.extra = KENNEY_EXTRA; FLEET_STYLE.toy = true;
   }
@@ -220,13 +222,13 @@ function ensureGame() {
   const canvas = $('game');
   const q = QUALITY[$('quality').value] || QUALITY.mid;
   // stile grafico (src/style.js): cambia gli shader della luce prima che si compili qualunque materiale
-  G.style = G.style || 'anim'; if (G.soft === undefined) G.soft = G.style === 'soft' || G.style === 'anim';
+  G.style = G.style || 'toon'; if (G.soft === undefined) G.soft = G.style === 'soft' || G.style === 'anim';
   const ST = STYLES[G.style];
   applyStyleShaders(G.style);
   if (ST.photo === false) PHOTO.on = false;
   G.terrain.style = G.soft ? 'soft' : G.style;
   CROWD_STYLE.vivid = G.soft;
-  BSTYLE.soft = G.soft;
+  BSTYLE.soft = G.soft || G.style === 'toon';             // palazzi in tinte pastello anche nel cartoon
   G.settings = { ...q };
   G.roads.pbr = !!q.bloom && ST.photo !== false;   // strade con materiali fisici (qualita' media e alta, stile realistico)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -243,7 +245,7 @@ function ensureGame() {
   G.sky = new Sky(scene, G.meta.proj.lat0);
   G.world = new World(scene, G.meta, G.terrain, G.roads, G.settings);
   // alberi vicini con i modelli veri (qualita' media e alta)
-  G.world.vegetation.soft = G.soft;
+  G.world.vegetation.soft = G.soft || G.style === 'toon';
   if (q.bloom) G.world.vegetation.enableNear(scene, q.ao === 'full' ? 220 : 150, q.ao === 'full' ? 1500 : 900);   // alberi veri: piu' lontano (dettagli)
   G.fx = new DriveFX(scene);
   G.weather = new Weather(scene);
@@ -272,7 +274,7 @@ function ensureGame() {
   if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
   // prati con l'erba vera attorno alla telecamera (stilizzato, qualita' media e alta; src/grass.js)
   G.life = new Life(scene);
-  if (G.soft && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 100, density: 3.0, cap: 80000, collision: G.world.collision } : { radius: 75, density: 2.3, cap: 44000, collision: G.world.collision });
+  if ((G.soft || G.style === 'toon') && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 100, density: 3.0, cap: 80000, collision: G.world.collision } : { radius: 75, density: 2.3, cap: 44000, collision: G.world.collision });
   G.peds.setTarget(q.peds);
   G.peds.onHit = (p, speed, t) => { if (t.player) infraction('ped'); };
   scene.add(G.peds.group);

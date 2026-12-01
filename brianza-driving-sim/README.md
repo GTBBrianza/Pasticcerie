@@ -546,9 +546,15 @@ giocattolo, prati, colori pastello) e aggiunge la luce e il colore dei film in c
     - le 6 auto base prendono un modello vero: city → Mini, compatta → Accord, berlina → Model 3,
       SUV → CR-V, sportiva → Camaro, furgone → furgone Kenney;
     - la Mini non è più doppia nella lista delle station wagon.
-- **Solo stile cartoon** (dicembre 2026): il menu non offre più gli stili Realistico e Cartoon a contorni.
-  Si gioca sempre in "Animazione 3D". Gli altri stili restano nel codice per le prove (`?stile=real`,
-  `?stile=toon`).
+- **Solo stile Cartoon** (dicembre 2026): il menu non offre più la scelta dello stile. Si gioca sempre nel
+  "Cartoon" (contorni, colori pieni, luce a fasce). Gli altri stili restano nel codice per le prove
+  (`?stile=anim`, `?stile=real`). Il Cartoon ora prende anche le novità che prima erano solo dello stile
+  "Animazione 3D":
+  - palazzi in tinte pastello;
+  - verde più vivo;
+  - erba vera;
+  - auto vere con materiali cartoon (o giocattolo Kenney, a scelta) e i veicoli Kenney in più.
+  Contorni, luce e personaggi restano quelli del Cartoon.
 - **Più erba** (dicembre 2026), in tutte le qualità con il bloom (media e alta):
   - ora c'è anche nel terreno non classificato, nei giardini delle zone residenziali (più rada, mai
     dentro case e cortili), sulle rive, negli incolti, negli impianti sportivi e nei boschi (sottobosco
