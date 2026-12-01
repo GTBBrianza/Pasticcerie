@@ -546,15 +546,16 @@ giocattolo, prati, colori pastello) e aggiunge la luce e il colore dei film in c
     - le 6 auto base prendono un modello vero: city → Mini, compatta → Accord, berlina → Model 3,
       SUV → CR-V, sportiva → Camaro, furgone → furgone Kenney;
     - la Mini non è più doppia nella lista delle station wagon.
-- **Solo stile Cartoon** (dicembre 2026): il menu non offre più la scelta dello stile. Si gioca sempre nel
-  "Cartoon" (contorni, colori pieni, luce a fasce). Gli altri stili restano nel codice per le prove
-  (`?stile=anim`, `?stile=real`). Il Cartoon ora prende anche le novità che prima erano solo dello stile
-  "Animazione 3D":
-  - palazzi in tinte pastello;
-  - verde più vivo;
+- **Solo stile Cartoon** (dicembre 2026): il menu non offre più scelte di stile. Si gioca sempre nel
+  "Cartoon" (contorni, colori pieni, luce a fasce), per mondo, auto e personaggi:
+  - palazzi in tinte pastello e verde vivo;
   - erba vera;
-  - auto vere con materiali cartoon (o giocattolo Kenney, a scelta) e i veicoli Kenney in più.
-  Contorni, luce e personaggi restano quelli del Cartoon.
+  - personaggi cartoon: giocatore e pedoni vicini, come gli agenti;
+  - carrozzerie "elastiche";
+  - auto: i 12 modelli veri con vernice laccata a tinta piena e **vetri scuri** (i vetri azzurri restano solo
+    sulle auto giocattolo), più i veicoli Kenney (furgoni, taxi, ambulanza, camion dei rifiuti).
+  Gli altri stili e le auto giocattolo restano nel codice solo per prove: `?stile=anim`, `?stile=real`,
+  `?auto=toy` nell'indirizzo.
 - **Più erba** (dicembre 2026), in tutte le qualità con il bloom (media e alta):
   - ora c'è anche nel terreno non classificato, nei giardini delle zone residenziali (più rada, mai
     dentro case e cortili), sulle rive, negli incolti, negli impianti sportivi e nei boschi (sottobosco
@@ -1097,6 +1098,40 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     1,5 m sopra la rampa, con un gradino grigio lungo l'immissione e i guardrail sospesi sopra la rampa.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
+
+## Recinzioni dalle particelle del catasto
+
+`tools/add_parcel_fences.py` (dicembre 2026). Il DBGT e OpenStreetMap hanno solo le recinzioni viste
+dall'alto: molte mancano, perché coperte da alberi e siepi o mai rilevate.
+
+**Dati**: le particelle della cartografia catastale dell'Agenzia delle Entrate (CC BY 4.0), convertite
+in geoparquet nel dataset "Italian_Parcels" (huggingface.co/datasets/do-me/Italian_Parcels, file
+`LOMBARDIA_parcels.geoparquet`, 1,5 GB, 8,4 milioni di particelle).
+
+**Quali lotti si chiudono**: quelli tra 80 e 6.000 m² con dentro una casa o un capannone e un po' di
+cortile (edifici sotto il 75% del lotto). Negozi e chiese restano aperti.
+
+**Tipo di recinzione**:
+- lato strada (entro 14 m da una strada carrabile): cancellata (villette e palazzine) o rete alta
+  (capannoni);
+- altri lati: siepe o rete, scelta fissa per lotto; dove due lotti si toccano, un solo tratto.
+
+**Dove non si mettono**:
+- mai sopra strade e marciapiedi: fascia libera pari alla larghezza stimata più 2 m;
+- mai su vialetti e sentieri: si lascia il varco;
+- mai attraverso gli edifici (case a schiera);
+- mai dove c'è già una recinzione o un muro (DBGT, OSM).
+
+**Come si aggiungono**: in coda a `ba` di ogni blocco di `data/tiles`; `bcat` ne conta il numero, così si
+può rilanciare lo script senza doppioni:
+`python3 tools/add_parcel_fences.py LOMBARDIA_parcels.geoparquet area.osm.pbf data/tiles`.
+
+**Prova a Giussano** (2,5 km²): 2.203 lotti, 3.155 tratti nuovi, che chiudono soprattutto i lati tra lotti
+che il DBGT non aveva.
+
+**Su tutta la mappa**: 1.179.464 particelle nel riquadro, 277.100 lotti chiusi, 586.597 tratti nuovi. Si
+aggiungono al 1.280.026 recinzioni e muri che c'erano già. I dati a blocchi passano da 72 a 81 MB e il
+calcolo dura circa 20 minuti. Il credito (CC BY 4.0) è nei crediti del menu.
 
 ## Polizia che spara (dalle 3 stelle)
 

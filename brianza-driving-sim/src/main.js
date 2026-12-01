@@ -127,12 +127,10 @@ async function boot() {
   const sel = $('gstyle'); sel.value = G.style;
   sel.onchange = () => { try { localStorage.setItem('bds_style', sel.value); } catch (e) { /* niente memoria */ } location.reload(); };
   // auto negli stili cartoon: quelle vere con colori e materiali cartoon (predefinito) o i giocattoli Kenney
-  let cl = null; try { cl = localStorage.getItem('bds_cars'); } catch (e) { /* niente memoria */ }
-  G.carLook = cl === 'toy' ? 'toy' : 'real';
-  const csel = $('carlook'); csel.value = G.carLook;
-  csel.onchange = () => { try { localStorage.setItem('bds_cars', csel.value); } catch (e) { /* niente memoria */ } location.reload(); };
+  // (le auto giocattolo Kenney restano solo per prove: ?auto=toy nell'indirizzo)
+  G.carLook = new URLSearchParams(location.search).get('auto') === 'toy' ? 'toy' : 'real';
   if (G.cartoon) {
-    if (G.carLook === 'toy') { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; } else CAR_SET.toon = true;
+    if (G.carLook === 'toy') { CAR_SET.dir = 'data/cars_soft/'; CAR_SET.key = 'carS_'; FLEET_STYLE.lightGlass = true; } else CAR_SET.toon = true;
     CAR_SET.extra = KENNEY_EXTRA; FLEET_STYLE.toy = true;
   }
   await loadRealFleet((d, n) => setLoad(0.92 + d / n * 0.08, `Auto: ${d} di ${n} modelli`));
@@ -186,6 +184,11 @@ function setupMenu() {
     p.textContent = `Forme e altezze degli edifici${G.meta.height.step < 20 ? ' e altimetria di dettaglio' : ''}: DBGT – Database Geo-Topografico di Regione Lombardia (${G.meta.dbgt.join(', ')}).`;
     document.querySelector('#menu .credits').appendChild(p);
   }
+  if (!$('catcredit')) {
+    const p = document.createElement('div'); p.id = 'catcredit';
+    p.textContent = 'Recinzioni dei lotti: cartografia catastale, Agenzia delle Entrate (CC BY 4.0), dal dataset "Italian_Parcels" su Hugging Face. Caserme e ospedali: OpenStreetMap (ODbL).';
+    document.querySelector('#menu .credits').appendChild(p);
+  }
   if (!$('carcredit')) {
     const p = document.createElement('div'); p.id = 'carcredit';
     p.textContent = 'Modelli 3D delle auto (dal progetto OSDS, CC BY 4.0): ' + realCredits().join('; ') + '. Furgoni, taxi, ambulanza, camion dei rifiuti e auto "giocattolo": Car Kit di Kenney (CC0).';
@@ -223,12 +226,13 @@ function ensureGame() {
   const q = QUALITY[$('quality').value] || QUALITY.mid;
   // stile grafico (src/style.js): cambia gli shader della luce prima che si compili qualunque materiale
   G.style = G.style || 'toon'; if (G.soft === undefined) G.soft = G.style === 'soft' || G.style === 'anim';
+  if (G.cartoon === undefined) G.cartoon = G.soft || G.style === 'toon';
   const ST = STYLES[G.style];
   applyStyleShaders(G.style);
   if (ST.photo === false) PHOTO.on = false;
   G.terrain.style = G.soft ? 'soft' : G.style;
-  CROWD_STYLE.vivid = G.soft;
-  BSTYLE.soft = G.soft || G.style === 'toon';             // palazzi in tinte pastello anche nel cartoon
+  CROWD_STYLE.vivid = G.cartoon;
+  BSTYLE.soft = G.cartoon;             // palazzi in tinte pastello
   G.settings = { ...q };
   G.roads.pbr = !!q.bloom && ST.photo !== false;   // strade con materiali fisici (qualita' media e alta, stile realistico)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -245,7 +249,7 @@ function ensureGame() {
   G.sky = new Sky(scene, G.meta.proj.lat0);
   G.world = new World(scene, G.meta, G.terrain, G.roads, G.settings);
   // alberi vicini con i modelli veri (qualita' media e alta)
-  G.world.vegetation.soft = G.soft || G.style === 'toon';
+  G.world.vegetation.soft = G.cartoon;
   if (q.bloom) G.world.vegetation.enableNear(scene, q.ao === 'full' ? 220 : 150, q.ao === 'full' ? 1500 : 900);   // alberi veri: piu' lontano (dettagli)
   G.fx = new DriveFX(scene);
   G.weather = new Weather(scene);
@@ -270,11 +274,12 @@ function ensureGame() {
   G.pickups = new Pickups(G);
   G.copFire = new CopFire(G);          // la polizia spara da 3 stelle, salute del giocatore (src/copfire.js)          // armi e munizioni da raccogliere in giro (src/pickups.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
-  G.playerModel = G.soft ? new StylePlayer(G) : new PlayerModel(G);
-  if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
+  // personaggi cartoon (giocatore e pedoni vicini) in tutti gli stili cartoon
+  G.playerModel = G.cartoon ? new StylePlayer(G) : new PlayerModel(G);
+  if (G.cartoon) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
   // prati con l'erba vera attorno alla telecamera (stilizzato, qualita' media e alta; src/grass.js)
   G.life = new Life(scene);
-  if ((G.soft || G.style === 'toon') && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 100, density: 3.0, cap: 80000, collision: G.world.collision } : { radius: 75, density: 2.3, cap: 44000, collision: G.world.collision });
+  if (G.cartoon && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 100, density: 3.0, cap: 80000, collision: G.world.collision } : { radius: 75, density: 2.3, cap: 44000, collision: G.world.collision });
   G.peds.setTarget(q.peds);
   G.peds.onHit = (p, speed, t) => { if (t.player) infraction('ped'); };
   scene.add(G.peds.group);
@@ -1373,9 +1378,9 @@ function loop(now) {
   } else {
     // stili cartoon: carrozzeria piu' "elastica" (beccheggio e rollio accentuati, si schiaccia
     // atterrando e negli urti e rimbalza come in un cartone animato)
-    const ex = G.soft && !v.isPlane ? 1.35 : 1;
+    const ex = G.cartoon && !v.isPlane ? 1.35 : 1;
     m.root.rotation.set(-(v.pitch + v.dynPitch * ex), v.h, v.roll + v.dynRoll * ex, 'YXZ');
-    if (G.soft && !v.isPlane) {
+    if (G.cartoon && !v.isPlane) {
       const S = G.squash || (G.squash = { y: 0, vy: 0, z: 0, prevVy: 0, prevU: 0 });
       const dvy = v.vy - S.prevVy; S.prevVy = v.vy;
       if (dvy > 1.5) S.vy -= Math.min(3, dvy) * 0.7;               // atterraggio, dosso preso forte
@@ -1418,7 +1423,7 @@ function loop(now) {
   // riflessi: mappa d'ambiente dal cielo (ora e meteo); in galleria quasi spenta
   const envT = G.envMap.update(dt, G.sky, G.weather);
   if (envT) G.scene.environment = envT;
-  G.scene.environmentIntensity = (1 - 0.85 * G.tunnelK) * (G.soft ? 0.55 : 1);   // stilizzato: riflessi meno realistici
+  G.scene.environmentIntensity = (1 - 0.85 * G.tunnelK) * (G.cartoon ? 0.55 : 1);   // cartoon: riflessi meno realistici
   const wk = 1 - 0.4 * G.weather.wet, RM = G.roads.materials();
   ROAD_WET.value = G.weather.wet;
   if (Math.abs((G.wetK || 1) - wk) > 0.005) { G.wetK = wk; for (const k of ['road', 'stone', 'path', 'walk']) { RM[k].color.setScalar(wk); RM[k].envMapIntensity = 0.55 - 0.15 * G.weather.wet; } }

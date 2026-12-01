@@ -631,7 +631,7 @@ const FLEET_PALETTE = [
 // posto della flotta ne riceve una fissa (mescolata con un hash), cosi' per strada non sono tutte uguali
 // Brianza Driving Simulator: stile stilizzato (auto cartoon di Kenney): vernice da giocattolo, vetri azzurri,
 // colori del traffico piu' vivaci
-export const FLEET_STYLE = { toy: false }
+export const FLEET_STYLE = { toy: false, lightGlass: false }   // lightGlass: vetri azzurri (solo auto giocattolo Kenney)
 const TOY_PALETTE = [0xf2f3f5, 0xe84a4a, 0x3f86e8, 0xf2c14e, 0x4cbf6b, 0xff8a3d, 0x8a63d2, 0x30c1c9, 0xe86aa6, 0x5b6470, 0xffffff, 0xd94335]
 export function makeCarFleet(count, opts = {}) {
   // con la mappa d'ambiente (src/envmap.js): vernice metallizzata con trasparente lucido, vetri
@@ -642,7 +642,7 @@ export function makeCarFleet(count, opts = {}) {
   const glassM = new THREE.MeshPhysicalMaterial({color: 0x121a22, metalness: 0.1, roughness: 0.04, clearcoat: 1.0, clearcoatRoughness: 0.02, side: THREE.DoubleSide, envMapIntensity: 1.5});
   const lampM = new THREE.MeshBasicMaterial({vertexColors: true});
   lampM.color.setScalar(0.85);
-  if (FLEET_STYLE.toy) { paint.metalness = 0.05; paint.roughness = 0.5; paint.clearcoat = 0.7; paint.clearcoatRoughness = 0.18; paint.envMapIntensity = 1.0; glassM.color.set(0x8fc3e6); glassM.roughness = 0.15; }
+  if (FLEET_STYLE.toy) { paint.metalness = 0.05; paint.roughness = 0.5; paint.clearcoat = 0.7; paint.clearcoatRoughness = 0.18; paint.envMapIntensity = 1.0; if (FLEET_STYLE.lightGlass) { glassM.color.set(0x8fc3e6); glassM.roughness = 0.15; } }
   const shadowM = shadowMat();
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const group = new THREE.Group();

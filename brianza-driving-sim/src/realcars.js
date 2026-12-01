@@ -143,7 +143,8 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
   const wheelPivots = [];
   if (full) {
     const hero = full.getObjectByName('hero').clone(true);
-    const glassM = toy ? new THREE.MeshStandardMaterial({ color: 0x8fc3e6, metalness: 0, roughness: 0.15, envMapIntensity: 1.2 })
+    // vetri azzurri solo sui giocattoli Kenney; le auto vere tengono i vetri scuri anche nel cartoon
+    const glassM = M.style === 'kenney' ? new THREE.MeshStandardMaterial({ color: 0x8fc3e6, metalness: 0, roughness: 0.15, envMapIntensity: 1.2 })
       : new THREE.MeshPhysicalMaterial({ color: 0x0d1318, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.42, depthWrite: false, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
     const cache = new Map();
     hero.traverse((o) => {
