@@ -294,10 +294,14 @@ export class Police {
       want = Math.min(want, Math.sqrt(vc * vc + 2 * 6 * Math.max(0, r.cum[i] - c.rs - 3)));
     }
     // un'altra volante poco davanti (stessa strada): la si segue a distanza invece di finirle addosso
+    // (solo se e' davvero davanti, di almeno 3 m: due volanti nello stesso punto si vedevano a vicenda
+    // "davanti", si seguivano e si fermavano entrambe a 0 km/h per sempre; sovrapposte, passa quella con
+    // l'id minore; chi segue non scende sotto i 3 m/s, cosi' un blocco reciproco non puo' durare)
     for (const o of this.cars) {
       if (o === c) continue;
-      const dx = o.v.x - v.x, dz = o.v.z - v.z, dd = Math.hypot(dx, dz);
-      if (dd < 16 && dx * Math.sin(v.h) + dz * Math.cos(v.h) > dd * 0.5) want = Math.min(want, Math.max(0, o.v.u) * (dd < 9 ? 0.6 : 1));
+      const dx = o.v.x - v.x, dz = o.v.z - v.z, dd = Math.hypot(dx, dz), along = dx * Math.sin(v.h) + dz * Math.cos(v.h);
+      if (dd < 3) { if (o.id < c.id) want = Math.min(want, Math.max(3, o.v.u * 0.8)); continue; }
+      if (dd < 16 && along > Math.max(3, dd * 0.5)) want = Math.min(want, Math.max(3, Math.max(0, o.v.u) * (dd < 9 ? 0.6 : 1)));
     }
     const sp = Math.max(0, v.u) + Math.max(-6 * dt, Math.min(4 * dt, want - Math.max(0, v.u)));
     c.rs = Math.min(r.length, c.rs + sp * dt);

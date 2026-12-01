@@ -1298,7 +1298,7 @@ export class RoadNetwork {
       if (wi === skipWi || (anyHeight && !w.drivable)) return;
       const pr = this.projectOnSeg(wi, k, x, z);
       if (pr.d > w.width / 2 + margin) return;
-      if (!anyHeight && Math.abs(this.heightOn(wi, k, pr.t, x, z) - th) > 2.5) return;   // ponte sopra o galleria sotto
+      if (!anyHeight && Math.abs(this.heightOn(wi, k, pr.t, x, z) - th) > 4.5) return;   // ponte sopra o galleria sotto (non le rampe in rilevato di 2-4 m)
       res = true;
     });
     return res;

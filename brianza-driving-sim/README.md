@@ -347,6 +347,23 @@ A piedi si gioca con il manichino della **Universal Animation Library** di
 
 ## Armi a piedi (sistema di sparo di Riposte: Frontline)
 
+**Prova delle armi (dicembre 2026)**: si spara contro un muro a ~15 m e si proietta il foro sullo schermo.
+- **Mirino allineato**: mirando (tasto destro) il colpo cade al centro del mirino (0-1 px) con tutte le
+  armi; dall'anca a 5-13 px, cioè la dispersione prevista. Il colpo parte dalla telecamera lungo la mira e
+  passa per il centro dello schermo.
+- **Modalità di sparo**:
+  - pistola: colpo singolo, al massimo 8 colpi al secondo (480/min);
+  - fucile a pompa: colpo singolo da 8 pallini, circa 2 al secondo con la pompata;
+  - mitraglietta e fucile d'assalto: automatiche.
+  - La ricarica parte da sola a caricatore vuoto.
+- **Corretto**: le automatiche sparavano più piano del dovuto, 12 colpi al secondo invece di 15
+  (mitraglietta) e 13 (fucile d'assalto). L'attesa tra un colpo e l'altro si arrotondava al fotogramma
+  successivo e il resto si perdeva; ora si conserva, e con pochi fotogrammi al secondo possono partire due
+  colpi nello stesso fotogramma.
+- **Corretto**: al primo clic con l'arma in mano la mira scattava in alto di 30-35 gradi, fino a guardare il
+  cielo. Quando il gioco cattura il puntatore, Chrome manda un movimento del mouse finto e grandissimo. Ora
+  si ignorano gli eventi dei primi 150 ms dalla cattura e i salti impossibili (oltre 180 px in un evento).
+
 A piedi, `Tab` estrae l'arma: la telecamera passa sopra la spalla destra, il mouse mira (il
 puntatore viene catturato; `Esc` lo libera), il personaggio si gira dove si mira e `A`/`D` spostano
 di lato. Clic destro per mirare (zoom, passo più lento, rinculo e dispersione ridotti), clic sinistro
@@ -1037,6 +1054,19 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
 ## Polizia: SUV Patrol
+
+**Prova degli inseguimenti (dicembre 2026)**: 5 fughe a 100 km/h per zona, versione prima e dopo i cambi di
+questa settimana. Seregno 36% / 35% del tempo entro 75 m, Lissone 19% / 19%, Monza 25% / 28%: invariato.
+Lo stesso test ripetuto sulla stessa versione può variare da 19% a 40% in una zona (traffico e volanti
+partono in modo diverso ogni volta): servono più fughe e più zone per confrontare. Corretti due difetti
+trovati guardando le fughe peggiori:
+- due volanti nello stesso punto del percorso, fuori vista, si vedevano a vicenda "davanti", si seguivano
+  e si fermavano entrambe a 0 km/h per sempre. Ora si segue solo una volante davvero davanti di almeno 3 m;
+  se sono sovrapposte passa una sola, e chi segue non scende sotto i 10 km/h;
+- i muri mappati che i dati mettono dentro la carreggiata si tolgono, ma non dove la strada è a più di
+  2,5 m dal terreno (ponti e gallerie). Con le rampe raccordate alcune carreggiate in rilevato superavano
+  la soglia e un muro tornava in mezzo alla rampa (una volante ci finiva contro a 83 km/h). Soglia a 4,5 m.
+
 
 Da 3 stelle nell'inseguimento c'è sempre almeno un **SUV Patrol**, e poi circa una volante su tre.
 - È un SUV grande nero (310 kW, circa 2.500 kg), più potente e pesante: sperona più forte.

@@ -141,8 +141,13 @@ export class Weapons {
     });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.fireHeld = false; if (e.button === 2) this.adsWant = false; });
     cv.addEventListener('contextmenu', (e) => { if (G.foot && G.foot.on) e.preventDefault(); });
+    // Chrome manda movimenti finti e grandissimi proprio quando cattura il puntatore (e a volte dopo):
+    // la mira scattava di 30-35 gradi in alto al primo clic. Si ignorano gli eventi dei primi 150 ms
+    // dalla cattura e i salti impossibili per una mano (oltre 180 px in un evento)
+    document.addEventListener('pointerlockchange', () => { this.lockT = performance.now(); });
     addEventListener('mousemove', (e) => {
       if (!armed() || document.pointerLockElement !== cv) return;
+      if (performance.now() - (this.lockT || 0) < 150 || Math.abs(e.movementX) > 180 || Math.abs(e.movementY) > 180) return;
       const zoom = lerp(1, this.w.def.adsFov, this.ads);
       this.aimYaw -= e.movementX * 0.0022 * zoom;
       const dp = -e.movementY * 0.0022 * zoom;
@@ -281,9 +286,13 @@ export class Weapons {
     if (this.queued > 0) this.queued -= dt;
     const pressed = this.queued > 0;
     const canFire = !this.reload && this.drawT <= 0 && this.pumpT <= 0 && !f.sprint;
-    if ((fire || pressed) && canFire && this.fireCd <= 0) {
-      if (w.mag > 0 && (d.auto ? fire || pressed : pressed)) { this.shoot(now); this.queued = 0; }
-      else if (w.mag <= 0 && pressed) { this.queued = 0; G.audio && G.audio.gunMech && G.audio.gunMech('empty'); if (w.reserve > 0) this.startReload(); }
+    // il tempo tra un colpo e l'altro avanzato in questo fotogramma vale per il prossimo (prima si
+    // perdeva: a 60 fotogrammi la mitraglietta faceva 12 colpi al secondo invece di 15); con pochi
+    // fotogrammi al secondo possono partire due colpi nello stesso fotogramma
+    if (!(fire || pressed) || !canFire) this.fireCd = Math.max(this.fireCd, 0);
+    for (let k = 0; k < 2 && (fire || this.queued > 0) && canFire && this.fireCd <= 0 && !this.reload && this.pumpT <= 0; k++) {
+      if (w.mag > 0 && (d.auto ? fire || this.queued > 0 : this.queued > 0)) { this.shoot(now); this.queued = 0; }
+      else { if (w.mag <= 0 && this.queued > 0) { this.queued = 0; G.audio && G.audio.gunMech && G.audio.gunMech('empty'); if (w.reserve > 0) this.startReload(); } break; }
     }
     // ritorno della mira (recoilTick)
     if (this.recPend > 0) {
@@ -348,7 +357,7 @@ export class Weapons {
     kh *= mul;
     this.aimPitch = clamp(this.aimPitch + kv, -1.0, 1.2); this.aimYaw += kh; this.recPend += kv;
     if (d.auto) this.bloom = Math.min(0.03, this.bloom + 0.003);
-    this.fireCd = 60 / d.rpm;
+    this.fireCd = Math.max(this.fireCd, -0.05) + 60 / d.rpm;
     if (d.pump && w.mag > 0) { this.pumpT = 0.6; this.pumped = false; }
     if (w.mag === 0 && w.reserve > 0) this.autoReload = 0.3;
     // effetti: lampo, fumo, sobbalzo della vista, suono
