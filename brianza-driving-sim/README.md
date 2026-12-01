@@ -546,6 +546,18 @@ giocattolo, prati, colori pastello) e aggiunge la luce e il colore dei film in c
     - le 6 auto base prendono un modello vero: city → Mini, compatta → Accord, berlina → Model 3,
       SUV → CR-V, sportiva → Camaro, furgone → furgone Kenney;
     - la Mini non è più doppia nella lista delle station wagon.
+- **Solo stile cartoon** (dicembre 2026): il menu non offre più gli stili Realistico e Cartoon a contorni.
+  Si gioca sempre in "Animazione 3D". Gli altri stili restano nel codice per le prove (`?stile=real`,
+  `?stile=toon`).
+- **Più erba** (dicembre 2026), in tutte le qualità con il bloom (media e alta):
+  - ora c'è anche nel terreno non classificato, nei giardini delle zone residenziali (più rada, mai
+    dentro case e cortili), sulle rive, negli incolti, negli impianti sportivi e nei boschi (sottobosco
+    rado);
+  - il raggio passa da 60/80 m a 75/100 m;
+  - le celle si costruiscono dalla più vicina: prima andavano per righe e il prato accanto poteva
+    comparire per ultimo.
+- **Pedoni più vivi**: chi è fermo da un po' ogni 5-14 s fa un gesto con il busto (saluta, gesticola),
+  che sfuma dentro e fuori.
 - **Palazzi pastello** (dicembre 2026): intonaci in tinte pastello (crema, pesca, menta, azzurro, rosa,
   lavanda), tetti in cotto più chiaro, persiane pastello. I pixel scuri delle facciate disegnate si
   schiariscono verso un grigio-azzurro, così niente sembra tetro. Nello stile Animazione 3D le ombre sono
@@ -1096,6 +1108,35 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
 - **A zero**: "Ricoverato!". Si perde il 10% dei soldi, la polizia smette di cercare e si riparte
   lontano (500-800 m), con salute piena.
 - **Prova**: fermi a piedi davanti a tre agenti, la salute va da 100 a 2 in circa 15 s (15 colpi su 37).
+
+**Equipaggio, arresto a piedi, caserme e ospedali (dicembre 2026)**:
+- **Equipaggio**: ogni volante ha a bordo un agente in divisa blu, seduto al volante e visibile dai
+  vetri. Il SUV Patrol ne ha due in abito nero. Il pacchetto di animazioni non ha una posa seduta: la si
+  costruisce girando le ossa di gambe e braccia, e la figura si adatta all'altezza del tetto.
+- **Scendono loro, dalla propria portiera** (non compaiono a caso), con qualsiasi livello di ricerca,
+  quando la volante si ferma vicino e sei a piedi. La volante resta ferma finché non risalgono: tornano
+  correndo alla portiera e si risiedono. Se un agente cade, il suo posto resta vuoto.
+- **Arresto a piedi**: niente più arresto "a distanza" da una volante ferma. Con 1-2 stelle gli agenti ti
+  corrono addosso (5 m/s): camminando ti prendono, scattando li semini finché hai fiato. Quando ti
+  raggiungono ti tengono (ti muovi appena); dopo ~1,5 s sei arrestato. Scattando per 0,7 s mentre ti
+  tengono ti divincoli e l'agente barcolla. Da 3 stelle restano a distanza e sparano; se sei a 2-3 m ti
+  bloccano.
+- **Dopo l'arresto** (cauzione € 150 per stella): schermo nero, poi riparti a piedi dalla **caserma più
+  vicina** (carabinieri, polizia di stato, polizia locale), con la tua auto parcheggiata davanti.
+- **Dopo il ricovero** (salute a zero, −10% dei soldi): riparti dall'**ospedale più vicino**, preferendo
+  quelli con pronto soccorso.
+- **Dati**: `tools/build_emergency.py` estrae da OpenStreetMap (ODbL) `amenity=hospital` e
+  `amenity=police`, sia punti sia aree, e scrive `src/emergency-data.js`. Sulla mappa ci sono 74 ospedali
+  (27 con pronto soccorso) e 216 caserme: 81 dei carabinieri, 50 della polizia di stato, 74 della polizia
+  locale e 11 della guardia di finanza (queste ultime non si usano). La caserma si riconosce da
+  operator e name.
+- **Prova** (1 stella, a piedi e fermi): la volante si ferma a 9 m, l'agente scende, ti raggiunge, ti
+  tiene e ti arresta. Si riparte dal comando di polizia locale più vicino, a 139 m.
+- **Ruote delle volanti**: nella versione semplificata del Tahoe (SUV Patrol) e dell'F-150 le ruote
+  erano "sbriciolate": schegge nere che sporgevano dai passaruota, più gomme ferme rimaste nella scocca.
+  Ora usano la ruota del Grand Cherokee riscalata, e i pezzi di gomma dentro la scocca si tolgono
+  all'avvio, per tutte le auto. Anche la ruota del Mustang, girata di 17°, si raddrizza da sola. La
+  fascia bianca delle volanti si appoggia sulla fiancata vera (prima sporgeva) e sta tra i passaruota.
 
 ## Polizia: SUV Patrol
 

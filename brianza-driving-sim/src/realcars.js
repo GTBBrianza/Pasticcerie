@@ -40,13 +40,50 @@ function soften(g) {
   softened.set(g, out); softened.set(out, out);
   return out;
 }
+// ruota del traffico raddrizzata: alcuni modelli (il Tahoe del SUV Patrol) avevano le ruote anteriori
+// sterzate e la ruota presa da li' restava girata di ~18 gradi: su tutte e quattro le ruote sporgeva
+// di sbieco dalla carrozzeria. Si cerca l'angolo (attorno all'asse verticale) che rende la ruota piu'
+// stretta e la si gira di quello.
+function straightenWheel(g) {
+  const p = g.attributes.position, n = p.count;
+  const width = (a) => { const c = Math.cos(a), s = Math.sin(a); let mn = 1e9, mx = -1e9; for (let i = 0; i < n; i += 2) { const x = p.getX(i) * c - p.getZ(i) * s; if (x < mn) mn = x; if (x > mx) mx = x; } return mx - mn; };
+  let best = 0, bw = width(0);
+  for (let d = -35; d <= 35; d += 1) { const w = width(d * Math.PI / 180); if (w < bw - 1e-4) { bw = w; best = d; } }
+  if (Math.abs(best) < 3 || bw > width(0) * 0.9) return g;
+  const out = g.clone(); out.rotateY(-best * Math.PI / 180);
+  return out;
+}
+// pezzi di gomma rimasti nella scocca: semplificando il modello, alcuni pneumatici (il posteriore del
+// Tahoe, cioe' del SUV Patrol) non si staccavano del tutto e restavano schegge nere che sporgevano dal
+// passaruota, accanto alla ruota vera. Si tolgono i triangoli della scocca dentro il cilindro della
+// ruota, sul lato esterno (freni e mozzi, piu' all'interno, restano).
+export function clearWheelWells(g, M) {
+  if (!M.wheelX || !M.wheelR || !M.wheelZ) return g;
+  const p = g.attributes.position, idx = g.index ? g.index.array : null, n = idx ? idx.length : p.count;
+  const keep = [];
+  let removed = 0;
+  for (let t = 0; t < n; t += 3) {
+    const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
+    const x = Math.abs(p.getX(a) + p.getX(b) + p.getX(c)) / 3, y = (p.getY(a) + p.getY(b) + p.getY(c)) / 3, z = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3;
+    let inside = false;
+    if (x > M.wheelX - 0.1) for (const wz of M.wheelZ) if (Math.hypot(y - M.wheelR, z - wz) < M.wheelR * 0.97) inside = true;
+    if (inside) removed++; else keep.push(a, b, c);
+  }
+  if (!removed) return g;
+  const out = g.clone();
+  out.setIndex(keep);
+  return out;
+}
 const carNode = (scene) => scene.children.find((c) => c.userData && c.userData.wheelZ) || scene;
 const meshOf = (n) => (n ? (n.isMesh ? n : n.children.find((c) => c.isMesh)) : null);
 
+// Tahoe (SUV Patrol) e F-150: la ruota della versione semplificata e' sbriciolata (schegge nere attorno al
+// cerchio); si usa quella del Grand Cherokee, cerchio simile, riscalata
+const WHEEL_FROM = { tahoe: 'grandcherokee', f150: 'grandcherokee' };
 // carica le versioni per il traffico e registra le carrozzerie 'rc-<id>'
 export async function loadRealFleet(onProgress) {
   let done = 0;
-  const ids = [...REAL_IDS, ...CAR_SET.extra];
+  const ids = [...REAL_IDS, ...CAR_SET.extra], loaded = new Map();
   await Promise.all(ids.map(async (id) => {
     try {
       const [dir, key] = srcOf(id), scene = await parse(key + id + '_fleet', dir + id + '_fleet.js');
@@ -58,12 +95,21 @@ export async function loadRealFleet(onProgress) {
         for (const part of ['paint', 'trim', 'glass', 'lamps', 'wheel']) { const m = meshOf(set && set.children.find((c) => c.name === part || c.name.startsWith(part + '_'))); g[part] = m ? m.geometry : null; }
         geo[lod === 'fleetHi' ? 'hi' : 'lo'] = g;
       }
+      for (const k of ['hi', 'lo']) if (geo[k].wheel) geo[k].wheel = straightenWheel(geo[k].wheel);
+      if (meta.style !== 'kenney') for (const k of ['hi', 'lo']) for (const part of ['trim', 'paint']) if (geo[k][part]) geo[k][part] = clearWheelWells(geo[k][part], meta);
       if (meta.style === 'kenney') for (const k of ['hi', 'lo']) for (const part of ['paint', 'trim', 'glass', 'lamps', 'wheel']) geo[k][part] = soften(geo[k][part]);
       registerRealBody('rc-' + id, { id, meta, geo });
+      loaded.set(id, { meta, geo });
     } catch (e) { console.warn('auto ' + id + ' non caricata', e); }
     done++;
     if (onProgress) onProgress(done, ids.length);
   }));
+  // ruote prese in prestito (riscalate al raggio giusto) dove quelle del modello semplificato sono rovinate
+  for (const [id, src] of Object.entries(WHEEL_FROM)) {
+    const a = loaded.get(id), b = loaded.get(src);
+    if (!a || !b || a.meta.style === 'kenney' || b.meta.style === 'kenney') continue;
+    for (const k of ['hi', 'lo']) if (b.geo[k].wheel) { const g = b.geo[k].wheel.clone(), sc = a.meta.wheelR / b.meta.wheelR; g.scale(sc, sc, sc); a.geo[k].wheel = g; }
+  }
 }
 
 export const heroReady = (id) => heroes.has(id);

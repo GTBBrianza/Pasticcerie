@@ -2,6 +2,7 @@
 // a sinistra l'auto del giocatore, al centro e a destra le versioni del traffico (vicina, lontana).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clearWheelWells } from '../../src/realcars.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const id = new URLSearchParams(location.search).get('car') || 'odyssey';
@@ -41,7 +42,7 @@ function show(scene) {
     for (const part of ['paint', 'trim', 'glass', 'lamps']) {
       const n = set.getObjectByName(part); if (!n) continue;
       const m = n.isMesh ? n : n.children.find((c) => c.isMesh);
-      g.add(new THREE.Mesh(m.geometry, { paint: fleetPaint, trim: trimM, glass: glassM, lamps: lampM }[part]));
+      g.add(new THREE.Mesh((part === 'trim' || part === 'paint') ? clearWheelWells(m.geometry, ex) : m.geometry, { paint: fleetPaint, trim: trimM, glass: glassM, lamps: lampM }[part]));
     }
     const wn = set.getObjectByName('wheel'); const wm = wn && (wn.isMesh ? wn : wn.children.find((c) => c.isMesh));
     if (wm) for (let k = 0; k < 4; k++) {
@@ -58,6 +59,8 @@ function show(scene) {
   cam.lookAt(0, 0.8, 0);
   // da vicino sull'auto del giocatore: fianco (heroside) o tre quarti davanti (hero34)
   if (view === 'heroside') { cam.fov = 22; cam.updateProjectionMatrix(); cam.position.set(6 + 15, 1.0, 0); cam.lookAt(6, 0.75, 0); }
+  if (view === 'fleet34') { cam.fov = 24; cam.updateProjectionMatrix(); cam.position.set(8, 2.4, 9); cam.lookAt(0, 0.6, 0.5); }
+  if (view === 'fleetside') { cam.fov = 22; cam.updateProjectionMatrix(); cam.position.set(15, 1.0, 0); cam.lookAt(0, 0.75, 0); }
   if (view === 'hero34') { cam.fov = 24; cam.updateProjectionMatrix(); cam.position.set(6 + 8, 3.0, 9); cam.lookAt(6, 0.7, 0); }
   r.render(sc, cam);
   document.title = 'ok ' + JSON.stringify(ex);

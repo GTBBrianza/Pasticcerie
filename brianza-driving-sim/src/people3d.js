@@ -70,28 +70,71 @@ function locoWeights(sp) {
 
 // agente di polizia (src/copfire.js): una persona con la divisa blu scuro, la pistola in mano, posa di mira
 // (busto dallo sparo, gambe ferme), e le clip per lo sparo, il colpo ricevuto e la caduta
-export function makeOfficer(k = 1) {
-  if (!lib) return null;
-  const P = makePerson(k, 31 + k * 7);
+// suit: abito nero (equipaggio del SUV Patrol); altrimenti divisa blu notte
+function dress(P, suit) {
   P.root.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (/skin|hair/i.test(m.name)) continue;
       const c = m.color, l = (c.r + c.g + c.b) / 3;
-      m.color.setRGB(0.05 + l * 0.05, 0.08 + l * 0.06, 0.2 + l * 0.12);     // divisa blu notte
+      if (suit) m.color.setRGB(0.025 + l * 0.04, 0.025 + l * 0.04, 0.03 + l * 0.045);   // abito nero
+      else m.color.setRGB(0.05 + l * 0.05, 0.08 + l * 0.06, 0.2 + l * 0.12);          // divisa blu notte
     }
   });
+}
+export function makeOfficer(k = 1, suit = false) {
+  if (!lib) return null;
+  const P = makePerson(k, 31 + k * 7);
+  dress(P, suit);
   const C = lib.clips, m = P.mixer;
   for (const a of Object.values(P.act)) a.setEffectiveWeight(0);
   P.act.Idle.setEffectiveWeight(1);
   const aim = m.clipAction(upperClip(C.Shoot_OneHanded)); aim.play(); aim.paused = true; aim.time = C.Shoot_OneHanded.duration * 0.42; aim.setEffectiveWeight(1);
   const legs = m.clipAction(lowerClip(C.Idle)); legs.play(); legs.setEffectiveWeight(1);
+  const run = m.clipAction(lowerClip(C.Run)); run.play(); run.setEffectiveWeight(0);       // corsa (inseguimento a piedi)
   P.act.Idle.setEffectiveWeight(0);
+  P.run = run;
   for (const n of ['Death', 'RecieveHit']) if (P.act[n]) { P.act[n].setLoop(THREE.LoopOnce, 1); P.act[n].clampWhenFinished = true; }
   P.aim = aim; P.legs = legs;
   P.hand = P.root.getObjectByName('FistR') || P.root.getObjectByName('LowerArmR');
   return P;
 }
+// lo stesso agente seduto al volante (o accanto). Le animazioni non hanno una posa seduta: si parte da
+// Idle e si girano le ossa (cosce in avanti, stinchi giu', braccia verso il volante)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _bq = new THREE.Quaternion();
+function aimBone(bone, child, dir) {
+  if (!bone || !child) return;
+  bone.updateWorldMatrix(true, true);
+  bone.getWorldPosition(_a); child.getWorldPosition(_b);
+  const cur = _b.sub(_a).normalize();
+  _q.setFromUnitVectors(cur, dir.clone().normalize());
+  bone.parent.getWorldQuaternion(_pq); bone.getWorldQuaternion(_bq);
+  bone.quaternion.copy(_pq.invert().multiply(_q).multiply(_bq));
+  bone.updateWorldMatrix(false, true);
+}
+export function makeSeated(k = 1, suit = false) {
+  if (!lib) return null;
+  const P = makePerson(k, 31 + k * 7);
+  dress(P, suit);
+  for (const a of Object.values(P.act)) a.setEffectiveWeight(0);
+  P.act.Idle.setEffectiveWeight(1); P.act.Idle.time = 0; P.act.Idle.paused = true;
+  P.mixer.update(0);
+  const R = P.root, B = (n) => R.getObjectByName(n);
+  R.updateMatrixWorld(true);
+  // direzioni nel sistema del modello (guarda verso +Z), portate nel mondo dalla rotazione della radice
+  const rq = R.getWorldQuaternion(new THREE.Quaternion()), d = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(rq);
+  for (const sd of ['L', 'R']) {
+    const sx = sd === 'L' ? 1 : -1;
+    aimBone(B('UpperLeg' + sd), B('LowerLeg' + sd), d(sx * 0.12, -0.12, 1));        // cosce avanti
+    aimBone(B('LowerLeg' + sd), B('Foot' + sd), d(0, -1, 0.25));                     // stinchi giu'
+    aimBone(B('UpperArm' + sd), B('LowerArm' + sd), d(sx * 0.15, -0.55, 0.8));       // braccia avanti
+    aimBone(B('LowerArm' + sd), B('Fist' + sd), d(-sx * 0.25, 0.15, 1));             // mani al volante
+  }
+  R.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  P.seatBones = { head: B('Head'), hips: B('Hips') };
+  return P;
+}
+export function clipNames() { return lib ? Object.keys(lib.clips) : []; }
 export function peopleReady() { return !!lib; }
 
 // ------------------------------------------------------------------ giocatore
@@ -158,7 +201,12 @@ export class StyleCrowd {
     this.scene = scene; this.n = n; this.radius = radius; this.pool = []; this.ready = false;
     loadPeople().then((L) => {
       if (!L) return;
-      for (let i = 0; i < n; i++) { const P = makePerson(i * 5 + 3, i + 11); P.root.visible = false; P.ped = -1; scene.add(P.root); this.pool.push(P); }
+      for (let i = 0; i < n; i++) {
+        const P = makePerson(i * 5 + 3, i + 11); P.root.visible = false; P.ped = -1; scene.add(P.root); this.pool.push(P);
+        // gesti di chi sta fermo (solo il busto): saluto/esultanza, un colpo di braccia mentre parla
+        P.gest = ['Victory', 'Punch'].filter((c) => L.clips[c]).map((c) => { const a = P.mixer.clipAction(upperClip(L.clips[c])); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = false; a.setEffectiveWeight(0); return a; });
+        P.still = 0; P.gT = 2 + Math.random() * 8;
+      }
       this.ready = true;
     });
   }
@@ -189,6 +237,19 @@ export class StyleCrowd {
       const w = locoWeights(P.sp);
       for (const n of ['Idle', 'Walk', 'Run']) P.act[n].setEffectiveWeight(w[n]);
       P.act.Walk.timeScale = Math.max(0.5, P.sp / 1.45); P.act.Run.timeScale = Math.max(0.6, P.sp / 4.2);
+      // fermi da un po': ogni 5-14 s un gesto (busto), che sfuma dentro e fuori
+      P.still = P.sp < 0.3 ? P.still + dt : 0;
+      if (P.gest && P.gest.length) {
+        if (P.still > 1.5 && (P.gT -= dt) <= 0) {
+          P.gT = 5 + Math.random() * 9;
+          const g = P.gest[Math.random() < 0.7 ? 0 : P.gest.length - 1];
+          g.reset(); g.timeScale = 0.8 + Math.random() * 0.3; g.play(); P.gA = g;
+        }
+        for (const g of P.gest) {
+          const on = g === P.gA && g.isRunning() && P.still > 0, d = g.getClip().duration, t = g.time;
+          g.setEffectiveWeight(on ? Math.min(1, t / 0.25, (d - t) / 0.3) * 0.85 : 0);
+        }
+      }
       P.mixer.update(dt);
       hide(P.ped);
     }

@@ -128,7 +128,25 @@ export class Police {
     const inv = new THREE.Matrix4().copy(model.ext.matrixWorld).invert(); bb.applyMatrix4(inv);
     const halfW = Number.isFinite(bb.max.x) ? Math.max(Math.abs(bb.min.x), bb.max.x) : spec.W / 2, topY = Number.isFinite(bb.max.y) ? bb.max.y : spec.H;
     const white = new THREE.MeshLambertMaterial({ color: 0xf2f2f2 });
-    for (const s of [-1, 1]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, suv ? 0.3 : 0.22, spec.L * 0.7), white); band.position.set(s * (halfW + 0.012), topY * 0.45, 0); model.ext.add(band); }
+    // la fascia si appoggia sulla fiancata vera (raggi dal lato, a meta' altezza): la sagoma comprende
+    // gli specchietti e prima la fascia restava sospesa fuori dalla porta
+    const meshes = []; model.ext.traverse((o) => { if (o.isMesh && !o.userData.noShadow) meshes.push(o); });
+    const rc = new THREE.Raycaster(), bandY = topY * 0.45;
+    for (const s of [-1, 1]) {
+      let side = 0, n = 0;
+      for (const zz of [-0.25, 0, 0.25]) {
+        const o = new THREE.Vector3(s * (halfW + 1), bandY, zz * spec.L).applyMatrix4(model.ext.matrixWorld);
+        const dir = new THREE.Vector3(-s, 0, 0).transformDirection(model.ext.matrixWorld);
+        rc.set(o, dir); rc.far = halfW + 1;
+        const h = rc.intersectObjects(meshes, false)[0];
+        if (h) { side += Math.abs(h.point.clone().applyMatrix4(inv).x); n++; }
+      }
+      const x = n ? side / n : halfW * 0.93;
+      // tra i due passaruota (prima, lunga il 62% dell'auto, passava sopra la ruota anteriore del SUV)
+      const wz = model.wheels.map((w) => w.pivot.position.z), wr = model.wheels.length ? model.wheels[0].pivot.position.y : 0.35;
+      const zf = wz.length ? Math.max(...wz) - wr - 0.12 : spec.L * 0.31, zr = wz.length ? Math.min(...wz) + wr + 0.12 : -spec.L * 0.31;
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, suv ? 0.26 : 0.2, Math.max(0.5, zf - zr)), white); band.position.set(s * (x + 0.01), bandY, (zf + zr) / 2); model.ext.add(band);
+    }
     const bar = new THREE.Group(); bar.position.set(0, topY + 0.05, -0.1);
     if (suv) bar.scale.set(1.25, 1.1, 1.1);
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.28), new THREE.MeshLambertMaterial({ color: 0x222222 })); bar.add(base);
@@ -139,7 +157,7 @@ export class Police {
     }
     model.ext.add(bar);
     G.scene.add(model.root);
-    const c = { v, model, lamps, mode: 'patrol', route: null, routeT: 0, routeTo: null, stuck: 0, rev: 0, id: (suv ? 'suv' : 'pol') + Math.random().toString(36).slice(2, 7), siren: false, block: null, suv };
+    const c = { v, model, lamps, topY, mode: 'patrol', route: null, routeT: 0, routeTo: null, stuck: 0, rev: 0, id: (suv ? 'suv' : 'pol') + Math.random().toString(36).slice(2, 7), siren: false, block: null, suv };
     this.cars.push(c);
     return c;
   }
@@ -147,6 +165,8 @@ export class Police {
   remove(c) {
     if (c.ta) { this.G.traffic.removeAgent(c.ta); c.ta = null; }
     this.G.scene.remove(c.model.root);
+    // l'equipaggio seduto condivide le geometrie con gli altri personaggi: non si butta
+    if (c.crew) for (const m of c.crew) c.model.root.remove(m.P.root);
     c.model.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     this.cars.splice(this.cars.indexOf(c), 1);
   }
@@ -482,6 +502,8 @@ export class Police {
         this.place(c, now);
         continue;
       }
+      // equipaggio a terra (src/copfire.js): la volante resta ferma ad aspettarli, lampeggianti accesi
+      if (G.copFire && G.copFire.crewOut(c)) { this.hold(v, dt); this.place(c, now); continue; }
       if (c.mode === 'block') {
         c.block -= dt;
         if (c.block <= 0 && d > 200) { this.remove(c); continue; }
@@ -578,7 +600,13 @@ export class Police {
       }
       const sp = G.foot.on ? 0 : Math.abs(pv.u);
       const slow = sp < 2.2, boxed = close >= 2 && sp < 5;
-      if ((slow && closest < 14) || boxed) {
+      // a piedi l'arresto lo fanno gli agenti scesi dalle volanti: devono raggiungerti e bloccarti
+      // (src/copfire.js); senza i loro modelli (non ancora caricati) vale la regola della volante vicina
+      const footCops = G.foot.on && G.copFire && G.copFire.ready();
+      if (footCops) {
+        if (G.copFire.grab) { this.bust += dt * 2; this.bustHold = 0.5; }
+        else if ((this.bustHold -= dt) <= 0) this.bust = Math.max(0, this.bust - dt * 1.2);
+      } else if ((slow && closest < 14) || boxed) {
         this.bust += dt * (boxed ? 1.5 : 1) * (G.foot.on ? 1.3 : 1);
         this.bustHold = 1.2;                                   // un attimo di tolleranza se si muove
       } else if ((this.bustHold -= dt) <= 0) this.bust = Math.max(0, this.bust - dt * 0.8);

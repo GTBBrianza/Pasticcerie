@@ -17,7 +17,16 @@ const KIND = {
   grass: [1.0, 1.0, 1.0, 1.4], meadow: [1.12, 1.0, 0.8, 1.2], park: [0.95, 1.05, 1.0, 1.5], garden: [0.95, 1.05, 1.0, 1.3],
   recreation_ground: [0.9, 1.08, 1.0, 1.4], village_green: [0.95, 1.05, 1.0, 1.4], cemetery: [0.95, 1.0, 1.0, 0.8],
   flowerbed: [0.95, 1.05, 0.95, 0.45], farmland: [1.3, 1.08, 0.6, 0.9], orchard: [1.05, 1.0, 0.85, 1.0], scrub: [1.0, 0.95, 0.8, 0.9],
+  // dicembre 2026: erba anche nel terreno non classificato (prati e incolti senza nome in OSM), nei
+  // giardini delle zone residenziali (piu' rada, mai dentro le case), sulle rive, nei boschi (sottobosco
+  // rado) e negli impianti sportivi
+  default: [1.05, 1.0, 0.85, 1.1], grassland: [1.1, 1.0, 0.82, 1.2], heath: [1.15, 0.98, 0.78, 1.0], allotments: [1.0, 1.05, 0.9, 0.9],
+  bank: [1.0, 1.0, 0.85, 1.0], golf_course: [0.9, 1.08, 1.0, 1.5], pitch: [0.88, 1.1, 1.0, 1.1], sports_centre: [0.92, 1.06, 1.0, 1.0],
+  wetland: [1.05, 1.0, 0.85, 1.1], forest: [0.85, 0.95, 0.8, 0.45], wood: [0.85, 0.95, 0.8, 0.45], residential: [0.95, 1.05, 0.95, 0.55],
+  island: [0.95, 1.05, 0.95, 0.8],
 };
+// classi in cui l'erba puo' finire dentro case e cortili: si controllano gli edifici
+const CHECK_BUILD = new Set(['default', 'residential']);
 
 function tuftGeometry() {
   // 3 fili incrociati, 3 tratti ciascuno, che si assottigliano fino alla punta (uv.y = altezza)
@@ -212,6 +221,7 @@ export class GrassField {
       let ok = true;
       for (const [wi, k] of segs) { const pr = R.projectOnSeg(wi, k, x, z); if (pr.d < R.ways[wi].width / 2 + 3.4) { ok = false; break; } }
       if (!ok) continue;
+      if (this.C && CHECK_BUILD.has(T.landClass(x, z)) && this.C.resolveCircle(x, z, 0.4, T.height(x, z) + 0.3)) continue;
       const v = 0.85 + r3 * 0.3;
       // nei prati incolti e nei campi qualche ciuffo alto con le punte dorate
       const tall = (kind === KIND.meadow || kind === KIND.farmland || kind === KIND.scrub) && r3 > 0.8;
@@ -270,14 +280,26 @@ export class GrassField {
     const rad = this.radius, rb = rad * 1.6;
     const c0 = Math.floor((cam.x - rad) / CELL), c1 = Math.floor((cam.x + rad) / CELL), r0 = Math.floor((cam.z - rad) / CELL), r1 = Math.floor((cam.z + rad) / CELL);
     const b0 = Math.floor((cam.x - rb) / CELL), b1 = Math.floor((cam.x + rb) / CELL), d0 = Math.floor((cam.z - rb) / CELL), d1 = Math.floor((cam.z + rb) / CELL);
+    // si costruiscono prima le piu' vicine (lista rifatta quando la telecamera cambia cella)
+    const ck = Math.floor(cam.x / CELL) + ',' + Math.floor(cam.z / CELL);
+    if (ck !== this.todoKey || !this.todo) {
+      this.todoKey = ck; this.todo = [];
+      for (let j = d0; j <= d1; j++) for (let i = b0; i <= b1; i++) {
+        if (this.cells.has(i + ',' + j)) continue;
+        const d = Math.hypot((i + 0.5) * CELL - cam.x, (j + 0.5) * CELL - cam.z);
+        if (d <= rb + CELL) this.todo.push([d, i, j]);
+      }
+      this.todo.sort((a, b) => b[0] - a[0]);         // dalla fine: la piu' vicina
+    }
     let built = 0;
-    for (let j = d0; j <= d1 && built < 30; j++) for (let i = b0; i <= b1 && built < 30; i++) {
-      const key = i + ',' + j;
+    const skipped = [];
+    while (this.todo.length && built < 30) {
+      const [d, i, j] = this.todo.pop(), key = i + ',' + j;
       if (this.cells.has(key)) continue;
-      if (Math.hypot((i + 0.5) * CELL - cam.x, (j + 0.5) * CELL - cam.z) > rb + CELL) continue;
-      if (!this.T.tileAt || !this.T.tileAt((i + 0.5) * CELL, (j + 0.5) * CELL)) continue;   // tessera del suolo non ancora caricata
+      if (!this.T.tileAt || !this.T.tileAt((i + 0.5) * CELL, (j + 0.5) * CELL)) { skipped.push([d, i, j]); continue; }   // tessera del suolo non ancora caricata
       this.cells.set(key, { i, j, d: this.buildCell(i, j) }); built++; this.dirty = true;
     }
+    if (skipped.length) this.todo = null;           // si riprova al prossimo fotogramma
     const moved = !this.last || Math.hypot(cam.x - this.last.x, cam.z - this.last.z) > 4;
     if (!moved && !this.dirty) return;
     this.last = { x: cam.x, z: cam.z }; this.dirty = false;

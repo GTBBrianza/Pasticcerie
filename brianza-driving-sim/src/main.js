@@ -1,4 +1,5 @@
 import { CopFire } from './copfire.js';
+import { EMERGENCY } from './emergency-data.js';
 import { Pickups } from './pickups.js';
 import { Life } from './life.js';
 import { updateWind } from './vegetation.js';
@@ -116,6 +117,9 @@ async function boot() {
   // (dalla versione con lo stile "Animazione 3D" si riparte da quello, anche se prima era lo stilizzato)
   let st = null; try { st = localStorage.getItem('bds_style'); if (!localStorage.getItem('bds_style2')) { st = 'anim'; localStorage.setItem('bds_style2', '1'); localStorage.setItem('bds_style', st); } } catch (e) { /* niente memoria */ }
   if (st === 'soft') st = 'anim';          // lo stile "Stilizzato" (colori vivi) non c'e' piu'
+  // dal dicembre 2026 c'e' solo lo stile cartoon "Animazione 3D" (gli altri restano nel codice:
+  // ?stile=real o ?stile=toon nell'indirizzo, solo per prove)
+  st = new URLSearchParams(location.search).get('stile') || 'anim';
   G.style = STYLES[st] ? st : 'anim';
   G.soft = G.style === 'soft' || G.style === 'anim';      // famiglia stilizzata: personaggi, auto e prati cartoon
   const sel = $('gstyle'); sel.value = G.style;
@@ -268,7 +272,7 @@ function ensureGame() {
   if (G.soft) G.peds.style3d = new StyleCrowd(scene, q.peds > 40 ? 24 : 14);
   // prati con l'erba vera attorno alla telecamera (stilizzato, qualita' media e alta; src/grass.js)
   G.life = new Life(scene);
-  if (G.soft && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 80, density: 3.0, cap: 50000, collision: G.world.collision } : { radius: 60, density: 2.3, cap: 28000, collision: G.world.collision });
+  if (G.soft && q.bloom) G.grass = new GrassField(scene, G.terrain, G.roads, q.ao === 'full' ? { radius: 100, density: 3.0, cap: 80000, collision: G.world.collision } : { radius: 75, density: 2.3, cap: 44000, collision: G.world.collision });
   G.peds.setTarget(q.peds);
   G.peds.onHit = (p, speed, t) => { if (t.player) infraction('ped'); };
   scene.add(G.peds.group);
@@ -529,7 +533,11 @@ function updateFoot(dt, ctl) {
     f.us = (f.us || 0) + (want - (f.us || 0)) * Math.min(1, dt * 8);
     if (!f.air) { f.x += Math.cos(f.h) * f.us * dt; f.z -= Math.sin(f.h) * f.us * dt; }
   } else { f.us = 0; f.h += ctl.steer * turn * dt; }
-  const slow = (armed && W.ads > 0.5 ? 0.65 : 1) * (f.sneak ? 0.5 : 1) * (f.roll > 0 ? 0 : 1);
+  // tenuto da un agente: ci si muove appena (scattando ci si divincola, src/copfire.js); fermo o
+  // ricovero in corso: immobili
+  const heldBy = G.copFire && G.copFire.held(), frozen = (G.police && G.police.freeze > 0) || (G.copFire && G.copFire.pending);
+  f.sprintHeld = wantSprint;
+  const slow = (armed && W.ads > 0.5 ? 0.65 : 1) * (f.sneak ? 0.5 : 1) * (f.roll > 0 ? 0 : 1) * (frozen ? 0 : heldBy ? 0.25 : 1);
   const sp = (fwd > 0 ? (f.tired > 0 ? FOOT.tiredSpeed : sprinting ? FOOT.sprint : FOOT.walk) : fwd < 0 ? -FOOT.back : 0) * slow;
   if (!f.air) f.u += (sp - f.u) * Math.min(1, dt * (sp > f.u ? (sprinting ? 4 : 7) : 9));
   f.sprint = sprinting;
@@ -629,10 +637,13 @@ function policeEvents() {
     else if (e.type === 'escape') { showToast(`😮‍💨 Hai seminato la polizia (${'★'.repeat(Math.max(1, e.stars))})`, 3000); if (G.say) G.say('escape'); if (G.onEscape) G.onEscape(e.stars); }
     else if (e.type === 'arrest') {
       const st = Math.max(1, e.stars);
-      showToast(`🚔 Arrestato! (${'★'.repeat(st)})`, 3000);
+      showToast(`🚔 Arrestato! (${'★'.repeat(st)}) — cauzione € ${150 * st}`, 3000);
       G.vehicle.u = G.vehicle.v = G.vehicle.w = 0;
       if (G.say) G.say('arrest');
       if (G.onArrest) G.onArrest(st);
+      // cauzione e ripartenza dalla caserma piu' vicina
+      if (G.career) G.career.pay(Math.min(Math.max(0, G.career.money), 150 * st));
+      if (G.copFire) G.copFire.after('police', 3);
     }
   }
   // livello in alto al centro
@@ -725,6 +736,41 @@ G.respawnFar = () => {
     G.camInit = true;
     return;
   }
+};
+
+// ripartenza dopo l'arresto (caserma) o il ricovero (ospedale): il posto piu' vicino tra quelli di
+// OpenStreetMap (src/emergency-data.js); l'auto parcheggiata sulla strada davanti, tu a piedi accanto.
+// Restituisce il nome del posto (null se non ce n'e' uno: allora si riparte lontano)
+const KIND_NAME = { cc: 'Caserma dei Carabinieri', ps: 'Polizia di Stato', pl: 'Polizia Locale' };
+let emergencyXZ = null;
+G.respawnAt = (kind) => {
+  const v = G.vehicle, f = G.foot, R = G.roads, p = f.on ? f : v;
+  if (!emergencyXZ) emergencyXZ = EMERGENCY.map((e) => { const [x, z] = G.proj.fromLatLon(e.lat, e.lon); return { ...e, x, z }; })
+    .filter((e) => e.x > R.xmin && e.x < R.xmax && e.z > R.zmin && e.z < R.zmax);
+  // ospedali: meglio quelli con pronto soccorso (contano come se fossero al 60% della distanza)
+  const list = emergencyXZ.filter((e) => (kind === 'hospital' ? e.t === 'h' : e.t === 'p' && e.k !== 'gdf'))
+    .map((e) => ({ e, d: Math.hypot(e.x - p.x, e.z - p.z) * (kind === 'hospital' && !e.ps ? 1.6 : 1) })).sort((a, b) => a.d - b.d);
+  for (const { e } of list.slice(0, 5)) {
+    const nr = R.nearest(e.x, e.z, 200, (w) => w.drivable && w.cls >= CLS.SECONDARY && w.cls <= CLS.SERVICE && !(w.flags & 32));
+    if (!nr) continue;
+    const w = R.ways[nr.wi], A = w.nodes[nr.k], B = w.nodes[nr.k + 1];
+    const h = Math.atan2(R.nx[B] - R.nx[A], R.nz[B] - R.nz[A]), lx = Math.cos(h), lz = -Math.sin(h);
+    // lato della strada verso l'edificio: l'auto accostata a destra o a sinistra, tu sul marciapiede
+    const side = (e.x - nr.px) * lx + (e.z - nr.pz) * lz > 0 ? 1 : -1, off = Math.max(0, w.width / 2 - 1.3);
+    const cx = nr.px + lx * side * off, cz = nr.pz + lz * side * off;
+    if (v.isPlane || v.isJet) { /* l'aereo resta dov'e' */ } else { v.place(cx, cz, h); v.u = v.v = v.w = 0; if (G.crash) G.crash.repair(v); }
+    if (!f.on && !v.isPlane) { f.on = true; f.air = false; f.vy = 0; f.land = 0; f.vault = 0; if (G.camMode === 1 || G.camMode === 2) G.camMode = 0; }
+    if (f.on) {
+      const fo = w.width / 2 + 1.4;
+      f.x = nr.px + lx * side * fo + Math.sin(h) * 3; f.z = nr.pz + lz * side * fo + Math.cos(h) * 3;
+      f.y = R.surfaceAt(f.x, f.z, G.terrain.height(f.x, f.z) + 2).h; f.u = 0; f.h = h + side * Math.PI / 2;
+    }
+    G.orbit.yaw = 0; G.camInit = true;
+    if (kind === 'hospital') return e.n || 'ospedale';
+    const label = KIND_NAME[e.k] || 'Caserma';
+    return e.n && !e.n.toLowerCase().includes(label.toLowerCase().split(' ').pop()) ? `${label} (${e.n})` : (e.n || label);
+  }
+  return null;
 };
 
 function respawnOnRoad() {
