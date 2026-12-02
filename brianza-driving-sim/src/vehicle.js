@@ -197,8 +197,11 @@ export class Vehicle {
     let Fbrake = 0;
     // freni piu' potenti del 30% rispetto ai dati di base (da 100 km/h ~36 m invece di ~42 per le auto
     // comuni); oltre il limite delle gomme non si va comunque (vedi sotto)
-    const brakeF = s.brake * 1.3 * brk * (this.brakeMul || 1);
-    if (Math.abs(this.u) > 0.05) Fbrake = -Math.sign(this.u) * Math.min(brakeF, mu * (Nf + Nr));
+    // auto del giocatore (dicembre 2026): frenata da gioco, +35% di forza e limite delle gomme in frenata
+    // alzato del 30% (da 100 km/h ~28 m invece di ~36). Traffico e volanti restano come prima.
+    const bkP = this.player && !this.isBike ? 1.35 : 1, gripB = this.player && !this.isBike ? 1.3 : 1;
+    const brakeF = s.brake * 1.3 * bkP * brk * (this.brakeMul || 1);
+    if (Math.abs(this.u) > 0.05) Fbrake = -Math.sign(this.u) * Math.min(brakeF, mu * gripB * (Nf + Nr));
     let handF = 0;
     if (this.handbrake > 0 && Math.abs(this.u) > 0.05) handF = -Math.sign(this.u) * mu * Nr * 0.8 * this.handbrake;
 

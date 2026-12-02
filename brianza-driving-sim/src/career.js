@@ -100,6 +100,11 @@ export class Career {
       const d = Math.hypot(q[1] / 10 - p.x, q[2] / 10 - p.z);
       if (d < best) { best = d; this.near = { kind: 'fuel', name: (t.data.s[q[3]] || 'Distributore').split('|')[0] || 'Distributore' }; }
     }
+    // lavori: arrivati sul segnaposto (25 m)
+    if (!this.mission) for (const o of this.offerMarks || []) {
+      const d = Math.hypot(o.x - p.x, o.z - p.z);
+      if (d < 25 && d < best) { best = d; this.near = { kind: 'job', name: o.label, offer: o }; }
+    }
     for (const q of this.pois(p.x, p.z, 35)) {
       if (q[0] === 0) continue;
       const d = Math.hypot(q[1] - p.x, q[2] - p.z);
@@ -120,6 +125,7 @@ export class Career {
 
   hint() {
     if (this.panel) return '';
+    if (this.near && this.near.kind === 'job') return `G / croce → — ${this.near.offer.icon} ${this.near.name}: inizia il lavoro`;
     if (this.near) return { fuel: `G / croce → — ⛽ ${this.near.name}: pieno e munizioni`, garage: `G / croce → — 🔧 ${this.near.name}: elaborazioni`, dealer: `G / croce → — 🚗 ${this.near.name}: compra un'auto` }[this.near.kind];
     return '';
   }
@@ -128,6 +134,7 @@ export class Career {
   interact() {
     if (this.panel) { this.close(); return; }
     if (!this.near) return;
+    if (this.near.kind === 'job') { const o = this.near.offer; this.near = null; this.startOffer(o); return; }
     const G = this.G, items = [];
     if (this.near.kind === 'fuel') {
       const litres = (1 - this.fuel) * TANK, eur = litres * FUEL_EUR;
@@ -245,15 +252,50 @@ export class Career {
     const G = this.G;
     if (this.mission) return this.mission.marks ? this.mission.marks() : [];
     const p = G.foot.on ? G.foot : G.vehicle;
-    if (!p || !this.G.meta) return [];
-    this.offerT = (this.offerT || 0) - 1;
-    if (this.offerT <= 0 || !this.offerMarks) {      // ogni ~60 fotogrammi: i 6 negozi piu' vicini
-      this.offerT = 60;
-      const shops = this.pois(p.x, p.z, 2500).filter((q) => q[0] === 0 && q[3].split('|')[0]);
-      shops.sort((a, b) => Math.hypot(a[1] - p.x, a[2] - p.z) - Math.hypot(b[1] - p.x, b[2] - p.z));
-      this.offerMarks = shops.slice(0, 6).map((q) => ({ x: q[1], z: q[2], icon: '📦', label: q[3].split('|')[0], c: '#c98a2c', offer: true }));
-    }
-    return this.offerMarks;
+    if (!p || !G.meta) return [];
+    this.updateOffers(p);
+    return this.offerMarks || [];
+  }
+
+  // lavori sul territorio (dicembre 2026): consegne nei 6 negozi piu' vicini, un pirata della strada e un
+  // pacco che scotta in punti di contatto lungo le strade. Si rinnovano allontanandosi di 700 m o dopo
+  // 4 minuti. Si inizia arrivando sul segnaposto, fermi: G, croce destra o "Inizia" sul telefono.
+  updateOffers(p) {
+    const G = this.G, now = performance.now() / 1000;
+    if (this.offerAt && Math.hypot(p.x - this.offerAt[0], p.z - this.offerAt[1]) < 700 && now - this.offerT0 < 240) return;
+    if (!G.net || !G.world || !G.world.ready || this.offerTry > now) return;
+    this.offerAt = [p.x, p.z]; this.offerT0 = now; this.offerTry = now + 2;
+    const L = [];
+    const shops = this.pois(p.x, p.z, 2500).filter((q) => q[0] === 0 && q[3].split('|')[0]);
+    shops.sort((a, b) => Math.hypot(a[1] - p.x, a[2] - p.z) - Math.hypot(b[1] - p.x, b[2] - p.z));
+    for (const q of shops.slice(0, 6)) L.push({ x: q[1], z: q[2], icon: '📦', label: 'Consegna: ' + q[3].split('|')[0], c: '#c98a2c', offer: 'delivery', shop: q });
+    const spot = (dmin, dmax) => {
+      for (let k = 0; k < 14; k++) {
+        const a = Math.random() * Math.PI * 2, d = dmin + Math.random() * (dmax - dmin);
+        const nr = G.net.nearest(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 250, (w) => w.drivable && w.cls >= 3 && w.cls <= 6 && !(w.flags & 12));
+        if (nr) return nr;
+      }
+      return null;
+    };
+    const a = spot(300, 900);
+    if (a) L.push({ x: a.px, z: a.pz, icon: '🚨', label: 'Pirata della strada', c: '#ff3b30', offer: 'chase' });
+    const b = G.police && G.police.enabled ? spot(400, 1200) : null;
+    if (b) L.push({ x: b.px, z: b.pz, icon: '🕶️', label: 'Il pacco che scotta', c: '#2f6bff', offer: 'evade' });
+    this.offerMarks = L;
+  }
+  startOffer(o) {
+    const G = this.G;
+    let m = null;
+    if (o.offer === 'delivery') {
+      const drop = this.dropPoint(o.shop[1], o.shop[2]);
+      if (!drop) { G.toast('Nessun indirizzo di consegna trovato: riprova', 2000); return; }
+      m = new Delivery(this, o.shop, drop);
+    } else if (o.offer === 'chase') m = new Chase(this);
+    else if (o.offer === 'evade') m = new Evade(this);
+    if (!m) return;
+    this.offerMarks = (this.offerMarks || []).filter((q) => q !== o);
+    G.toast(`${m.icon} ${m.title} — € ${fmt(m.reward)}`, 2200);
+    this.start(m);
   }
 
   // eventi della polizia che interessano le missioni

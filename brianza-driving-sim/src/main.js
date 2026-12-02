@@ -81,7 +81,7 @@ function applyViewDist(km) {
   try { localStorage.setItem('bds_view', String(km)); } catch (e) { /* niente memoria */ }
 }
 
-const G = { started: false, paused: false, mapOpen: false, camMode: 0, route: null, dest: null, voice: true, carIdx: 0,
+const G = { started: false, paused: false, mapOpen: false, camMode: 0, route: null, dest: null, voice: true, navVoice: false, carIdx: 0,
   foot: { on: false, x: 0, z: 0, y: 0, h: 0, u: 0, gait: 0 },       // giocatore a piedi
   orbit: { yaw: 0, pitch: 0, idle: 9 },                              // telecamera orbitale (mouse)
   cool: {} };                                                        // attese tra una segnalazione e l'altra
@@ -945,7 +945,9 @@ let toastT = 0;
 function showToast(msg, ms = 2500) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); toastT = performance.now() + ms; }
 
 function speak(text) {
-  if (!G.voice || !window.speechSynthesis) return;
+  // navigatore (dicembre 2026): muto, salvo scelta in pausa ("Indicazioni vocali"); i dialoghi delle missioni
+  // hanno la loro voce (G.voice)
+  if (!G.navVoice || !window.speechSynthesis) return;
   try { const u = new SpeechSynthesisUtterance(text); u.lang = 'it-IT'; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* nessuna voce */ }
 }
 
@@ -1067,6 +1069,7 @@ function updateHUD(dt) {
 function openMap(mode) {
   G.mapOpen = true; G.mapMode = mode || 'dest';
   $('mapview').classList.remove('hidden');
+  G.maps.cursor = padConnected().length > 0;           // con il gamepad il mirino c'e' subito
   if (!G.started) $('menu').classList.add('hidden');      // dal menu: il menu (sopra) copriva la mappa; closeMap lo riapre
   G.maps.resizeBig();
   const v = G.vehicle;
@@ -1094,6 +1097,33 @@ function selectPoint(x, z, label) {
   if (G.started && G.mapMode === 'dest') setDestination();
 }
 
+// mappa grande con gamepad e tastiera (dicembre 2026): stick sinistro o frecce spostano la mappa (al centro
+// compare un mirino), grilletti o stick destro fanno lo zoom, A/croce (o Invio) sceglie il punto sotto il
+// mirino e, in partita, imposta subito la destinazione; B/cerchio chiude
+function mapPad(mc, dt) {
+  const M = G.maps, k = G.input.keys, N = G.mapNav || (G.mapNav = {});
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;    // si sta scrivendo nella ricerca
+  const ax = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0) + (mc.pad ? -mc.steer : 0);
+  const ay = (k.has('ArrowDown') ? 1 : 0) - (k.has('ArrowUp') ? 1 : 0) + (mc.pad && Math.abs(mc.padPitch) > 0.12 ? mc.padPitch : 0);
+  if (Math.abs(ax) > 0.05 || Math.abs(ay) > 0.05) {
+    const sp = 520 * dt / M.zoom;
+    M.cx += Math.max(-1, Math.min(1, ax)) * sp; M.cz += Math.max(-1, Math.min(1, ay)) * sp;
+    M.cursor = true; G.mapDirty = true;
+  }
+  const zin = (mc.pad ? (mc.padThr || 0) - (mc.padBrk || 0) + (mc.camY || 0) : 0) + (k.has('Equal') || k.has('NumpadAdd') || k.has('PageUp') ? 1 : 0) - (k.has('Minus') || k.has('NumpadSubtract') || k.has('PageDown') ? 1 : 0);
+  if (Math.abs(zin) > 0.08) { M.zoom = Math.max(0.03, Math.min(6, M.zoom * Math.exp(zin * dt * 1.8))); M.cursor = true; G.mapDirty = true; }
+  // Invio si consuma qui (altrimenti, chiusa la mappa, farebbe salire o scendere dall'auto)
+  const enter = G.input.consume('Enter') || G.input.consume('NumpadEnter');
+  const ok = !!mc.padA, back = !!mc.padB;
+  if (((ok && !N.ok) || enter) && M.cursor) {
+    selectPoint(M.cx, M.cz);
+    if (G.started) { setDestination(); showToast('🏁 Destinazione impostata', 1200); }
+    else { G.pickedStart = G.mapSel.slice(); $('pickinfo').textContent = 'Partenza: ' + G.mapSelLabel; closeMap(); }
+  }
+  if (back && !N.back) closeMap();
+  N.ok = ok; N.back = back;
+}
+
 function setDestination() {
   if (!G.mapSel) return;
   G.dest = G.mapSel.slice();
@@ -1109,6 +1139,7 @@ function setupMapUI() {
   const pts = new Map();
   cv.style.touchAction = 'none';
   cv.addEventListener('pointerdown', (e) => {
+    G.maps.cursor = false;
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     try { cv.setPointerCapture(e.pointerId); } catch (er) { /* niente cattura */ }
     if (pts.size === 1) { drag = [e.clientX, e.clientY, G.maps.cx, G.maps.cz]; moved = false; pinch = null; }
@@ -1246,7 +1277,7 @@ function setupPauseUI() {
   $('ptraffic').onchange = (e) => { G.traffic.target = +e.target.value; if (!G.traffic.target) G.traffic.clear(); };
   $('pviewdist').oninput = (e) => applyViewDist(+e.target.value);
   $('ptime').onchange = (e) => { G.sky.speed = +e.target.value; };
-  $('pvoice').onchange = (e) => { G.voice = e.target.value === '1'; };
+  $('pvoice').onchange = (e) => { G.navVoice = e.target.value === '1'; };
   $('paudio').onchange = (e) => { G.audio.muted = e.target.value === '0'; };
   const cfg = G.input.wheelCfg;
   const fillAx = (sel, val) => { sel.innerHTML = ''; for (let i = 0; i < 10; i++) { const o = document.createElement('option'); o.value = i; o.textContent = 'Asse ' + i; sel.appendChild(o); } sel.value = val; };
@@ -1415,6 +1446,7 @@ function loop(now) {
   if (G.mapOpen) {
     const mc = G.input.read(dt);
     if (G.input.consume('KeyM') || G.input.consume('Escape') || mc.actions.has('map') || mc.actions.has('pause')) closeMap();
+    else mapPad(mc, dt);
     if (G.mapDirty) { G.maps.drawBig(G.started ? focus() : null, G.route, G.dest || (G.mapMode === 'start' ? null : G.mapSel)); G.mapDirty = false; }
     if (G.mapSel && G.mapMode === 'start' && !G.started) { /* evidenzia */ }
     return;
