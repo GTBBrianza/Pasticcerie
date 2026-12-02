@@ -367,6 +367,7 @@ export class Weapons {
     this.flash.material.rotation = Math.random() * 6.28; this.flash.visible = true; this.flashT = 0.045;
     for (let k = 0; k < 3; k++) this.emit(this.parts[1], muzzle.x, muzzle.y, muzzle.z, aim.x * rand(0.4, 1.2), rand(0.1, 0.4), aim.z * rand(0.4, 1.2), 0.65, 0.64, 0.62, rand(0.5, 0.9));
     if (G.audio && G.audio.gunShot) G.audio.gunShot(d.sound);
+    if (G.fauna) { const sp = G.foot.on ? G.foot : G.vehicle; G.fauna.alarm(sp.x, sp.z, 45); }   // gli spari spaventano gli animali
     if (hitAny) { this.hitT = 0.12; G.audio && G.audio.gunMech && G.audio.gunMech('hit'); }
     // reazioni: la gente scappa, la polizia sente gli spari
     if (G.peds && G.peds.panic) G.peds.panic(f.x, f.z, d.id === 'pistol' ? 45 : 60);
@@ -394,6 +395,12 @@ export class Weapons {
       if (!a.alive) continue;
       const t = rayCyl(o, d, a.x, a.y, a.z, 0.32, 1.8);
       if (t !== null) take(t, 'officer', a, { head: o.y + d.y * t - a.y > 1.5 });
+    }
+    // animali (src/fauna.js): uccelli, gatti, cani
+    if (G.fauna) for (const a of G.fauna.targets()) {
+      if (!a.alive || Math.abs(a.x - o.x) > 150 || Math.abs(a.z - o.z) > 150) continue;
+      const t = rayCyl(o, d, a.x, a.y, a.z, a.r, a.hgt);
+      if (t !== null) take(t, 'animal', a);
     }
     // veicoli: scatole orientate (traffico, parcheggiate, lasciate, volanti)
     const car = (x, y, z, h, box, kind, obj, hgt = 1.45) => {
@@ -437,6 +444,11 @@ export class Weapons {
     if (h.kind === 'officer') {
       for (let k = 0; k < 8; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.5, 2) + rand(-0.6, 0.6), rand(-0.2, 1.2), dir.z * rand(0.5, 2) + rand(-0.6, 0.6), 0.45, 0.02, 0.02, rand(0.3, 0.6));
       if (G.copFire) G.copFire.hitOfficer(h.obj, dmg * (h.head ? 1.6 : 1));
+      return true;
+    }
+    if (h.kind === 'animal') {
+      for (let k = 0; k < 6; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.3, 1.2) + rand(-0.4, 0.4), rand(0, 0.9), dir.z * rand(0.3, 1.2) + rand(-0.4, 0.4), 0.3, 0.015, 0.015, rand(0.25, 0.45));
+      if (G.fauna) G.fauna.hit(h.obj, dir);
       return true;
     }
     if (h.kind === 'ped') {
@@ -591,7 +603,14 @@ export function rayCyl(o, d, cx, cy, cz, r, h) {
   const t = (-b - Math.sqrt(disc)) / a;
   if (t < 0) return null;
   const y = o.y + d.y * t - cy;
-  return y >= 0 && y <= h ? t : null;
+  if (y >= 0 && y <= h) return t;
+  // dal fianco si passa sotto o sopra: si entra dalla base o dalla cima (colpi dal basso verso un
+  // uccello sull'albero, dall'alto verso un gatto: prima si mancavano)
+  if (Math.abs(d.y) > 1e-6) {
+    const tp = ((y < 0 ? 0 : h) + cy - o.y) / d.y;
+    if (tp >= 0) { const px = ox + d.x * tp, pz = oz + d.z * tp; if (px * px + pz * pz <= r * r) return tp; }
+  }
+  return null;
 }
 function rayBox(o, d, x, y, z, h, hw, hl, hgt) {
   // nel sistema del veicolo: avanti = (sin h, cos h), sinistra = (cos h, -sin h)

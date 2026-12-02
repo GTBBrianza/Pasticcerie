@@ -1099,6 +1099,35 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Animali: uccelli, gatti e cani (dicembre 2026)
+
+`src/fauna.js`.
+
+**Modelli**: campione gratuito "Free Low-Poly Animals" di Vuena
+(github.com/Vuena/free-low-poly-animals-cc0, **CC0**), trovato cercando su GitHub e Hugging Face. È un
+gatto, una volpe e un gufo in stile giocattolo, con 12 animazioni ciascuno. Ridotti da
+`tools/import-animals.mjs`: solo il modello leggero, texture a 512 px, 550 KB in tutto. Per i cani non
+c'erano modelli CC0 animati: la volpe ricolorata (marrone, dorato, nero, bianco-grigio, cioccolato)
+diventa un cane tipo volpino. Il gufo, piccolo e ricolorato, fa da piccione, passero, merlo o gufo.
+
+**Uccelli** (18 entro ~75 m, meno di notte):
+- posati in cima agli alberi e sulle recinzioni, alcuni a terra vicino alle strade;
+- becchettano, si guardano attorno, si girano;
+- volano via se ti avvicini a piedi (5 m), se passa un'auto veloce (14 m) o se si spara.
+
+**Gatti e cani** (10 entro ~95 m):
+- nei cortili davanti alle case e sui marciapiedi delle vie residenziali;
+- fanno due passi attorno a casa, si siedono, annusano;
+- scappano di corsa da auto e spari, ma non entrano in acqua e si fermano contro muri e case.
+
+**Si possono colpire**: con le armi (`weapons.trace`, tipo `animal`) e investendoli. Muoiono con
+l'animazione di caduta, l'uccello colpito cade dall'albero, e restano a terra 25 s. Anche il colpo ai
+cilindri dei bersagli (pedoni, agenti, animali) ora conta l'ingresso dalla base e dalla cima: un uccello
+sull'albero colpito da sotto prima si mancava.
+
+**Prova** a Giussano: 18 uccelli (15-16 su alberi e recinzioni), 10 tra cani e gatti. Il cane e l'uccello
+colpiti con il raggio delle armi muoiono; dopo lo sparo alcuni uccelli vicini volano via.
+
 ## Laghi e fiumi profondi, sirena delle volanti rubate (dicembre 2026)
 
 **Fondali** (`Terrain.carveWater`, al caricamento di ogni tessera di terreno). Il modello del terreno sotto

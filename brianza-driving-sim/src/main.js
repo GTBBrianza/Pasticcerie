@@ -1,4 +1,5 @@
 import { CopFire } from './copfire.js';
+import { Fauna } from './fauna.js';
 import { EMERGENCY } from './emergency-data.js';
 import { Pickups } from './pickups.js';
 import { Life } from './life.js';
@@ -220,7 +221,7 @@ function setupMenu() {
   }
   if (!$('catcredit')) {
     const p = document.createElement('div'); p.id = 'catcredit';
-    p.textContent = 'Recinzioni dei lotti: cartografia catastale, Agenzia delle Entrate (CC BY 4.0), dal dataset "Italian_Parcels" su Hugging Face. Caserme e ospedali: OpenStreetMap (ODbL).';
+    p.textContent = 'Recinzioni dei lotti: cartografia catastale, Agenzia delle Entrate (CC BY 4.0), dal dataset "Italian_Parcels" su Hugging Face. Caserme e ospedali: OpenStreetMap (ODbL). Animali (gatto, volpino, uccelli): "Free Low-Poly Animals" di Vuena (CC0).';
     document.querySelector('#menu .credits').appendChild(p);
   }
   if (!$('carcredit')) {
@@ -306,7 +307,8 @@ function ensureGame() {
   G.peds = new Pedestrians(G.world);
   G.weapons = new Weapons(G);
   G.pickups = new Pickups(G);
-  G.copFire = new CopFire(G);          // la polizia spara da 3 stelle, salute del giocatore (src/copfire.js)          // armi e munizioni da raccogliere in giro (src/pickups.js)
+  G.copFire = new CopFire(G);          // la polizia spara da 3 stelle, salute del giocatore (src/copfire.js)
+  G.fauna = new Fauna(G);              // uccelli, gatti e cani (src/fauna.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   // personaggi cartoon (giocatore e pedoni vicini) in tutti gli stili cartoon
   G.playerModel = G.cartoon ? new StylePlayer(G) : new PlayerModel(G);
@@ -1445,6 +1447,7 @@ function loop(now) {
   G.crash.update(dt);
   if (G.pickups && !G.loadingWorld) G.pickups.update(dt);
   if (G.copFire) G.copFire.update(dt);
+  if (G.fauna) G.fauna.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;
