@@ -613,7 +613,10 @@ function updateFoot(dt, ctl) {
   // ricovero in corso: immobili
   const heldBy = G.copFire && G.copFire.held(), frozen = (G.police && G.police.freeze > 0) || (G.copFire && G.copFire.pending);
   f.sprintHeld = wantSprint;
-  const slow = (armed && W.ads > 0.5 ? 0.65 : 1) * (f.sneak ? 0.5 : 1) * (f.roll > 0 ? 0 : 1) * (frozen ? 0 : heldBy ? 0.25 : 1);
+  // in acqua: oltre il ginocchio piu' lenti, sott'acqua (oltre 1,2 m) si cammina sul fondo a meta' passo
+  const wlF = G.terrain.waterLevel(f.x, f.z), deepF = wlF === null ? 0 : wlF - f.y;
+  f.underwater = deepF > 1.2;
+  const slow = (armed && W.ads > 0.5 ? 0.65 : 1) * (f.sneak ? 0.5 : 1) * (f.roll > 0 ? 0 : 1) * (frozen ? 0 : heldBy ? 0.25 : 1) * (deepF > 1.2 ? 0.5 : deepF > 0.45 ? 0.72 : 1);
   const sp = (fwd > 0 ? (f.tired > 0 ? FOOT.tiredSpeed : sprinting ? FOOT.sprint : FOOT.walk) : fwd < 0 ? -FOOT.back : 0) * slow;
   if (!f.air) f.u += (sp - f.u) * Math.min(1, dt * (sp > f.u ? (sprinting ? 4 : 7) : 9));
   f.sprint = sprinting;
@@ -1363,7 +1366,13 @@ function loop(now) {
   if (inp.consume('Minus') || inp.consume('NumpadSubtract')) G.sky.hours = (G.sky.hours + 23) % 24;
 
   if (inp.consume('KeyF') || inp.consume('Enter') || ctl.actions.has('exit')) { if (G.foot.on) enterCar(); else exitCar(); }
-  const horn = !G.foot.on && (inp.keys.has('KeyE') || ctl.horn);
+  const hornBtn = !G.foot.on && (inp.keys.has('KeyE') || ctl.horn);
+  // volante rubata: il tasto del clacson accende e spegne sirena e lampeggianti
+  const copCar = !!(G.carModel && G.carModel.deco) && !G.foot.on;
+  if (copCar && hornBtn && !G.hornPrev) { G.playerSiren = !G.playerSiren; showToast(G.playerSiren ? '🚨 Sirena accesa' : 'Sirena spenta', 900); if (!G.playerSiren) G.audio.siren(0); }
+  if (G.playerSiren && !copCar) { G.playerSiren = false; G.audio.siren(0); }
+  G.hornPrev = hornBtn;
+  const horn = hornBtn && !copCar;
   G.audio.horn(horn);
 
   const v = G.vehicle, f = G.foot, p = focus();
@@ -1400,6 +1409,15 @@ function loop(now) {
     }
     else v.update(dt, v.isPlane ? planeInput(ctl) : ctl);
   }
+  // in acqua (laghi e fiumi hanno un fondale, src/terrain.js carveWater): l'acqua frena; oltre ~90 cm
+  // sopra il fondo il motore si spegne (R per tornare in strada)
+  if (!G.loadingWorld && !f.on && !v.isPlane) {
+    const wl = G.terrain.waterLevel(v.x, v.z), sub = wl === null ? 0 : wl - v.y;
+    if (sub > 0.9) {
+      if (!v.flooded) { v.flooded = true; showToast('🌊 Auto finita in acqua: motore spento — R per tornare in strada', 3200); }
+    } else if (v.flooded && sub < 0.3) v.flooded = false;          // la potenza la rimette src/career.js
+    if (sub > 0.15) { const k = Math.max(0, 1 - dt * Math.min(2.5, sub * 1.6)); v.u *= k; v.v *= k; }
+  }
   if (v.isPlane) {
     if (v.crashed > 0 && !v.crashShown) { v.crashShown = true; showToast('💥 ' + v.crashMsg + ' Si riparte in volo…', 2200); }
     if (v.relaunched) { v.relaunched = false; v.crashShown = false; G.camInit = true; }
@@ -1415,6 +1433,14 @@ function loop(now) {
   G.traffic.obstacles = onRoad;
   G.traffic.update(dt, { x: v.x, z: v.z, h: v.h, u: v.u, wi: v.surface && v.surface.road ? v.surface.road.wi : -1, active: !flying() }, now / 1000);
   if (!flying() && !G.loadingWorld) { G.police.update(dt, p, now); policeEvents(); }
+  // sirena e lampeggianti della volante rubata (dopo la polizia, che regola la sua sirena a ogni fotogramma)
+  if (G.carModel && G.carModel.deco) {
+    const M = G.carModel;
+    if (!M.copLamps) { M.copLamps = []; M.ext.traverse((o) => { if (o.userData.policeLamp) { o.material = o.material.clone(); M.copLamps.push(o.material); } }); }
+    const ph = Math.floor(now / 1000 * 6);
+    M.copLamps.forEach((m, i) => m.color.setHex(G.playerSiren ? ((ph + i) % 2 ? 0x2a5cff : 0x050a30) : 0x0a1440));
+    if (G.playerSiren) G.audio.siren(1);
+  }
   G.crash.sync([[v, G.carModel], ...G.police.cars.map((c) => [c.v, c.model])], dt);
   G.crash.update(dt);
   if (G.pickups && !G.loadingWorld) G.pickups.update(dt);
@@ -1515,6 +1541,14 @@ function loop(now) {
   // distanza visiva scelta: la foschia si allontana (non la nebbia vera del meteo)
   const vk = 1 + ((G.settings.viewKm || FOG_BASE_KM) / FOG_BASE_KM - 1) * (1 - Math.min(1, (G.weather.cur.fog || 0) * 1.5));
   G.scene.fog.near *= clear * vk; G.scene.fog.far *= clear * vk;
+  // telecamera sott'acqua: acqua verde-azzurra torbida, si vede a pochi metri
+  { const cp = G.camera.position, wl = G.terrain.waterLevel(cp.x, cp.z);
+    G.underwater = wl !== null && cp.y < wl - 0.05;
+    if (G.underwater) { G.scene.fog.color.setRGB(0.06, 0.2, 0.24); G.scene.fog.near = 0.5; G.scene.fog.far = 26; }
+    // velo sull'immagine (il cielo non prende la nebbia): piu' scuro piu' si e' in profondita'
+    let uw = $('underwater');
+    if (!uw) { uw = document.createElement('div'); uw.id = 'underwater'; uw.style.cssText = 'position:absolute;inset:0;pointer-events:none;transition:opacity .25s;opacity:0;background:radial-gradient(ellipse at 50% 35%,rgba(30,110,120,.45),rgba(4,30,40,.85))'; document.body.appendChild(uw); }
+    uw.style.opacity = G.underwater ? String(Math.min(1, 0.55 + (wl - cp.y) * 0.06)) : '0'; }
   G.camera.far = Math.max(1700, G.scene.fog.far * 1.06);   // oltre la foschia non si disegna nulla
   G.world.buildings.setNight(G.sky.night);
   G.world.signage.update(now / 1000, G.sky.night);

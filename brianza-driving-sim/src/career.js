@@ -30,7 +30,7 @@ export class Career {
 
   // effetti sul veicolo: potenza (motore, danni, carburante), aderenza e freni (elaborazioni)
   apply(v) {
-    v.powerMul = (1 + 0.12 * this.up.engine) * (this.fuel <= 0 ? 0 : 1);
+    v.powerMul = (1 + 0.12 * this.up.engine) * (this.fuel <= 0 || v.flooded ? 0 : 1);   // serbatoio vuoto o auto allagata: motore spento
     v.gripBonus = 1 + 0.07 * this.up.tyres;
     v.brakeMul = 1 + 0.18 * this.up.brakes;
   }

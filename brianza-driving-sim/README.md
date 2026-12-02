@@ -1099,6 +1099,29 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Laghi e fiumi profondi, sirena delle volanti rubate (dicembre 2026)
+
+**Fondali** (`Terrain.carveWater`, al caricamento di ogni tessera di terreno). Il modello del terreno sotto
+l'acqua era piatto e poco sotto la superficie: l'acqua era uno strato senza spessore. Ora:
+- **laghi e fiumi larghi** (zone d'acqua della mappa del suolo a 4 m, la stessa per tutte le tessere,
+  così i bordi combaciano): profondità 0,5 m + 12 cm per metro di distanza dalla riva, fino a 20 m;
+- **corsi d'acqua disegnati come nastri** (larghi almeno 5 m): al centro fino a 0,4 m + 15% della larghezza
+  (massimo 3,5 m), a zero sulle rive;
+- **superficie dell'acqua invariata**, con la quota vera di com'è disegnata (laghi a quota unica, fiumi
+  vertice per vertice). Il modello del terreno sotto i laghi stava già 1-2 m sotto la superficie.
+- **Prova** sul lago di Pusiano, profondità ogni 20 m dalla riva verso il largo: 0,8 - 3,8 - 4,4 - 7,9 -
+  ... fino a 14 m.
+
+**Sott'acqua** (niente animazioni nuove):
+- **a piedi**: oltre il ginocchio si cammina più lenti, sott'acqua (oltre 1,2 m) a metà passo sul fondo;
+- **in auto**: l'acqua frena; con più di 90 cm d'acqua sopra il fondo il motore si spegne (R per tornare
+  in strada);
+- **telecamera sotto la superficie**: acqua verde-azzurra torbida (si vede a una ventina di metri) e un
+  velo sull'immagine, più scuro in profondità.
+
+**Sirena**: sulle volanti e sui SUV Patrol rubati il tasto del clacson (E, o il clacson del gamepad)
+accende e spegne sirena e lampeggianti blu alternati. Scendendo dall'auto si spegne.
+
 ## Marciapiedi, furti, volanti rubabili, sterzo (dicembre 2026)
 
 **Pedoni e giocatore che affondavano**:
