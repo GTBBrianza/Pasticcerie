@@ -754,7 +754,8 @@ export function makeCarFleet(count, opts = {}) {
     mW.makeRotationY(rotY).premultiply(slope).setPosition(x, elevation, z);
     S.body.setMatrixAt(loc, mW); if (S.trim) S.trim.setMatrixAt(loc, mW); S.glass.setMatrixAt(loc, mW); S.lamps.setMatrixAt(loc, mW);
     mOut.multiplyMatrices(mW, sm); S.shadow.setMatrixAt(loc, mOut);
-    c.set(FLEET_STYLE.toy ? TOY_PALETTE[colourIndex % TOY_PALETTE.length] : FLEET_PALETTE[colourIndex % FLEET_PALETTE.length]);
+    if (colourIndex < 0) c.setHex(0x1d1b1a);    // carbonizzata (src/fire.js)
+    else c.set(FLEET_STYLE.toy ? TOY_PALETTE[colourIndex % TOY_PALETTE.length] : FLEET_PALETTE[colourIndex % FLEET_PALETTE.length]);
     S.body.setColorAt(loc, c);
 
     const fwdX = Math.sin(rotY), fwdZ = Math.cos(rotY);

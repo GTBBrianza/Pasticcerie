@@ -459,8 +459,8 @@ export class Weapons {
     if (h.kind === 'car' || h.kind === 'parked' || h.kind === 'cop') {
       for (let k = 0; k < 7; k++) this.emit(S, p.x, p.y, p.z, -dir.x * rand(1, 4) + rand(-2, 2), rand(0.5, 3.5), -dir.z * rand(1, 4) + rand(-2, 2), 1, 0.75, 0.35, rand(0.15, 0.35));
       const c = h.obj;
-      if (h.kind === 'car') { c.hp = (c.hp === undefined ? 100 : c.hp) - dmg * 0.35; c.bumped = Math.max(c.bumped || 0, 4); if (c.hp <= 0 && !c.wreck) { c.wreck = true; c.bumped = 1e9; } }
-      if (h.kind === 'parked' && h.obj.x !== undefined) { h.obj.hp = (h.obj.hp === undefined ? 100 : h.obj.hp) - dmg * 0.35; if (h.obj.hp <= 0) h.obj.wreck = true; }
+      if (h.kind === 'car') { c.hp = (c.hp === undefined ? 100 : c.hp) - dmg * 0.35; c.bumped = Math.max(c.bumped || 0, 4); if (c.hp <= 0 && !c.wreck) { c.wreck = true; c.bumped = 1e9; } if (c.hp <= 0 && G.fire) G.fire.ignite(c, 'car'); }
+      if (h.kind === 'parked' && h.obj.x !== undefined) { h.obj.hp = (h.obj.hp === undefined ? 100 : h.obj.hp) - dmg * 0.35; if (h.obj.hp <= 0) { h.obj.wreck = true; if (G.fire) G.fire.ignite(h.obj, h.obj === G.vehicle ? 'player' : h.obj.model ? 'static' : 'spot'); } }
       return true;
     }
     // muro, albero, terreno: polvere chiara, qualche scintilla, foro

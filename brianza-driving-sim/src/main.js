@@ -48,6 +48,7 @@ import { Career } from './career.js';
 import { EnvMap } from './envmap.js';
 import { Dialogue } from './dialogue.js';
 const WEATHER_ICON = () => (G.weather ? (G.weather.state === 'clear' && G.sky && G.sky.night > 0.5 ? '🌙' : WEATHER[G.weather.state].icon) : '');
+import { FireFX } from './fire.js';
 import './geo.js';   // aggancio di computeVertexNormals (normali nulle) prima di costruire qualsiasi modello
 
 const $ = (id) => document.getElementById(id);
@@ -310,6 +311,7 @@ function ensureGame() {
   G.pickups = new Pickups(G);
   G.copFire = new CopFire(G);          // la polizia spara da 3 stelle, salute del giocatore (src/copfire.js)
   G.fauna = new Fauna(G);              // uccelli, gatti e cani (src/fauna.js)
+  G.fire = new FireFX(G);              // auto in fiamme, esplosioni, vegetazione (src/fire.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   // personaggi cartoon (giocatore e pedoni vicini) in tutti gli stili cartoon
   G.playerModel = G.cartoon ? new StylePlayer(G) : new PlayerModel(G);
@@ -1460,6 +1462,7 @@ function loop(now) {
   if (G.pickups && !G.loadingWorld) G.pickups.update(dt);
   if (G.copFire) G.copFire.update(dt);
   if (G.fauna) G.fauna.update(dt);
+  if (G.fire) G.fire.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;

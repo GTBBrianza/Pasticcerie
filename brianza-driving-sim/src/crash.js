@@ -225,6 +225,7 @@ export class CrashSystem {
   // carro attrezzi / meccanico: carrozzeria e motore come nuovi
   repair(v) {
     resetDamage(v);
+    if (v.burnt) { v.burnt = false; v.burning = false; v.hp = 100; const G = this.G; if (G && G.fire) G.fire.unchar(G.carModel); }
     const b = this.models.get(v);
     if (b) b.def.reset();
   }

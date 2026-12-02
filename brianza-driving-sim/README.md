@@ -1099,6 +1099,30 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Auto in fiamme, esplosioni, fuoco nella vegetazione (dicembre 2026)
+
+Nuovo modulo `src/fire.js`.
+
+- **Quando un'auto prende fuoco**: quando i colpi la portano a zero. Vale per le auto del traffico, quelle
+  parcheggiate, quelle lasciate in strada e la tua, se le spari da fuori.
+- **Il fuoco**: parte dal vano motore e si allarga verso l'abitacolo. Dopo 8-12 secondi l'auto **esplode**.
+- **L'esplosione**:
+  - effetti: vampata, scintille, fumo, rottami, tremolio della telecamera e botto;
+  - entro 6 m: pedoni, agenti e animali vengono colpiti, le altre auto si danneggiano e possono
+    incendiarsi a catena, e il giocatore perde salute (di più se è a piedi).
+- **Dopo l'esplosione**: l'auto resta carbonizzata e brucia ancora per circa mezzo minuto. Poi a terra
+  rimane una macchia scura, che svanisce dopo un minuto. La tua auto esplosa non va più: si sistema con R
+  (carro attrezzi). Stare a piedi vicino a un'auto in fiamme brucia un po'.
+- **Vegetazione**: un'auto in fiamme incendia gli alberi e l'erba entro **3 m**, al massimo 3 alberi e 3
+  ciuffi d'erba. Il fuoco della vegetazione non si propaga oltre e si spegne da solo in 10-26 secondi.
+- **Grafica**:
+  - fiamme cartoon a tre colori piatti: rumori che scorrono verso l'alto, tagliati a fasce (tecnica dei
+    Toon Fire Shaders);
+  - scintille e fumo come particelle calcolate dalla scheda video: il processore scrive solo i dati di
+    nascita in un buffer circolare (schema di threejs-vfx);
+  - due luci arancioni tremolanti seguono i due fuochi più vicini. Sono create una volta sola, così
+    l'accensione di un fuoco non ricompila gli shader.
+
 ## Partenza da Piazza del Duomo, salvataggi (dicembre 2026)
 
 **Partenza predefinita**: Milano, Piazza del Duomo. La piazza è pedonale: si parte sulla via carrabile più
@@ -1729,6 +1753,12 @@ npm run watch
 - Auto stilizzate (`data/cars_soft/`): "Car Kit" di Kenney, **CC0** (`data/cars_soft/CREDITS.md`).
 - Alberi vicini (`data/veg/trees.js`): "Ultimate Nature Pack" di Quaternius, **CC0**
   (`data/veg/LICENSE-Quaternius-Nature.txt`).
+- Fuoco (`src/fire.js`), codice riscritto da zero, nessun file copiato:
+  - la tecnica delle fiamme cartoon viene dai "Toon Fire Shaders" di Emma Prats
+    (github.com/EmmaPrats/Toon-Fire-Shaders); la repository non indica una licenza, quindi qui c'e' solo
+    l'idea, con un grazie all'autrice;
+  - lo schema delle particelle calcolate sulla scheda video viene da "threejs-vfx"
+    (github.com/majidmanzarpour/threejs-vfx, licenza **MIT**, © mohamedachrefelouafi).
 
 - Cartografia © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Altimetria: Terrarium tiles (Mapzen / AWS Open Data Registry; fonti SRTM, EU-DEM e altre).
