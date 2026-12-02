@@ -1102,6 +1102,33 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Lavori sulla mappa, mappa col gamepad, frenata, navigatore muto, Accord (dicembre 2026)
+
+- **Lavori sul territorio** (`Career.updateOffers` in `src/career.js`):
+  - intorno a te ci sono le consegne nei 6 negozi più vicini 📦, un pirata della strada 🚨 a 300-900 m e un
+    pacco che scotta 🕶️ a 400-1.200 m (il pacco solo con la polizia attiva);
+  - compaiono sulla minimappa (icone piccole) e sulla mappa grande, con il nome e un riquadro che spiega
+    come iniziarli;
+  - si rinnovano quando ti sposti di 700 m o dopo 4 minuti;
+  - si inizia arrivando sul segnaposto, entro 25 m e fermi, e premendo G, la croce destra del gamepad o
+    "▶ Inizia" sul telefono;
+  - il pannello J resta come prima.
+- **Mappa grande con gamepad e tastiera** (`mapPad` in `src/main.js`):
+  - stick sinistro o frecce spostano la mappa, con un mirino al centro;
+  - grilletti, stick destro o +/- fanno lo zoom;
+  - A/croce o Invio sceglie il punto sotto il mirino e imposta subito la destinazione;
+  - B/cerchio chiude.
+  Con il mouse e con le dita funziona come prima.
+- **Frenata più forte** solo per l'auto del giocatore: +35% di forza e +30% di aderenza in frenata. Da
+  100 km/h si ferma in 24 m (prima 33 m). Traffico e volanti restano come prima, perché i piloti
+  automatici sono tarati sulla fisica realistica.
+- **Navigatore muto** per scelta predefinita. Si riattiva in pausa, con "Indicazioni vocali del
+  navigatore". I dialoghi delle missioni hanno la loro voce.
+- **Honda Accord**:
+  - il modello completo ha un'unica texture "cotta", ma il materiale era metallico al 64% senza mappa del
+    metallo, e sulla lamiera irregolare rifletteva cielo e palazzi a chiazze bianche e grigie;
+  - ora i modelli di questo tipo diventano una vernice opaca (`src/realcars.js`).
+
 ## Smartphone e touchscreen (dicembre 2026)
 
 Il gioco si può giocare con le dita su telefoni e tablet. Il modulo è `src/touch.js`.

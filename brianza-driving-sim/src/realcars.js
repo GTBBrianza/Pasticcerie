@@ -166,6 +166,15 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
         o.material = c;
         return;
       }
+      // modelli con un'unica texture "cotta" (es. la Accord): il materiale importato e' metallico (0,64)
+      // senza mappa del metallo, e sulla lamiera irregolare riflette cielo e palazzi a chiazze bianche e
+      // grigie. Nel cartoon diventa una vernice opaca (dicembre 2026)
+      if (m.map && !m.metalnessMap && m.metalness > 0.3 && !(m.transparent && m.opacity < 0.98)) {
+        let c = cache.get(m);
+        if (!c) { c = m.clone(); c.metalness = 0.04; c.roughness = Math.max(0.6, m.roughness); c.envMapIntensity = 0.6; cache.set(m, c); }
+        o.material = c;
+        return;
+      }
       if (m.transparent && m.opacity < 0.98) { m.depthWrite = false; o.renderOrder = 2; }
     });
     car.add(hero);
