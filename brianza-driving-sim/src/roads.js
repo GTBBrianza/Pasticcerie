@@ -726,6 +726,7 @@ export class RoadNetwork {
     const T = this.terrain;
     const STEP = 5;
     const guardCol = [];          // guardrail delle superstrade: collisioni registrate da World
+    const paraCol = [];           // parapetti di ponti, cavalcavia e rilevati: collisioni (non si sfondano)
     const discDone = new Set();
     let nDone = 0;
     for (const packed of segs) {
@@ -860,6 +861,9 @@ export class RoadNetwork {
             wall.quad(i0, i1, i2, i3);
             const p0 = wall.v(x0, y0 + 1.0, z0), p1 = wall.v(x1, y1 + 1.0, z1), p2 = wall.v(x1, y1, z1), p3 = wall.v(x0, y0, z0);
             wall.quad(p0, p1, p2, p3);
+            // (dicembre 2026) il parapetto e' solido: sui cavalcavia l'auto resta in strada
+            const sg = side ? 1 : -1;
+            paraCol.push([x0, z0, x1, z1, y0, y1, rx * sg, rz * sg, wi]);
           }
         }
         if (w.abs && w.flags & F.BRIDGE) { // piloni
@@ -946,6 +950,7 @@ export class RoadNetwork {
     if (!guard.empty) { const gm = yield* guard.meshGen(M.guard); group.add(gm); group.userData.guardMesh = gm; }
     if (!isl.empty) group.add(yield* isl.meshGen(M.island));
     group.userData.guards = guardCol;
+    group.userData.parapets = paraCol;
     return group;
   }
 
@@ -1316,6 +1321,22 @@ export class RoadNetwork {
   // anyHeight: per i guardrail conta qualunque carreggiata, anche su rilevato o in trincea; il raggio
   // di ricerca copre le carreggiate larghe (caselli, autostrade a piu' corsie fino a ~60 m)
   // margin: distanza minima dal bordo; skipWi: la strada a cui appartiene il guardrail (si ignora)
+  // un'altra carreggiata a questa quota (entro 1,5 m) a meno di margin dal suo bordo: rampe e svincoli
+  // che si staccano da un ponte (li' il parapetto non c'e')
+  otherRoadAt(x, z, y, skipWi, margin = 0.9) {
+    let res = false;
+    this.segmentsNear(x, z, 34, (wi, k) => {
+      if (res || wi === skipWi) return;
+      const w = this.ways[wi];
+      if (!w.drivable) return;
+      const pr = this.projectOnSeg(wi, k, x, z);
+      if (pr.d > w.width / 2 + margin) return;
+      if (Math.abs(this.heightOn(wi, k, pr.t, x, z) - y) > 1.5) return;
+      res = true;
+    });
+    return res;
+  }
+
   inCarriageway(x, z, T, anyHeight = false, margin = 0.25, skipWi = -1) {
     let res = false;
     const th = T.height(x, z);

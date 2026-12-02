@@ -182,7 +182,11 @@ export function resetDamage(v) {
   v.damage = { front: 0, rear: 0, left: 0, right: 0, fl: 0, fr: 0 };
   v.dmgPower = 1; v.steerBias = 0; v.dents = [];
 }
+// (dicembre 2026) i danni restano solo estetici: ammaccature, detriti e fumo dal cofano, ma potenza e sterzo
+// non peggiorano mai. Fuori uso solo dopo l'esplosione (src/fire.js)
+const MECHANICAL_DAMAGE = false;
 function applyDamage(v) {
+  if (!MECHANICAL_DAMAGE) { v.dmgPower = v.burnt ? 0 : 1; v.steerBias = 0; return; }
   const D = v.damage;
   // motore e radiatore stanno davanti: oltre 15 cm si perde potenza, oltre 35 cm resta poco
   v.dmgPower = 1 - 0.65 * Math.min(1, Math.max(0, D.front - 0.12) / 0.28);

@@ -360,6 +360,8 @@ class Delivery {
     }
     this.t -= dt;
     if (!G.foot.on && G.vehicle.impact > 0.2) { this.cargo = Math.max(0, this.cargo - G.vehicle.impact * 0.35); if (this.cargo < 0.55 && !this.warned) { this.warned = true; G.dialog(this.giver, 'Attento! Se arrivano schiacciati non li paga nessuno!'); } }
+    // carico distrutto: consegna fallita (dicembre 2026)
+    if (this.cargo <= 0) { G.dialog(this.giver, 'Li hai distrutti tutti… lascia perdere, la consegna è annullata.'); C.end(false, 'Carico distrutto: consegna fallita'); return; }
     const d = Math.hypot(this.drop.x - v.x, this.drop.z - v.z);
     C.panelText(this.title, `Consegna in <b>${this.drop.name}</b> (${Math.round(d)} m) · carico integro ${Math.round(this.cargo * 100)}%${G.foot.on && d < 60 ? ' · <b>torna in auto: il carico è lì</b>' : ''}`, this.t);
     if (d < 30 && kmh < 6 && !G.foot.on) {

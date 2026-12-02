@@ -1102,6 +1102,31 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Guida arcade, danni solo estetici, consegne fallite, parapetti solidi (dicembre 2026)
+
+- **Guida più arcade, solo per l'auto del giocatore** (`src/vehicle.js`). Traffico e volanti restano
+  realistici, perché i piloti automatici sono tarati su quella fisica.
+
+  | Misura (Mini, pista senza ostacoli) | Prima | Adesso |
+  |---|---|---|
+  | 0-100 km/h | 9,1 s | 6,7 s |
+  | Frenata da 100 km/h | 32,8 m | 20,3 m |
+  | Curva a 60 km/h con sterzo a fondo: tenuta | 0,84 g | 1,2 g |
+  | Curva a 60 km/h: rotazione in 2 s | 65° | 95° (senza derapare) |
+
+  Come: +45% di spinta, +15% di tenuta delle gomme, presa laterale +20% davanti e +12% dietro (l'auto
+  entra in curva e la coda resta), sterzata +30% con il doppio di sterzata concessa in velocità, volante
+  più rapido, freni +60% con +45% di aderenza in frenata, limite del controllo di stabilità alzato.
+- **Danni solo estetici** (`MECHANICAL_DAMAGE = false` in `src/crash.js`): ammaccature, detriti, fori e fumo
+  dal cofano restano, ma potenza e sterzo non peggiorano mai e lo sterzo non tira da un lato. L'auto si
+  ferma solo se esplode dopo un incendio.
+- **Consegne**: se il carico arriva a 0% la consegna fallisce.
+- **Parapetti di ponti, cavalcavia e rilevati**: oltre a essere disegnati sono solidi e non si sfondano.
+  Sono una striscia di 30 cm appena fuori dal bordo, valgono solo per chi viaggia alla quota della strada,
+  e mancano dove si stacca un'altra carreggiata alla stessa quota (rampe e svincoli). Prova: sul
+  cavalcavia di Via Furlanelli, 10,7 m sopra il terreno, l'auto puntata contro il bordo a 50 km/h resta in
+  strada. I guardrail normali si sfondano ancora sopra i 35 km/h.
+
 ## Lavori sulla mappa, mappa col gamepad, frenata, navigatore muto, Accord (dicembre 2026)
 
 - **Lavori sul territorio** (`Career.updateOffers` in `src/career.js`):
@@ -1119,8 +1144,7 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
   - A/croce o Invio sceglie il punto sotto il mirino e imposta subito la destinazione;
   - B/cerchio chiude.
   Con il mouse e con le dita funziona come prima.
-- **Frenata più forte** solo per l'auto del giocatore: +35% di forza e +30% di aderenza in frenata. Da
-  100 km/h si ferma in 24 m (prima 33 m). Traffico e volanti restano come prima, perché i piloti
+- **Frenata più forte** solo per l'auto del giocatore (poi aumentata ancora: vedi "Guida arcade"). Traffico e volanti restano come prima, perché i piloti
   automatici sono tarati sulla fisica realistica.
 - **Navigatore muto** per scelta predefinita. Si riattiva in pausa, con "Indicazioni vocali del
   navigatore". I dialoghi delle missioni hanno la loro voce.
