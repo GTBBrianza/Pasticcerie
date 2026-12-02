@@ -11,26 +11,55 @@ const AMMO_EUR = 300;   // munizioni per tutte le armi (src/weapons.js), al dist
 const FUEL_EUR = 1.85, TANK = 50;          // euro al litro, litri del serbatoio
 const fmt = (n) => Math.round(n).toLocaleString('it');
 
+// Partite salvate (dicembre 2026): tre posti. Il primo usa la chiave di sempre, cosi' i salvataggi
+// gia' fatti diventano la "Partita 1". Oltre a soldi, auto ed elaborazioni si salva dove si era,
+// con quale auto e a che ora, per riprendere con "Carica partita".
+export const SLOTS = 3;
+export const slotKey = (n) => (n === 1 ? 'bds-career' : 'bds-career-' + n);
+export function readSlot(n) { try { return JSON.parse(localStorage.getItem(slotKey(n)) || 'null'); } catch (e) { return null; } }
+export function deleteSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { /* privato */ } }
+
 export class Career {
   constructor(G) {
     this.G = G;
+    this.slot = G.saveSlot || 1;
+    this.defaults();
+    this.load();
+    this.saveT = 0;
+  }
+  defaults() {
     this.money = 1500; this.fuel = 1;
     this.owned = ['city', 'mini']; this.up = { engine: 0, tyres: 0, brakes: 0 };
     this.stats = { deliveries: 0, chases: 0, escapes: 0, earned: 0 };
     this.mission = null; this.offers = null; this.panel = null; this.near = null;
-    this.load();
-    this.saveT = 0;
+    this.pos = null;
+  }
+  // cambio di partita dal menu: nuova (si parte da zero e si salva subito) o caricata
+  useSlot(n, fresh) {
+    const m = this.mission;
+    if (m) { this.mission = null; m.cleanup(); document.getElementById('mission').classList.add('hidden'); if (this.G.setDest) this.G.setDest(null, true); }
+    this.slot = n; this.defaults();
+    if (fresh) this.save(); else this.load();
   }
 
   load() {
     try {
-      const s = JSON.parse(localStorage.getItem('bds-career') || 'null');
-      if (s) Object.assign(this, { money: s.money, fuel: s.fuel, owned: [...new Set([...(s.owned || ['city']), 'mini'])], up: s.up || this.up, stats: s.stats || this.stats });
+      const s = readSlot(this.slot);
+      if (s) Object.assign(this, { money: s.money, fuel: s.fuel, owned: [...new Set([...(s.owned || ['city']), 'mini'])], up: s.up || this.up, stats: s.stats || this.stats, pos: s.pos || null });
       // salvataggi delle versioni con multe e danni: il debito rimasto (anche -150.000 €) si cancella
       if (!(this.money >= 0)) { this.money = 1500; this.debtCleared = true; this.save(); }
     } catch (e) { /* niente salvataggi */ }
   }
-  save() { try { localStorage.setItem('bds-career', JSON.stringify({ money: this.money, fuel: this.fuel, owned: this.owned, up: this.up, stats: this.stats })); } catch (e) { /* privato */ } }
+  save() {
+    const G = this.G;
+    // dove si e' (a piedi o in auto), con quale veicolo e a che ora
+    if (G.started && G.vehicle && !G.loadingWorld) {
+      const f = G.foot, v = G.vehicle, p = f && f.on ? f : v;
+      this.pos = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, h: +(v.h || 0).toFixed(3), car: G.playerCar || null, hours: G.sky ? +G.sky.hours.toFixed(2) : 12,
+        place: G.world && G.world.comuneAt ? G.world.comuneAt(p.x, p.z) || '' : '' };
+    }
+    try { localStorage.setItem(slotKey(this.slot), JSON.stringify({ money: this.money, fuel: this.fuel, owned: this.owned, up: this.up, stats: this.stats, pos: this.pos, savedAt: Date.now() })); } catch (e) { /* privato */ }
+  }
 
   earn(eur, why) { this.money += eur; this.stats.earned += eur; this.G.toast(`💶 +€ ${fmt(eur)} — ${why}`, 2600); this.save(); }
   // niente debiti: multe e danni non ci sono piu'; quello che non si puo' pagare si perde e basta

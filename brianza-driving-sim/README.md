@@ -1099,6 +1099,19 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Nuova partita e Carica partita (dicembre 2026)
+
+- **Sezione "Partita" nel menu iniziale**: ci sono tre slot di salvataggio. Ogni slot mostra soldi,
+  veicoli posseduti, lavori fatti, l'auto che stavi guidando, il comune e la data del salvataggio.
+- **Carica partita**: riprendi dallo stesso punto, con la stessa auto e alla stessa ora del giorno.
+- **Nuova partita**: riparte da € 1.500 nello slot scelto, con l'auto e il punto di partenza scelti
+  nel menu. Se lo slot non è vuoto chiede conferma prima di cancellarlo.
+- **🗑**: elimina un salvataggio.
+- **Salvataggio**: avviene da solo ogni 15 secondi, quando guadagni o spendi e quando torni al menu.
+- **Vecchi salvataggi**: diventano la "Partita 1", con la chiave `bds-career` di sempre. Le partite 2 e 3
+  usano `bds-career-2` e `bds-career-3`.
+- **Non vengono salvati**: le missioni in corso, i relitti e le auto lasciate in giro.
+
 ## Colpi sulle auto, incidenti più leggeri, modelli completi, luce del fuoco (dicembre 2026)
 
 - **Colpi d'arma sulle auto**:

@@ -44,7 +44,7 @@ import { CROWD_STYLE } from './vendor/city/figure.js';
 import { DriveFX } from './effects.js';
 import { Weather, WEATHER } from './weather.js';
 import { Police, SPEC as POLICE_SPEC } from './police.js';
-import { Career } from './career.js';
+import { Career, SLOTS, readSlot, deleteSlot } from './career.js';
 import { EnvMap } from './envmap.js';
 import { Dialogue } from './dialogue.js';
 const WEATHER_ICON = () => (G.weather ? (G.weather.state === 'clear' && G.sky && G.sky.night > 0.5 ? '🌙' : WEATHER[G.weather.state].icon) : '');
@@ -252,8 +252,41 @@ function setupMenu() {
   sel.innerHTML = '';
   for (const o of startOptions()) { const op = document.createElement('option'); op.value = o.id; op.textContent = o.label; sel.appendChild(op); }
   if (G.pickedStart) { const op = document.createElement('option'); op.value = 'picked'; op.textContent = 'Punto scelto sulla mappa'; sel.prepend(op); sel.value = 'picked'; }
-  $('go').onclick = () => startGame();
+  renderSlots();
+  $('go').onclick = () => {
+    const s = readSlot(G.saveSlot);
+    if (s && !confirm(`Iniziare una nuova partita nella Partita ${G.saveSlot}? I progressi salvati lì (€ ${Math.round(s.money).toLocaleString('it')}) verranno cancellati.`)) return;
+    startGame('new');
+  };
+  $('loadgame').onclick = () => { if (readSlot(G.saveSlot)) startGame('load'); };
   $('pickstart').onclick = () => { ensureGame(); openMap('start'); };
+}
+
+// partite salvate: tre posti; si sceglie il posto, poi "Nuova partita" o "Carica partita"
+function renderSlots() {
+  if (!G.saveSlot) { let n = 1; try { n = +localStorage.getItem('bds-slot') || 1; } catch (e) { /* privato */ } G.saveSlot = Math.min(SLOTS, Math.max(1, n)); }
+  const box = $('slots'); box.innerHTML = '';
+  for (let n = 1; n <= SLOTS; n++) {
+    const s = readSlot(n), d = document.createElement('div');
+    d.className = 'car panel slot' + (n === G.saveSlot ? ' sel' : '');
+    if (s) {
+      const car = s.pos && s.pos.car ? CARS.find((c) => c.id === s.pos.car.id) : null;
+      const st = s.stats || {}, jobs = (st.deliveries || 0) + (st.chases || 0) + (st.escapes || 0);
+      const when = s.savedAt ? new Date(s.savedAt).toLocaleString('it', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'salvataggio di una versione precedente';
+      d.innerHTML = `<b>Partita ${n}</b><small>${when}</small><div class="spec"><span>💶 € ${Math.round(s.money).toLocaleString('it')}</span><span>🚗 ${(s.owned || []).length} veicoli</span><span>🏁 ${jobs} lavori</span>${car ? `<span>${car.name}</span>` : ''}${s.pos && s.pos.place ? `<span>📍 ${s.pos.place}</span>` : ''}</div><button class="del" title="Elimina il salvataggio">🗑</button>`;
+      d.querySelector('.del').onclick = (e) => {
+        e.stopPropagation();
+        if (!confirm(`Eliminare la Partita ${n}? Non si può annullare.`)) return;
+        deleteSlot(n); renderSlots();
+      };
+    } else d.innerHTML = `<b>Partita ${n}</b><small>Vuota</small><div class="spec"><span>Nuova partita con € 1.500</span></div>`;
+    d.onclick = () => { G.saveSlot = n; try { localStorage.setItem('bds-slot', n); } catch (e) { /* privato */ } renderSlots(); };
+    box.appendChild(d);
+  }
+  const has = !!readSlot(G.saveSlot);
+  $('loadgame').disabled = !has;
+  $('loadgame').textContent = has ? `📂 Carica partita ${G.saveSlot}` : '📂 Carica partita';
+  $('go').textContent = '▶ Nuova partita';
 }
 
 // ------------------------------------------------------------------ gioco
@@ -419,6 +452,7 @@ function spawnPoint(id) {
 }
 
 function makePlayer(spec = CARS[G.carIdx], color = null, body = null) {
+  G.playerCar = { id: spec.id, color, body };        // per il salvataggio della partita (src/career.js)
   if (G.carModel) G.scene.remove(G.carModel.root);
   if (spec.kind === 'plane') {
     G.vehicle = new Plane(spec, G.world);
@@ -768,19 +802,24 @@ function checkInfractions(v, kmh, now) {
   if (v.impact > 0.45 && G.traffic.nearestCar(v.x, v.z, 6, 1e9)) G.police.crime('crash', v.x, v.z);
 }
 
-function startGame() {
+function startGame(mode = 'new') {
   G.audio && G.audio.start();
+  if (!G.saveSlot) G.saveSlot = 1;
   ensureGame();
+  // partita: nuova (da zero, nel posto scelto) o caricata (soldi, auto, e da dove si era)
+  G.career.useSlot(G.saveSlot, mode === 'new');
+  const saved = mode === 'load' ? G.career.pos : null;
   // volanti e SUV Patrol: modello completo gia' pronto quando escono (prima restavano con quello semplificato)
   for (const id of ['crv', 'tahoe']) loadHero(id);
   applyViewDist(+$('viewdist').value);           // zona caricata, dettagli, foschia, edifici in lontananza
   G.traffic.target = +$('traffic').value;
   $('ptraffic').value = $('traffic').value;
-  G.sky.hours = +$('tod').value;
+  G.sky.hours = saved && saved.hours !== undefined ? saved.hours : +$('tod').value;
   G.weather.set($('weather').value);
   G.police.clear(); G.police.enabled = $('police').value === '1';
-  makePlayer();
-  const sp = spawnPoint($('start').value);
+  const sc = saved && saved.car ? CARS.find((c) => c.id === saved.car.id) : null;
+  if (sc) makePlayer(sc, saved.car.color, saved.car.body); else makePlayer();
+  const sp = saved ? { x: saved.x, z: saved.z, h: saved.h } : spawnPoint($('start').value);
   G.vehicle.place(sp.x, sp.z, sp.h);
   if (G.vehicle.isPlane) G.vehicle.pendingLaunch = true;   // l'aereo parte in volo sopra il punto scelto
   G.traffic.clear();
@@ -1157,7 +1196,7 @@ function setupPadUI() {
 
 function setupPauseUI() {
   $('resume').onclick = () => togglePause(false);
-  $('tomenu').onclick = () => { togglePause(false); G.started = false; $('hud').classList.add('hidden'); setupMenu(); };
+  $('tomenu').onclick = () => { if (G.career) G.career.save(); togglePause(false); G.started = false; $('hud').classList.add('hidden'); setupMenu(); };
   $('ptraffic').onchange = (e) => { G.traffic.target = +e.target.value; if (!G.traffic.target) G.traffic.clear(); };
   $('pviewdist').oninput = (e) => applyViewDist(+e.target.value);
   $('ptime').onchange = (e) => { G.sky.speed = +e.target.value; };
