@@ -1102,6 +1102,33 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Smartphone e touchscreen (dicembre 2026)
+
+Il gioco si può giocare con le dita su telefoni e tablet. Il modulo è `src/touch.js`.
+
+**Comandi.** Funzionano come un gamepad in più: `Input.read()` chiama `TouchControls.apply()`, che scrive gli
+stessi valori del gamepad (sterzo, gas, freno, stick, azioni). Il resto del gioco non cambia.
+
+| Zona | In auto | A piedi | In aereo |
+|---|---|---|---|
+| Metà sinistra (levetta dove appoggi il pollice) | sterzo | cammina e gira; tutta avanti corre | inclina e cabra |
+| Resto dello schermo (trascina) | telecamera | telecamera, oppure mira con l'arma | telecamera |
+| Pulsanti a destra | ▲ Gas, ▼ Freno/retro, Freno a mano, 🚪 Scendi, 📯 Clacson/sirena, 🔧 Rimetti in strada | 🏃 Corri, ⤴ Salta, 🚗 Sali, 🔫 Arma; con l'arma 💥 Spara, 🎯 Mira, 🔄 Ricarica | ▲/▼ Motore, 🚪, 🔧 |
+| Fila in alto | ⏸ Pausa, 🗺 Mappa, 📱 Lavori, 🎥 Visuale, 🛒 Entra (solo vicino a un negozio) | uguale | uguale |
+
+**Schermo e grafica**:
+- **Mappa grande**: un dito trascina, due dita fanno lo zoom, un tocco sceglie il punto. Funzionano Pointer
+  Events per mouse e dita insieme.
+- **Pannelli di negozi e lavori**: hanno un pulsante "✕ Chiudi".
+- **Avvio della partita**: schermo intero e blocco in orizzontale dove il browser lo permette (Android). In
+  verticale compare l'avviso "Ruota il telefono". Il viewport non permette lo zoom con le dita.
+- **HUD compatto**: minimappa piccola in alto a sinistra e tachimetro piccolo in basso al centro.
+  Coordinate GPS, nome della via e barra d'aiuto sono nascosti.
+- **Qualità**: sul telefono parte con qualità "Bassa" e 2 km di vista, se non hai già scelto tu.
+
+**Quando si attiva**: da solo sui dispositivi touch (`pointer: coarse`), con `?touch=1` nell'indirizzo per
+provarlo su un computer, oppure al primo tocco sullo schermo di un portatile con il touch.
+
 ## Pubblicazione su GitHub Pages (dicembre 2026)
 
 Il gioco si pubblica come sito su **https://alessandrolongoninovaterra-crypto.github.io/Pasticcerie/**.

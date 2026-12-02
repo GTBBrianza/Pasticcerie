@@ -2,7 +2,10 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Brianza Driving Simulator</title>
 <style>
   :root { --bg: #0f1418; --panel: rgba(14,20,26,0.82); --text: #eef2f5; --muted: #9fb0bd; --accent: #2f8cff; --ok: #36c275; --warn: #ffb020; --bad: #ff4a3a; }
@@ -91,6 +94,7 @@
   #shop button b { display: inline-block; width: 20px; color: #ffd34e; }
   #shop button.sel { border-color: #ffd34e; background: rgba(255,211,78,.16); }
   #shop .hint { font-size: 12px; opacity: .6; margin-top: 6px; }
+  #shop button.close { text-align: center; margin-top: 10px; background: rgba(255,255,255,.12); }
   #subs { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); max-width: min(760px, 90vw); padding: 8px 16px; font-size: 16px; opacity: 0; transition: opacity .3s; text-align: center; }
   #subs.show { opacity: 1; }
   #stamina { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: 220px; height: 12px; border-radius: 7px; background: rgba(10,14,20,.6); border: 1px solid rgba(255,255,255,.25); }
@@ -161,6 +165,63 @@
   #wheelcal .ax { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
   #axes { font: 12px Consolas, monospace; color: var(--muted); margin-top: 6px; }
   @media (max-width: 760px) { #nav { width: auto; right: 18px; } #mini-wrap { width: 170px; height: 170px; bottom: 120px; } #road { min-width: 0; max-width: 60vw; } #limit { right: 18px; bottom: 150px; } #gps { display: none; } }
+
+  /* ---------------------------------------------------------------- comandi touch (src/touch.js) */
+  #touch { position: fixed; inset: 0; z-index: 9; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #touch button { touch-action: none; -webkit-tap-highlight-color: transparent; color: #fff; font-family: inherit; }
+  .t-stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); pointer-events: none; }
+  .t-stick i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 2px 8px rgba(0,0,0,.4); transform: translate(-50%,-50%); }
+  .t-btns { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); width: 236px; height: 236px; }
+  .t-b { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); background: rgba(14,20,26,.45); font-size: 22px; line-height: 1; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .t-b small { font-size: 9px; font-weight: 700; letter-spacing: .5px; opacity: .9; }
+  .t-b.down, .t-b.on { background: rgba(47,140,255,.6); border-color: #9cc8ff; }
+  .b-gas { right: 0; bottom: 0; width: 96px; height: 96px; font-size: 26px; background: rgba(54,194,117,.35); }
+  .b-brake { right: 104px; bottom: 0; width: 78px; height: 78px; background: rgba(255,74,58,.3); }
+  .b-hand { right: 12px; bottom: 104px; width: 72px; height: 72px; }
+  .b-exit { right: 96px; bottom: 92px; width: 64px; height: 64px; font-size: 20px; }
+  .b-horn { right: 168px; bottom: 96px; width: 54px; height: 54px; }
+  .b-reset { right: 168px; bottom: 160px; width: 48px; height: 48px; font-size: 18px; }
+  .t-top { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  .t-tb { height: 40px; min-width: 44px; padding: 0 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,.3); background: rgba(14,20,26,.55); font-size: 18px; }
+  .t-tb.down { background: rgba(47,140,255,.6); }
+  .t-near { font-size: 14px; font-weight: 700; background: rgba(255,176,32,.75) !important; color: #111 !important; }
+  /* HUD compatto con i comandi touch: in basso ci sono levetta e pulsanti */
+  body.touch #gps, body.touch #helpbar, body.touch #road { display: none !important; }
+  body.touch #mini-wrap { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); bottom: auto; width: 128px; height: 128px; border-radius: 12px; border-width: 2px; }
+  body.touch #speedo { right: auto; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: 132px; padding: 4px 10px; text-align: center; }
+  body.touch #speedo .v { font-size: 30px; }
+  body.touch #speedo .row { margin-top: 2px; font-size: 12px; }
+  body.touch #speedo .gear { font-size: 16px; }
+  body.touch #limit { right: auto; left: calc(50% + 74px); bottom: calc(10px + env(safe-area-inset-bottom)); width: 44px; height: 44px; border-width: 5px; font-size: 16px; }
+  body.touch #limit .est { display: none; }
+  body.touch #topright { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); font-size: 12px; padding: 4px 10px; gap: 8px; white-space: nowrap; }
+  body.touch #topright #fps, body.touch #topright #tspeed { display: none; }
+  body.touch #nav { left: calc(146px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); width: 240px; padding: 6px 8px; gap: 8px; }
+  body.touch #nav .arrow { font-size: 26px; width: 36px; height: 36px; line-height: 36px; }
+  body.touch #nav .d { font-size: 18px; } body.touch #nav .t { font-size: 12px; } body.touch #nav .eta { display: none; }
+  body.touch #mission { left: calc(8px + env(safe-area-inset-left)); top: calc(142px + env(safe-area-inset-top)); width: 230px; padding: 6px 10px; font-size: 12px; }
+  body.touch #mission .timer { font-size: 15px; }
+  body.touch #wanted { top: calc(54px + env(safe-area-inset-top)); font-size: 18px; }
+  body.touch #ammo { right: calc(12px + env(safe-area-inset-right)); bottom: auto; top: calc(46px + env(safe-area-inset-top)); min-width: 0; padding: 4px 10px; }
+  body.touch #ammo span { font-size: 20px; }
+  body.touch #ihint { display: none; }
+  body.touch #stamina { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body.touch #subs { bottom: auto; top: 30%; font-size: 14px; }
+  body.touch #toast { top: 24%; font-size: 15px; padding: 8px 14px; }
+  body.touch #shop { max-height: 80vh; overflow: auto; }
+  body.touch #shop .hint { display: none; }
+  body.touch #mapbar { width: min(300px, 46vw); padding: 8px; }
+  body.touch #mapactions { width: min(210px, 40vw); padding: 6px; gap: 6px; }
+  body.touch #mapactions button { padding: 8px 10px; font-size: 14px; }
+  body.touch #maphint { display: none; }
+  body.touch .keys.k-pc { display: none; }
+  .keys.k-touch { display: none; }
+  body.touch .keys.k-touch { display: grid; }
+  /* telefono in verticale: si gioca in orizzontale */
+  #rotate { display: none; position: fixed; inset: 0; z-index: 60; background: #0b0f13; color: #fff; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 18px; text-align: center; padding: 24px; }
+  #rotate b { font-size: 54px; animation: rot 1.6s ease-in-out infinite; }
+  @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) { body.touch.playing #rotate { display: flex; } }
 </style>
 </head>
 <body>
@@ -203,7 +264,15 @@
       <span id="pickinfo" style="color:var(--muted);font-size:14px"></span>
     </div>
     <h2>Comandi</h2>
-    <div class="keys">
+    <div class="keys k-touch">
+      <div>👈 <b>Metà sinistra</b>: levetta (sterzo, a piedi cammina, in aereo inclina e cabra)</div>
+      <div>👉 <b>Trascina a destra</b>: gira la telecamera (con l'arma: mira)</div>
+      <div>▲ Gas · ▼ Freno e retromarcia · Freno a mano · 🚪 Scendi · 📯 Clacson/sirena · 🔧 Rimetti in strada</div>
+      <div>A piedi: 🏃 Corri (anche levetta tutta avanti) · ⤴ Salta · 🚗 Sali · 🔫 Arma (tocco: estrai, cambia, rinfodera)</div>
+      <div>Con l'arma: 🎯 Mira · 💥 Spara · 🔄 Ricarica</div>
+      <div>In alto: ⏸ Pausa · 🗺 Mappa (due dita per lo zoom) · 📱 Lavori · 🎥 Visuale · 🛒 Entra nel negozio</div>
+    </div>
+    <div class="keys k-pc">
       <div><kbd>W</kbd>/<kbd>↑</kbd> acceleratore</div><div><kbd>S</kbd>/<kbd>↓</kbd> freno · retromarcia (da fermo)</div>
       <div><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> sterzo</div><div><kbd>Spazio</kbd> freno a mano</div>
       <div><kbd>Shift</kbd> acceleratore parziale</div><div><kbd>C</kbd> cambia visuale (esterna / abitacolo / cofano)</div>
@@ -278,6 +347,7 @@
   </div>
 </div>
 
+<div id="rotate"><b>📱</b>Ruota il telefono in orizzontale per giocare</div>
 <div id="pause" class="hidden">
   <div class="panel">
     <h2>Pausa</h2>

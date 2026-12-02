@@ -49,6 +49,7 @@ import { EnvMap } from './envmap.js';
 import { Dialogue } from './dialogue.js';
 const WEATHER_ICON = () => (G.weather ? (G.weather.state === 'clear' && G.sky && G.sky.night > 0.5 ? '🌙' : WEATHER[G.weather.state].icon) : '');
 import { FireFX } from './fire.js';
+import { TouchControls, touchWanted } from './touch.js';
 import './geo.js';   // aggancio di computeVertexNormals (normali nulle) prima di costruire qualsiasi modello
 
 const $ = (id) => document.getElementById(id);
@@ -203,6 +204,7 @@ function startOptions() {
 }
 
 function setupMenu() {
+  ensureTouch();
   // distanza visiva: l'ultima scelta, altrimenti quella della qualita'; cambiando qualita' si riparte
   // dal suo valore tipico
   const vd = $('viewdist'), lbl = () => { $('viewdistv').textContent = vd.value + ' km'; };
@@ -287,6 +289,17 @@ function renderSlots() {
   $('loadgame').disabled = !has;
   $('loadgame').textContent = has ? `📂 Carica partita ${G.saveSlot}` : '📂 Carica partita';
   $('go').textContent = '▶ Nuova partita';
+}
+
+// comandi touch (src/touch.js): telefono e tablet; sul telefono parte con qualita' bassa e 2 km di vista
+function ensureTouch() {
+  G.input = G.input || new Input();
+  if (G.touch) return;
+  G.touch = new TouchControls(G); G.input.touch = G.touch;
+  if (touchWanted()) {
+    let chosen = null; try { chosen = localStorage.getItem('bds_view'); } catch (e) { /* privato */ }
+    if (!chosen) { $('quality').value = 'low'; const vd = $('viewdist'); vd.value = 2; if (vd.oninput) vd.oninput(); }
+  }
 }
 
 // ------------------------------------------------------------------ gioco
@@ -810,6 +823,10 @@ function startGame(mode = 'new') {
   ensureGame();
   // partita: nuova (da zero, nel posto scelto) o caricata (soldi, auto, e da dove si era)
   G.career.useSlot(G.saveSlot, mode === 'new');
+  if (G.touch && G.touch.on) {
+    const de = document.documentElement, fs = de.requestFullscreen || de.webkitRequestFullscreen;
+    try { const pr = fs && !document.fullscreenElement ? fs.call(de, { navigationUI: 'hide' }) : null; const lock = () => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); if (pr && pr.then) pr.then(lock, () => {}); else lock(); } catch (e) { /* niente schermo intero (iPhone) */ }
+  }
   const saved = mode === 'load' ? G.career.pos : null;
   // volanti e SUV Patrol: modello completo gia' pronto quando escono (prima restavano con quello semplificato)
   for (const id of ['crv', 'tahoe']) loadHero(id);
@@ -834,6 +851,7 @@ function startGame(mode = 'new') {
   $('menu').classList.add('hidden');
   $('hud').classList.remove('hidden');
   G.started = true; G.paused = false;
+  document.body.classList.add('playing');
   G.loadingWorld = true;
   showToast('Caricamento della zona…', 1500);
   if (G.career && G.career.debtCleared) { G.career.debtCleared = false; setTimeout(() => showToast('💶 Debito delle vecchie multe cancellato: si riparte da € 1.500', 4500), 1600); }
@@ -1049,6 +1067,7 @@ function updateHUD(dt) {
 function openMap(mode) {
   G.mapOpen = true; G.mapMode = mode || 'dest';
   $('mapview').classList.remove('hidden');
+  if (!G.started) $('menu').classList.add('hidden');      // dal menu: il menu (sopra) copriva la mappa; closeMap lo riapre
   G.maps.resizeBig();
   const v = G.vehicle;
   if (G.started && v) { G.maps.cx = v.x; G.maps.cz = v.z; G.maps.zoom = 0.35; }
@@ -1084,18 +1103,43 @@ function setDestination() {
 
 function setupMapUI() {
   const cv = $('bigmap');
-  let drag = null, moved = false;
-  cv.addEventListener('mousedown', (e) => { drag = [e.clientX, e.clientY, G.maps.cx, G.maps.cz]; moved = false; });
-  addEventListener('mousemove', (e) => {
-    if (!drag || !G.mapOpen) return;
+  // mouse e dita (Pointer Events): un dito o il mouse trascinano, due dita allargano o stringono,
+  // un tocco senza spostarsi sceglie il punto
+  let drag = null, moved = false, pinch = null;
+  const pts = new Map();
+  cv.style.touchAction = 'none';
+  cv.addEventListener('pointerdown', (e) => {
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    try { cv.setPointerCapture(e.pointerId); } catch (er) { /* niente cattura */ }
+    if (pts.size === 1) { drag = [e.clientX, e.clientY, G.maps.cx, G.maps.cz]; moved = false; pinch = null; }
+    else if (pts.size === 2) {
+      const [a, b] = [...pts.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, zoom: G.maps.zoom, w: G.maps.toWorld(mx, my) }; drag = null; moved = true;
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId) || !G.mapOpen) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      G.maps.zoom = Math.max(0.03, Math.min(6, pinch.zoom * (Math.hypot(a[0] - b[0], a[1] - b[1]) || 1) / pinch.d));
+      const [nx, nz] = G.maps.toWorld(mx, my);
+      G.maps.cx += pinch.w[0] - nx; G.maps.cz += pinch.w[1] - nz; G.mapDirty = true;
+      return;
+    }
+    if (!drag) return;
     const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
-    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
     G.maps.cx = drag[2] - dx / G.maps.zoom; G.maps.cz = drag[3] - dy / G.maps.zoom; G.mapDirty = true;
   });
-  addEventListener('mouseup', (e) => {
-    if (drag && !moved && G.mapOpen && e.target === cv) { const [x, z] = G.maps.toWorld(e.clientX, e.clientY); selectPoint(x, z); }
-    drag = null;
-  });
+  const lift = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (drag && !moved && G.mapOpen && e.type === 'pointerup') { const [x, z] = G.maps.toWorld(e.clientX, e.clientY); selectPoint(x, z); }
+    if (pts.size === 0) { drag = null; pinch = null; }
+    else if (pts.size === 1) { const [p] = [...pts.values()]; drag = [p[0], p[1], G.maps.cx, G.maps.cz]; pinch = null; }
+  };
+  cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
     const [wx, wz] = G.maps.toWorld(e.clientX, e.clientY);
@@ -1198,7 +1242,7 @@ function setupPadUI() {
 
 function setupPauseUI() {
   $('resume').onclick = () => togglePause(false);
-  $('tomenu').onclick = () => { if (G.career) G.career.save(); togglePause(false); G.started = false; $('hud').classList.add('hidden'); setupMenu(); };
+  $('tomenu').onclick = () => { if (G.career) G.career.save(); togglePause(false); G.started = false; document.body.classList.remove('playing'); $('hud').classList.add('hidden'); setupMenu(); };
   $('ptraffic').onchange = (e) => { G.traffic.target = +e.target.value; if (!G.traffic.target) G.traffic.clear(); };
   $('pviewdist').oninput = (e) => applyViewDist(+e.target.value);
   $('ptime').onchange = (e) => { G.sky.speed = +e.target.value; };
@@ -1367,6 +1411,7 @@ function loop(now) {
   const frame = (now - last) / 1000;
   let dt = Math.min(0.05, frame); last = now;
   if (!G.renderer) return;
+  if (G.touch) G.touch.show(G.started && !G.paused && !G.mapOpen);
   if (G.mapOpen) {
     const mc = G.input.read(dt);
     if (G.input.consume('KeyM') || G.input.consume('Escape') || mc.actions.has('map') || mc.actions.has('pause')) closeMap();
@@ -1617,6 +1662,10 @@ function loop(now) {
   // stick destro: telecamera attorno al veicolo o al personaggio (con l'arma in mano mira, src/weapons.js)
   if (!(G.foot.on && G.weapons.drawn) && (ctl.camX || ctl.camY)) {
     G.orbit.yaw -= ctl.camX * dt * 2.4; G.orbit.pitch = Math.max(-0.25, Math.min(1.1, G.orbit.pitch - ctl.camY * dt * 1.3)); G.orbit.idle = 0;
+  }
+  // dito trascinato sullo schermo (src/touch.js): come il trascinamento con il mouse
+  if (!(G.foot.on && G.weapons.drawn) && (ctl.lookDX || ctl.lookDY)) {
+    G.orbit.yaw -= ctl.lookDX * 0.006; G.orbit.pitch = Math.max(-0.25, Math.min(1.1, G.orbit.pitch + ctl.lookDY * 0.004)); G.orbit.idle = 0;
   }
   updateCamera(dt, inp.keys.has('KeyV') || ctl.lookBack);
   G.weapons.updateFx(dt);
