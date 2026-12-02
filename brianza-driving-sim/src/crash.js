@@ -13,11 +13,16 @@
 // e' solo del disegno, calcolata dall'energia dell'urto (1/2 m_ridotta vn^2).
 import * as THREE from 'three';
 import { MASS } from './vehicle.js';
+import { heroReady, loadHero } from './realcars.js';
 export { MASS };
 // energia (J) che la carrozzeria assorbe senza segni (paraurti), e forza media di schiacciamento (N,
 // piu bassa del vero perche si veda: a 30 km/h contro un muro il muso rientra di circa 35 cm):
 // a 50 km/h contro un muro un'auto si accorcia di circa mezzo metro
-const E0 = 2000, CRUSH_F = 110000, MAX_DENT = 0.42;
+// (dicembre 2026: carrozzerie piu' robuste, circa il 40% di schiacciamento in meno a parita' d'urto)
+const E0 = 3000, CRUSH_F = 180000, MAX_DENT = 0.42;
+// fori dei proiettili: dischetti scuri appoggiati sulla lamiera
+const HOLE_GEO = new THREE.CircleGeometry(0.035, 8), HOLE_MAT = new THREE.MeshBasicMaterial({ color: 0x0c0c0d, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+const _ray = new THREE.Raycaster(), _o = new THREE.Vector3(), _q = new THREE.Quaternion(), _Z = new THREE.Vector3(0, 0, 1);
 
 // ------------------------------------------------------------------ deformazione della carrozzeria
 export class Deformer {
@@ -80,11 +85,11 @@ export class Deformer {
     for (const it of this.items) { it.disp.fill(0); it.g.attributes.position.array.set(it.rest); it.g.attributes.position.needsUpdate = true; if (it.g.attributes.normal) it.g.computeVertexNormals(); }
   }
   // urto nel punto (cx, cy, cz) del riferimento dell'auto, spinta verso (dx, dz) (verso l'interno)
-  dent(cx, cy, cz, dx, dz, depth) {
+  dent(cx, cy, cz, dx, dz, depth, rs = 1) {
     if (!this.items) this.init();
     if (depth < 0.004) return;
     this.total += depth;
-    const R = 0.45 + depth * 1.6, Ry = 0.42 + depth * 0.8, S = this.size;
+    const R = (0.45 + depth * 1.6) * rs, Ry = (0.42 + depth * 0.8) * rs, S = this.size;
     for (const it of this.items) {
       const b = it.box;
       if (cx + 2 * R < b[0] || cx - 2 * R > b[1] || cz + 2 * R < b[4] || cz - 2 * R > b[5] || cy + 2 * Ry < b[2] || cy - 2 * Ry > b[3]) continue;
@@ -227,7 +232,7 @@ export class CrashSystem {
     resetDamage(v);
     if (v.burnt) { v.burnt = false; v.burning = false; v.hp = 100; const G = this.G; if (G && G.fire) G.fire.unchar(G.carModel); }
     const b = this.models.get(v);
-    if (b) b.def.reset();
+    if (b) { b.def.reset(); const r = b.model.root, H = r.userData.holes; if (H) { for (const m of H) r.remove(m); H.length = 0; } }
   }
 
   // un'ammaccatura su un corpo (veicolo o relitto), dal punto d'urto in coordinate del mondo
@@ -251,11 +256,48 @@ export class CrashSystem {
       else if (lx > 0) D.left += depth; else D.right += depth;
       applyDamage(body);
     } else if (body.box && lz > body.box.halfL * 0.45) body.frontDmg = (body.frontDmg || 0) + depth;
+    if (!body.isVehicle) (body.dentLog || (body.dentLog = [])).push(d);
     if (target && target.def) target.def.dent(...d);
     // detriti: plastica, vernice, vetri (oltre ~12 cm di schiacciamento)
     const n = Math.min(12, Math.round(depth * 30));
     if (n > 0) this.debris.spawn(wx, (body.y || 0) + 0.6, wz, -nx * speed * 0.3, -nz * speed * 0.3, n, colour, depth > 0.12);
     return depth;
+  }
+
+  // colpo d'arma (dicembre 2026): una piccola ammaccatura e un foro nel punto vero della carrozzeria.
+  // body: veicolo (giocatore, volante) o auto ferma/relitto; p: punto sulla scatola; dir: direzione del colpo
+  bullet(body, model, p, dir, dmg) {
+    if (!model || !model.root) return;
+    const root = model.root, pick = () => {
+      root.updateMatrixWorld(true);
+      _ray.set(_o.copy(p).addScaledVector(dir, -3), dir); _ray.far = 6;
+      return _ray.intersectObject(root, true).find((q) => q.object.isMesh && !q.object.userData.noShadow && !q.object.userData.hole && q.object.visible);
+    };
+    let q = pick();
+    const hp = q ? q.point : p, h = body.h, s = Math.sin(h), c = Math.cos(h);
+    const rx = hp.x - body.x, rz = hp.z - body.z;
+    const lz = rx * s + rz * c, lx = rx * c - rz * s;
+    const dx = dir.x * c - dir.z * s, dz = dir.x * s + dir.z * c;
+    const depth = Math.min(0.09, 0.03 + dmg * 0.0012);
+    const d = [lx, Math.max(0.15, Math.min(1.9, hp.y - root.position.y)), lz, dx, dz, depth, 0.4];
+    if (body.isVehicle) {
+      if (!body.damage) resetDamage(body);
+      body.dents.push(d); if (body.dents.length > 60) body.dents.shift();
+      const b = this.models.get(body); if (b) b.def.dent(...d);
+    } else { body.def = body.def || new Deformer(model); body.def.dent(...d); (body.dentLog || (body.dentLog = [])).push(d); }
+    // il foro va sulla lamiera gia' ammaccata
+    q = pick();
+    if (!q || !q.face) return;
+    const n = q.face.normal.clone().transformDirection(q.object.matrixWorld);
+    if (n.dot(dir) > 0) n.negate();
+    const m = new THREE.Mesh(HOLE_GEO, HOLE_MAT); m.userData.hole = true; m.userData.noShadow = true;
+    root.getWorldQuaternion(_q).invert();
+    m.position.copy(q.point).addScaledVector(n, 0.008); root.worldToLocal(m.position);
+    m.quaternion.setFromUnitVectors(_Z, n.applyQuaternion(_q));
+    m.scale.setScalar(0.8 + Math.min(1.2, dmg / 40));
+    root.add(m);
+    const holes = root.userData.holes || (root.userData.holes = []);
+    holes.push(m); if (holes.length > 40) root.remove(holes.shift());
   }
 
   // urto: chiamato da Vehicle.collide e dalla fisica dei relitti.
@@ -312,7 +354,8 @@ export class CrashSystem {
     const G = this.G, T = G.traffic;
     const { model, spec, colour } = this.build(got);
     const s = { x: got.x, z: got.z, h: got.h, y: y || G.terrain.height(got.x, got.z), box: { halfL: spec.L / 2, halfW: spec.W / 2 }, model,
-      mass: MASS[got.type] || 1300, vx, vz, w: w || 0, wreck: true, driver: !parked, t: 0, colourHex: colour, def: new Deformer(model), smoke: 0 };
+      mass: MASS[got.type] || 1300, vx, vz, w: w || 0, wreck: true, driver: !parked, t: 0, colourHex: colour, def: new Deformer(model), smoke: 0, got };
+    if (model.realId && !model.root.userData.full) loadHero(model.realId);       // poi upgrade()
     model.root.position.set(s.x, s.y, s.z); model.root.rotation.set(0, s.h, 0);
     G.scene.add(model.root);
     T.statics.push(s);
@@ -324,6 +367,22 @@ export class CrashSystem {
       if (far) this.removeStatic(far);
     }
     return s;
+  }
+  // (dicembre 2026) un'auto ferma nasce con il modello semplificato del traffico (subito disponibile);
+  // appena il modello completo e' caricato lo si mette al suo posto, con ammaccature, fori e bruciature
+  upgrade(s) {
+    const G = this.G, m = s.model;
+    if (!s.got || !m || !m.realId || m.root.userData.full || !heroReady(m.realId)) return;
+    const nm = this.build(s.got).model;
+    if (!nm.root.userData.full) { s.got = null; return; }
+    nm.root.position.copy(m.root.position); nm.root.rotation.copy(m.root.rotation);
+    const H = m.root.userData.holes;
+    if (H) { for (const h of H) nm.root.add(h); nm.root.userData.holes = H; }
+    s.def = new Deformer(nm);
+    for (const d of s.dentLog || []) s.def.dent(...d);
+    if (s.charred && G.fire) G.fire.char(nm);
+    G.scene.remove(m.root); G.scene.add(nm.root);
+    s.model = nm;
   }
   removeStatic(s) {
     const T = this.G.traffic, i = T.statics.indexOf(s);
@@ -340,6 +399,7 @@ export class CrashSystem {
     this.blink += dt;
     const on = (this.blink % 0.8) < 0.4;
     for (const s of T.statics.slice()) {
+      if (s.got) this.upgrade(s);
       if (!s.wreck) continue;
       s.t += dt;
       // quattro frecce (chi era alla guida le accende)

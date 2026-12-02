@@ -142,7 +142,7 @@ export class FireFX {
     this.smoke = new Particles(G.scene, 700, false, this.U);       // fumo
     this.burst = this.sparks;
     // due luci fisse (niente luci che compaiono e spariscono: farebbero ricompilare gli shader)
-    this.lights = [0, 1].map(() => { const l = new THREE.PointLight(0xff8a3a, 0, 18, 1.6); G.scene.add(l); return l; });
+    this.lights = [0, 1].map(() => { const l = new THREE.PointLight(0xff8a3a, 0, 15, 2); G.scene.add(l); return l; });
     this.scorchMat = new THREE.MeshBasicMaterial({ color: 0x14110f, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     this.scorchGeo = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
   }
@@ -152,6 +152,7 @@ export class FireFX {
   posOf(f) {
     const o = f.obj;
     if (f.kind === 'veg') return f.p;
+    if (f.kind === 'police') return [o.v.x, o.v.y, o.v.z, o.v.h];
     if (f.kind === 'static') return [o.x, o.model ? o.model.root.position.y : o.y || 0, o.z, o.h];
     return [o.x, o.y || this.G.terrain.height(o.x, o.z), o.z, o.h || 0];
   }
@@ -200,14 +201,30 @@ export class FireFX {
     // aspetto carbonizzato
     const o = f.obj;
     if (f.kind === 'car' || f.kind === 'spot') o.colour = -1;
-    if ((f.kind === 'static' && o.model) || f.kind === 'player') this.char(f.kind === 'player' ? G.carModel : o.model);
+    if ((f.kind === 'static' && o.model) || f.kind === 'player' || f.kind === 'police') this.char(f.kind === 'player' ? G.carModel : o.model);
+    if (f.kind === 'police') { o.v.dmgPower = 0; o.wreck = true; }
+    if (f.kind === 'static') { o.charred = true; o.driver = false; }
     if (f.kind === 'player') { G.vehicle.dmgPower = 0; G.vehicle.burnt = true; G.toast && G.toast('💥 La tua auto è esplosa — R per farla riparare', 3500); }
     // danni attorno (6 m)
     const R = 6, hurt = (px, pz) => Math.max(0, 1 - Math.hypot(px - x, pz - z) / R);
     if (G.peds) for (const p of G.peds.peds) if (p.alive && !p.rag && hurt(p.x, p.z) > 0) G.peds.shoot && G.peds.shoot(p, p.x - x, p.z - z, 200, false);
     if (G.copFire) for (const a of G.copFire.officers) if (a.alive && hurt(a.x, a.z) > 0) G.copFire.hitOfficer(a, 200);
     if (G.fauna) for (const a of G.fauna.list) if (a.alive && hurt(a.x, a.z) > 0) G.fauna.hit(a, { x: a.x - x, z: a.z - z });
-    if (G.traffic) for (const c of G.traffic.cars) { const k = hurt(c.x, c.z); if (k > 0 && c !== o) { c.hp = (c.hp === undefined ? 100 : c.hp) - 90 * k; if (c.hp <= 0) this.ignite(c, 'car'); } }
+    const T = G.traffic, CR = G.crash;
+    if (T) {
+      for (const c of T.cars.slice()) {
+        const k = hurt(c.x, c.z); if (k <= 0 || c === o) continue;
+        const l = Math.hypot(c.x - x, c.z - z) || 1, push = 6 * k;
+        const w = CR ? CR.wreckTraffic(c, (c.x - x) / l * push, (c.z - z) / l * push, (Math.random() - 0.5) * 2 * k) : null;
+        const t2 = w || c; t2.hp = (c.hp === undefined ? 100 : c.hp) - 90 * k;
+        if (t2.hp <= 0) this.ignite(t2, w ? 'static' : 'car');
+      }
+      for (const q of T.statics.slice()) {
+        const k = hurt(q.x, q.z); if (k <= 0 || q === o || !q.model) continue;
+        q.hp = (q.hp === undefined ? 100 : q.hp) - 90 * k;
+        if (q.hp <= 0) this.ignite(q, 'static');
+      }
+    }
     const pl = G.foot.on ? G.foot : G.vehicle, kp = hurt(pl.x, pl.z);
     if (kp > 0 && G.copFire) G.copFire.hurtPlayer((G.foot.on ? 70 : 30) * kp, new THREE.Vector3(pl.x - x, 0.5, pl.z - z).normalize(), new THREE.Vector3(pl.x, (pl.y || y) + 1, pl.z));
     if (G.police && G.police.crime) G.police.crime('shots', x, z);
@@ -245,7 +262,7 @@ export class FireFX {
       f.t += dt;
       if (f.t < 0) continue;                     // la vegetazione prende fuoco con un po' di ritardo
       // auto parcheggiata presa dal giocatore, relitto tolto dal mondo: il fuoco finisce li'
-      if ((f.kind === 'spot' && f.obj.taken) || (f.kind === 'static' && G.traffic && !G.traffic.statics.includes(f.obj)) || (f.kind === 'player' && !f.obj.burning) || (f.kind === 'car' && G.traffic && !G.traffic.cars.includes(f.obj))) { f.end = Math.min(f.end, f.t); }
+      if ((f.kind === 'spot' && f.obj.taken) || (f.kind === 'static' && G.traffic && !G.traffic.statics.includes(f.obj)) || (f.kind === 'player' && !f.obj.burning) || (f.kind === 'car' && G.traffic && !G.traffic.cars.includes(f.obj)) || (f.kind === 'police' && G.police && !G.police.cars.includes(f.obj))) { f.end = Math.min(f.end, f.t); }
       if (f.t > f.end) { this.fires.splice(this.fires.indexOf(f), 1); this.addScorch(f); continue; }
       const [x, y, z, h] = this.posOf(f);
       if (Math.hypot(x - cam.x, z - cam.z) > 400) continue;
@@ -262,7 +279,7 @@ export class FireFX {
         }
         if (Math.random() < dt * 6 * k) this.sparks.emit(t, x + rnd(-0.5, 0.5), y + f.hgt * 0.5, z + rnd(-0.5, 0.5), rnd(-0.6, 0.6), rnd(1, 2.5), rnd(-0.6, 0.6), rnd(0.8, 1.6), rnd(0.08, 0.16), 0);
         if (Math.random() < dt * 3 * k) this.smoke.emit(t, x, y + f.hgt, z, rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3), rnd(3, 5), rnd(1, 2), 1);
-        near.push([Math.hypot(x - cam.x, z - cam.z), x, y + 1, z, k]);
+        near.push([Math.hypot(x - cam.x, z - cam.z), x, y + f.hgt * 0.6 + 0.4, z, k, 9, 0.6]);
         continue;
       }
       // auto: dal vano motore all'abitacolo, poi tutta l'auto dopo l'esplosione, poi si spegne piano
@@ -275,7 +292,7 @@ export class FireFX {
       // chi e' troppo vicino si scotta
       if (G.foot.on && G.copFire && Math.hypot(G.foot.x - x, G.foot.z - z) < 2.2 && Math.random() < dt * 3) G.copFire.hurtPlayer(4, new THREE.Vector3(G.foot.x - x, 0.3, G.foot.z - z).normalize(), new THREE.Vector3(G.foot.x, G.foot.y + 1, G.foot.z));
       if (f.flash > 0) f.flash -= dt;
-      near.push([Math.hypot(x - cam.x, z - cam.z), x, y + 1.5, z, grow + (f.flash > 0 ? 3 * f.flash : 0)]);
+      near.push([Math.hypot(x - cam.x, z - cam.z), x, y + 1.6, z, grow, 15, 1, f.flash > 0 ? f.flash / 0.6 : 0]);
     }
     this.flames.count = n; this.flames.instanceMatrix.needsUpdate = true; A.needsUpdate = true;
     this.sparks.flush(); this.smoke.flush();
@@ -285,8 +302,12 @@ export class FireFX {
     this.lights.forEach((l, i) => {
       const q = near[i];
       if (!q) { l.intensity = 0; return; }
+      // raggio della luce (dicembre 2026): con il calo fisico (inverso del quadrato) un'auto in fiamme
+      // illumina bene fino a 6-8 m e si spegne del tutto a 15 m; la vegetazione a 9 m; il botto a 30 m
+      const fl = q[7] || 0;
       l.position.set(q[1], q[2], q[3]);
-      l.intensity = (5 + 3 * night) * q[4] * (0.8 + 0.2 * Math.sin(t * 23 + i * 2) * Math.sin(t * 7.3 + i));
+      l.distance = fl > 0 ? 30 : q[5];
+      l.intensity = ((8 + 14 * night) * q[4] * q[6] * (0.82 + 0.18 * Math.sin(t * 23 + i * 2) * Math.sin(t * 7.3 + i)) + fl * (60 + 90 * night));
     });
     // macchie bruciate: svaniscono dopo un minuto
     for (const s of this.scorch.slice()) { s.t -= dt; s.m.material.opacity = Math.min(0.75, s.t / 10); if (s.t <= 0) { G.scene.remove(s.m); this.scorch.splice(this.scorch.indexOf(s), 1); } }

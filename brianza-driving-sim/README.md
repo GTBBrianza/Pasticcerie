@@ -1099,6 +1099,34 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Colpi sulle auto, incidenti più leggeri, modelli completi, luce del fuoco (dicembre 2026)
+
+- **Colpi d'arma sulle auto**:
+  - ogni colpo lascia una piccola ammaccatura e un foro scuro nel punto esatto della carrozzeria
+    (`CrashSystem.bullet` in `src/crash.js`). Il punto si trova con un raggio sul modello vero;
+  - le auto del traffico e quelle dei parcheggi sono disegnate tutte insieme e non si possono ammaccare
+    una per una. Al primo colpo diventano quindi un'auto a sé: quella del traffico si ferma con le quattro
+    frecce, quella parcheggiata resta al suo posto;
+  - si ammaccano anche la tua auto e le volanti. I fori spariscono dal carrozziere (R).
+- **Incidenti**: la carrozzeria è più robusta. Per lo stesso urto si schiaccia circa il 40% in meno
+  (`E0` 2000 → 3000 J, `CRUSH_F` 110 → 180 kN), e di conseguenza anche i danni al motore e allo sterzo
+  sono minori.
+- **Auto con il modello semplificato**:
+  - relitti, auto ferme e volanti nascevano con la versione semplificata usata dal traffico, quella con
+    altri materiali e frammenti attorno alle ruote. Solo l'auto del giocatore veniva poi sostituita con il
+    modello completo;
+  - ora anche le auto ferme e i relitti passano al modello completo appena è caricato, conservando
+    ammaccature, fori e bruciature;
+  - i modelli delle volanti (CR-V e Tahoe) vengono caricati all'inizio della partita.
+- **Esplosione a catena**: le auto del traffico vicine vengono sbalzate via come relitti e possono prendere
+  fuoco. Prendono fuoco anche le auto ferme vicine.
+- **Luce del fuoco**:
+  - la luce cala con il quadrato della distanza, come una luce vera;
+  - un'auto in fiamme illumina bene fino a 6-8 m e la sua luce si spegne del tutto a **15 m**;
+  - la vegetazione in fiamme arriva a 9 m;
+  - la vampata dell'esplosione arriva a 30 m per un istante;
+  - di notte la luce è più forte. Le luci restano due e seguono i fuochi più vicini.
+
 ## Auto in fiamme, esplosioni, fuoco nella vegetazione (dicembre 2026)
 
 Nuovo modulo `src/fire.js`.

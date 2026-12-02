@@ -771,6 +771,8 @@ function checkInfractions(v, kmh, now) {
 function startGame() {
   G.audio && G.audio.start();
   ensureGame();
+  // volanti e SUV Patrol: modello completo gia' pronto quando escono (prima restavano con quello semplificato)
+  for (const id of ['crv', 'tahoe']) loadHero(id);
   applyViewDist(+$('viewdist').value);           // zona caricata, dettagli, foschia, edifici in lontananza
   G.traffic.target = +$('traffic').value;
   $('ptraffic').value = $('traffic').value;

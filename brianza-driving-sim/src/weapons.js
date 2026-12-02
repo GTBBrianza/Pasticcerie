@@ -458,9 +458,23 @@ export class Weapons {
     }
     if (h.kind === 'car' || h.kind === 'parked' || h.kind === 'cop') {
       for (let k = 0; k < 7; k++) this.emit(S, p.x, p.y, p.z, -dir.x * rand(1, 4) + rand(-2, 2), rand(0.5, 3.5), -dir.z * rand(1, 4) + rand(-2, 2), 1, 0.75, 0.35, rand(0.15, 0.35));
-      const c = h.obj;
-      if (h.kind === 'car') { c.hp = (c.hp === undefined ? 100 : c.hp) - dmg * 0.35; c.bumped = Math.max(c.bumped || 0, 4); if (c.hp <= 0 && !c.wreck) { c.wreck = true; c.bumped = 1e9; } if (c.hp <= 0 && G.fire) G.fire.ignite(c, 'car'); }
-      if (h.kind === 'parked' && h.obj.x !== undefined) { h.obj.hp = (h.obj.hp === undefined ? 100 : h.obj.hp) - dmg * 0.35; if (h.obj.hp <= 0) { h.obj.wreck = true; if (G.fire) G.fire.ignite(h.obj, h.obj === G.vehicle ? 'player' : h.obj.model ? 'static' : 'spot'); } }
+      // (dicembre 2026) i colpi ammaccano e bucano la carrozzeria (src/crash.js bullet). Le auto disegnate
+      // in blocco (traffico, posti dei parcheggi) prima diventano un'auto a se': quella del traffico si
+      // ferma con le quattro frecce accese, quella parcheggiata resta li'.
+      let o = h.obj;
+      const police = !!(o.v && o.v.isVehicle), CR = G.crash;
+      if (CR && !police && h.kind === 'car' && G.traffic.cars.includes(o)) {
+        const hp0 = o.hp, u = (o.speed || 0) * 0.5, s = CR.wreckTraffic(o, Math.sin(o.h) * u, Math.cos(o.h) * u, 0);
+        if (s) { s.hp = hp0; o = s; }
+      } else if (CR && h.kind === 'parked' && !o.model && o !== G.vehicle && o.slot !== undefined) {
+        const hp0 = o.hp, s = CR.wreckParked(o, 0, 0, 0);
+        if (s) { s.hp = hp0; o = s; }
+      }
+      const body = police ? o.v : o, model = police ? o.model : o === G.vehicle ? G.carModel : o.model;
+      if (CR && model) CR.bullet(body, model, p, dir, dmg);
+      o.hp = (o.hp === undefined ? 100 : o.hp) - dmg * 0.35;
+      if (police && h.kind === 'car' && o.hp <= 0) o.wreck = true;          // volante in fuga fermata
+      if (o.hp <= 0 && G.fire) G.fire.ignite(o, police ? 'police' : o === G.vehicle ? 'player' : o.model ? 'static' : 'car');
       return true;
     }
     // muro, albero, terreno: polvere chiara, qualche scintilla, foro
