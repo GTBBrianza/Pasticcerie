@@ -1099,6 +1099,21 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Pubblicazione su GitHub Pages (dicembre 2026)
+
+Il gioco si pubblica come sito su **https://alessandrolongoninovaterra-crypto.github.io/Pasticcerie/**.
+
+- **Il file di pubblicazione** è `.github/workflows/pages.yml`, nella radice del repository. A ogni push sul
+  branch principale (`claude/great-meitner-fouxn6`) che tocca `index.html`, `dist/` o `data/` prepara il
+  sito e lo pubblica. Si può anche lanciare a mano: scheda Actions, "Pubblica il gioco su GitHub Pages",
+  Run workflow.
+- **Cosa va online**: solo `index.html`, `dist/` (il gioco compilato) e `data/`, circa 218 MB. Restano fuori
+  i dati grezzi (`dbgt/`), il codice sorgente, gli strumenti e le mappe di debug (`*.map`).
+- **Da fare una volta sola**: in Settings, Pages, impostare Source su **GitHub Actions**.
+- **Limiti di GitHub Pages**: sito massimo 1 GB, file massimo 100 MB, traffico indicativo 100 GB al mese.
+- **Salvataggi**: le partite salvate restano nel browser e sono legate al sito. Quelle fatte aprendo
+  `index.html` dal disco non compaiono online.
+
 ## Missioni: controllo e segnaposti sulla mappa (dicembre 2026)
 
 **Le tre missioni** (tasto J): tutte provate dall'inizio alla fine, partendo dal Duomo.
