@@ -149,6 +149,7 @@ export class StylePlayer {
     this.G.scene.add(this.root);
     this.handBone = this.root.getObjectByName('FistR') || this.root.getObjectByName('Fist.R') || this.root.getObjectByName('LowerArmR');
     this.torso = this.root.getObjectByName('Torso');
+    this.torsoRest = this.torso ? this.torso.quaternion.clone() : null;      // posa di riposo del busto
     // armato: gambe dalla locomozione, busto dalla posa dello sparo (tenuta a meta' gesto)
     const m = P.mixer, C = lib.clips;
     this.low = {}; for (const n of ['Idle', 'Walk', 'Run']) { const a = m.clipAction(lowerClip(C[n])); a.play(); a.setEffectiveWeight(0); this.low[n] = a; }
@@ -186,8 +187,12 @@ export class StylePlayer {
     const shotK = armed && S.shotT > 0 ? 1 : 0;
     this.aimPose.setEffectiveWeight(armed ? (1 - shotK) * (1 - rollK) : 0);
     this.shoot.setEffectiveWeight(shotK * (1 - rollK));
+    // il busto torna in posa prima delle animazioni: con l'arma in mano nessuna animazione attiva lo
+    // muove (gambe e posa di mira non hanno quell'osso), e la piega della mira qui sotto si sommava
+    // fotogramma dopo fotogramma: mirando il personaggio si chiudeva a libro, testa sui piedi
+    if (this.torso && this.torsoRest) this.torso.quaternion.copy(this.torsoRest);
     P.mixer.update(dt);
-    // mira in su o in giu': il busto si piega
+    // mira in su o in giu': il busto si piega (una volta sola per fotogramma)
     if (this.torso && armed) this.torso.rotation.x -= Math.max(-0.7, Math.min(0.7, st.aimPitch || 0)) * 0.8;
     R.updateMatrixWorld(true);
     if (this.handBone) this.handBone.getWorldPosition(this.hand);

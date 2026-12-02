@@ -1099,6 +1099,15 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Personaggio che si piegava mirando (corretto, dicembre 2026)
+
+Con l'arma in mano il busto si piega per seguire la mira in alto o in basso (`StylePlayer.update`). La
+piega veniva tolta alla rotazione del busto a ogni fotogramma, ma nessuna delle animazioni attive in
+quel momento muove quell'osso (gambe e posa di mira): nessuno lo rimetteva dritto e la piega si sommava.
+Mirando, il personaggio si chiudeva a libro, testa sui piedi. Ora il busto torna in posa prima delle
+animazioni e la piega si applica una volta sola. Prova: mirando con il mirino verso l'alto per 15 s il
+busto resta fermo a -0,40 rad.
+
 ## Animali: uccelli, gatti e cani (dicembre 2026)
 
 `src/fauna.js`.
