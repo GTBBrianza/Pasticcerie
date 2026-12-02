@@ -1005,8 +1005,11 @@ I pacchetti provinciali ridotti senza ritaglio (tutta la provincia) si possono r
 sull'area del gioco ripassandoli in `tools/dbgt_solo_edifici.py`, che legge anche i file compatti:
 `python3 tools/dbgt_solo_edifici.py cartella_con_le_parti DBGT_PROV_COMO`.
 
-**Licenza:** il Geoportale pubblica i dati con licenze diverse per prodotto (CC-BY 4.0, IODL 2.0
-o altre): controlla quella indicata nella pagina di download del DBGT prima di distribuire il gioco.
+**Licenza:** i DBGT usati dal gioco (province di Milano, Monza e Brianza, Como e Lecco, comune di Cabiate)
+sono pubblicati dal Geoportale della Lombardia con licenza **CC BY 4.0** (verificata nelle schede metadati,
+dicembre 2026). La licenza chiede di citare la fonte, indicare la licenza e dire se i dati sono stati
+modificati: il menu del gioco e la sezione "Licenze dei dati" lo fanno. Per un DBGT nuovo controlla la sua
+scheda metadati: altri prodotti del Geoportale hanno licenze diverse (IODL 2.0, CC BY-NC-ND...).
 
 ## Ampliare la mappa (fase 4)
 
@@ -1841,5 +1844,9 @@ npm run watch
   - lo schema delle particelle calcolate sulla scheda video viene da "threejs-vfx"
     (github.com/majidmanzarpour/threejs-vfx, licenza **MIT**, © mohamedachrefelouafi).
 
+- Edifici, alberi, filari, recinzioni, muri, manufatti e quote di dettaglio (`data/`, ricavati da `dbgt/`):
+  DBGT © Regione Lombardia – [Geoportale della Lombardia](https://www.geoportale.regione.lombardia.it/),
+  licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it). I dati sono stati
+  semplificati e rielaborati per il gioco: geometrie ridotte, quote ricampionate, classi raggruppate.
 - Cartografia © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - Altimetria: Terrarium tiles (Mapzen / AWS Open Data Registry; fonti SRTM, EU-DEM e altre).
