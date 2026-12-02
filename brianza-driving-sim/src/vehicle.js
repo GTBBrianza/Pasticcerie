@@ -97,11 +97,13 @@ export class Vehicle {
     // auto del giocatore (dicembre 2026): sterzo piu' ampio (+15%), piu' sterzata concessa in velocita'
     // (+30%) e volante piu' rapido. Traffico e volanti restano come prima (i piloti addestrati sono
     // tarati su questa fisica)
-    const pl = this.player ? 1 : 0;
-    const gripSteer = (pl ? 1.5 : 1.15) * this.L * s.grip * G / Math.max(1, spd * spd);
-    const maxSteer = inp.analogWheel ? s.steer : Math.min(s.steer * (pl ? 1.15 : 1), Math.max(0.035, gripSteer));
+    // (dicembre 2026, guida piu' arcade) sterzata +30%, il doppio di sterzata concessa in velocita', volante
+    // ancora piu' rapido
+    const pl = this.player && !this.isBike ? 1 : 0;
+    const gripSteer = (pl ? 2.1 : 1.15) * this.L * s.grip * G / Math.max(1, spd * spd);
+    const maxSteer = inp.analogWheel ? s.steer : Math.min(s.steer * (pl ? 1.3 : 1), Math.max(0.035, gripSteer));
     const target = inp.steer * maxSteer + (this.steerBias || 0);   // ruota storta dopo un urto: tira da un lato
-    const rate = inp.analogWheel ? 20 : (Math.abs(target) < Math.abs(this.steer) ? (pl ? 4.2 : 3.2) : (pl ? 2.9 : 2.0));
+    const rate = inp.analogWheel ? 20 : (Math.abs(target) < Math.abs(this.steer) ? (pl ? 5.5 : 3.2) : (pl ? 3.8 : 2.0));
     this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
 
     // --- superficie e pendenza
@@ -120,6 +122,7 @@ export class Vehicle {
     let crr = onRoad ? ((way.flags & 64) ? 0.03 : 0.013) : paved ? 0.016 : 0.06;
     if (s.drive === 'A' && !onRoad) { mu *= 1.12; crr *= 0.7; }
     mu *= (this.gripMul || 1) * (this.gripBonus || 1);   // meteo (asfalto bagnato) e gomme sportive
+    if (pl) mu *= 1.15;                                     // giocatore: gomme da gioco (+15% di tenuta)
     this.mu = mu;
     // --- sospensioni: ogni ruota sonda il suolo sotto di se'
     const tw = s.W * 0.8, hw = tw / 2;
@@ -177,7 +180,7 @@ export class Vehicle {
     }
     let Fdrive = 0;
     if (this.shiftT <= 0 && this.rpm < s.rpmMax * 1.02) Fdrive = this.torque(this.rpm) * ratio * s.final * 0.88 / s.wheelR * thr;
-    Fdrive *= (this.powerMul ?? 1) * (this.dmgPower ?? 1);                // elaborazioni, danni, serbatoio vuoto
+    Fdrive *= (this.powerMul ?? 1) * (this.dmgPower ?? 1) * (this.player && !this.isBike ? 1.45 : 1);   // giocatore: +45% di spinta (arcade)                // elaborazioni, danni, serbatoio vuoto
     if (this.gear < 0) Fdrive = this.u < -7 ? 0 : -Fdrive * 0.6; // retromarcia limitata a ~25 km/h
     // freno motore
     if (thr < 0.05 && Math.abs(this.u) > 1 && this.gear > 0) Fdrive -= Math.sign(this.u) * this.torque(this.rpm) * 0.12 * ratio * s.final / s.wheelR * (this.rpm / s.rpmMax);
@@ -197,9 +200,9 @@ export class Vehicle {
     let Fbrake = 0;
     // freni piu' potenti del 30% rispetto ai dati di base (da 100 km/h ~36 m invece di ~42 per le auto
     // comuni); oltre il limite delle gomme non si va comunque (vedi sotto)
-    // auto del giocatore (dicembre 2026): frenata da gioco, +35% di forza e limite delle gomme in frenata
-    // alzato del 30% (da 100 km/h ~28 m invece di ~36). Traffico e volanti restano come prima.
-    const bkP = this.player && !this.isBike ? 1.35 : 1, gripB = this.player && !this.isBike ? 1.3 : 1;
+    // auto del giocatore (dicembre 2026): frenata da gioco, +60% di forza e limite delle gomme in frenata
+    // alzato del 45%. Traffico e volanti restano come prima.
+    const bkP = this.player && !this.isBike ? 1.6 : 1, gripB = this.player && !this.isBike ? 1.45 : 1;
     const brakeF = s.brake * 1.3 * bkP * brk * (this.brakeMul || 1);
     if (Math.abs(this.u) > 0.05) Fbrake = -Math.sign(this.u) * Math.min(brakeF, mu * gripB * (Nf + Nr));
     let handF = 0;
@@ -219,8 +222,9 @@ export class Vehicle {
     };
     let rearMu = mu * (this.handbrake > 0 ? 0.45 : 1);
     if (this.wheelSpin > 0 && s.drive === 'R') rearMu *= 1 - 0.35 * this.wheelSpin;
-    const Fyf = tyre(alphaF, Nf, mu);
-    const Fyr = tyre(alphaR, Nr, rearMu);
+    // giocatore (arcade): piu' presa laterale, davanti un po' di piu' (l'auto entra in curva, la coda resta)
+    const Fyf = tyre(alphaF, Nf, mu * (pl ? 1.2 : 1));
+    const Fyr = tyre(alphaR, Nr, rearMu * (pl ? 1.12 : 1));
     this.slip = Math.max(Math.abs(alphaR), Math.abs(alphaF) - Math.abs(this.steer) * 0.0) * (Math.abs(this.u) > 5 ? 1 : 0);
 
     // --- resistenze e gravita'
@@ -242,7 +246,7 @@ export class Vehicle {
     // sterzo (limitata dall'aderenza) e, se la coda parte (sovrasterzo) o la rotazione va oltre il
     // limite, riporta l'auto sulla traiettoria e smorza la deriva. Il controsterzo funziona.
     if (!this.airborne && this.handbrake === 0 && this.esc !== false && Math.abs(this.u) > 4) {
-      const au = Math.abs(this.u), wLim = 0.95 * mu * G / au;
+      const au = Math.abs(this.u), wLim = (pl ? 1.12 : 0.95) * mu * G / au;
       const wDes = Math.max(-wLim, Math.min(wLim, this.u * Math.tan(this.steer) / this.L));
       const over = Math.abs(this.w) > Math.abs(wDes) + 0.04 || Math.sign(this.w) !== Math.sign(wDes) && Math.abs(this.w) > 0.06;
       const k = s.kind === 'bike' ? 7 : 4.5;

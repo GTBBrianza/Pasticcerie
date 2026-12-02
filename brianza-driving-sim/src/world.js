@@ -654,6 +654,18 @@ export class World {
           const co = this.collision.addPolygon(t.key, Float32Array.from([x0, z0, x1, z1, x1 + ox * 0.35, z1 + oz * 0.35, x0 + ox * 0.35, z0 + oz * 0.35]), Math.max(y0, y1) + 0.95, true, Math.min(y0, y1) - 0.5);
           if (co) { co.src = 'guardrail'; const seg = { v0: gv0, v1: gv1, list: gList, cos: [co] }; gList.push(seg); co.grSeg = seg; }
         }
+        // parapetti di ponti, cavalcavia e rilevati (dicembre 2026): solidi e indistruttibili (niente grSeg),
+        // una striscia di 30 cm appena fuori dal bordo; solo per chi viaggia alla quota della strada
+        for (const [x0, z0, x1, z1, y0, y1, ox, oz, wi] of r.value.userData.parapets || []) {
+          let clash = false;
+          for (const f of [0, 0.5, 1]) {
+            const px = x0 + (x1 - x0) * f + ox * 0.15, pz = z0 + (z1 - z0) * f + oz * 0.15, py = y0 + (y1 - y0) * f;
+            if (R.otherRoadAt(px, pz, py, wi)) { clash = true; break; }
+          }
+          if (clash) continue;
+          const co = this.collision.addPolygon(t.key, Float32Array.from([x0, z0, x1, z1, x1 + ox * 0.3, z1 + oz * 0.3, x0 + ox * 0.3, z0 + oz * 0.3]), Math.max(y0, y1) + 1.0, true, Math.min(y0, y1) - 0.6);
+          if (co) co.src = 'parapet';
+        }
         continue;
       }
       if (!('signs' in t.parts)) {
