@@ -1,0 +1,176 @@
+[09:01:08] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[09:01:09] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[09:01:11] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[09:02:28] DAgger 0: beta 1.00, dati 45000, errore 0.0407 | raccolta {"episodi":40,"arrivi":"85%","km":48.8,"urtiKm":0.04,"uscite":1,"fermi":3,"rossiKm":0.04,"sfregKm":0.37,"scarto":0.11,"kmh":40} | rete {"episodi":42,"arrivi":"26%","km":23.4,"urtiKm":0.39,"uscite":15,"fermi":7,"rossiKm":0.09,"sfregKm":0.6,"scarto":0.54,"kmh":38.2} | 77 s
+[09:02:28]   salvata (punteggio 13.7)
+[09:03:49] DAgger 1: beta 0.50, dati 90000, errore 0.0427 | raccolta {"episodi":41,"arrivi":"83%","km":47.7,"urtiKm":0.08,"uscite":0,"fermi":3,"rossiKm":0.04,"sfregKm":0.31,"scarto":0.15,"kmh":40.4} | rete {"episodi":30,"arrivi":"60%","km":23.6,"urtiKm":0.38,"uscite":0,"fermi":3,"rossiKm":0.51,"sfregKm":0.64,"scarto":0.24,"kmh":38.2} | 81 s
+[09:03:49]   salvata (punteggio 41.6)
+[09:05:21] DAgger 2: beta 0.25, dati 135000, errore 0.0408 | raccolta {"episodi":41,"arrivi":"88%","km":47.6,"urtiKm":0.04,"uscite":0,"fermi":3,"rossiKm":0.25,"sfregKm":0.29,"scarto":0.14,"kmh":40.8} | rete {"episodi":21,"arrivi":"76%","km":23.5,"urtiKm":0.13,"uscite":0,"fermi":2,"rossiKm":0.72,"sfregKm":0.38,"scarto":0.18,"kmh":38} | 91 s
+[09:05:21]   salvata (punteggio 61.2)
+[09:07:05] DAgger 3: beta 0.13, dati 180000, errore 0.0364 | raccolta {"episodi":45,"arrivi":"82%","km":46,"urtiKm":0.09,"uscite":0,"fermi":4,"rossiKm":0.22,"sfregKm":0.28,"scarto":0.19,"kmh":39.4} | rete {"episodi":25,"arrivi":"84%","km":26.6,"urtiKm":0.15,"uscite":0,"fermi":0,"rossiKm":0.41,"sfregKm":0.3,"scarto":0.13,"kmh":46.5} | 104 s
+[09:07:05]   salvata (punteggio 73.5)
+[09:08:59] DAgger 4: beta 0.06, dati 225000, errore 0.0329 | raccolta {"episodi":45,"arrivi":"84%","km":48.5,"urtiKm":0.06,"uscite":1,"fermi":3,"rossiKm":0.27,"sfregKm":0.45,"scarto":0.15,"kmh":40.3} | rete {"episodi":22,"arrivi":"68%","km":22.5,"urtiKm":0.22,"uscite":1,"fermi":1,"rossiKm":0.27,"sfregKm":0.31,"scarto":0.26,"kmh":37} | 114 s
+[09:11:05] DAgger 5: beta 0.03, dati 270000, errore 0.0291 | raccolta {"episodi":41,"arrivi":"78%","km":45.3,"urtiKm":0.09,"uscite":0,"fermi":5,"rossiKm":0.35,"sfregKm":0.42,"scarto":0.26,"kmh":37.1} | rete {"episodi":21,"arrivi":"95%","km":26.3,"urtiKm":0.04,"uscite":0,"fermi":0,"rossiKm":0.15,"sfregKm":0.34,"scarto":0.11,"kmh":42} | 127 s
+[09:11:05]   salvata (punteggio 91.1)
+[09:13:24] DAgger 6: beta 0.02, dati 315000, errore 0.0266 | raccolta {"episodi":44,"arrivi":"86%","km":46.9,"urtiKm":0.09,"uscite":0,"fermi":2,"rossiKm":0.19,"sfregKm":0.3,"scarto":0.13,"kmh":39.7} | rete {"episodi":21,"arrivi":"76%","km":23.4,"urtiKm":0.09,"uscite":0,"fermi":3,"rossiKm":0.26,"sfregKm":0.34,"scarto":0.19,"kmh":37.8} | 139 s
+[09:14:14] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[09:14:17] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[09:14:18] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[09:14:33] PPO partenza: {"episodi":23,"arrivi":"91%","km":27.5,"urtiKm":0.07,"uscite":0,"fermi":0,"rossiKm":0.07,"sfregKm":0.29,"scarto":0.14,"kmh":42.7} (punteggio 87.6)
+[09:14:58] PPO 1: campioni 18000, tagliati 14%, std 0.37/0.37, bc 0.42 | raccolta {"episodi":15,"arrivi":"73%","km":15.6,"urtiKm":0.26,"uscite":0,"fermi":0,"rossiKm":0.38,"sfregKm":0.45,"scarto":0.5,"kmh":34.8} | 25 s
+[09:15:21] PPO 2: campioni 18000, tagliati 8%, std 0.37/0.37, bc 0.36 | raccolta {"episodi":20,"arrivi":"75%","km":15.4,"urtiKm":0.07,"uscite":3,"fermi":1,"rossiKm":0.78,"sfregKm":0.46,"scarto":0.52,"kmh":36.4} | 24 s
+[09:16:00] PPO 3: campioni 18000, tagliati 8%, std 0.37/0.37, bc 0.31 | raccolta {"episodi":14,"arrivi":"50%","km":15.1,"urtiKm":0.4,"uscite":0,"fermi":1,"rossiKm":0.4,"sfregKm":0.59,"scarto":0.46,"kmh":37.5} | rete {"episodi":25,"arrivi":"84%","km":25.3,"urtiKm":0.16,"uscite":0,"fermi":0,"rossiKm":0.4,"sfregKm":0.36,"scarto":0.2,"kmh":43.7} | 39 s
+[09:16:27] PPO 4: campioni 18000, tagliati 7%, std 0.37/0.37, bc 0.26 | raccolta {"episodi":16,"arrivi":"63%","km":17.9,"urtiKm":0.28,"uscite":0,"fermi":1,"rossiKm":0.17,"sfregKm":0.78,"scarto":0.47,"kmh":37.9} | 26 s
+[09:16:52] PPO 5: campioni 18000, tagliati 5%, std 0.36/0.37, bc 0.22 | raccolta {"episodi":13,"arrivi":"77%","km":14.9,"urtiKm":0.07,"uscite":0,"fermi":2,"rossiKm":0.34,"sfregKm":0.81,"scarto":0.49,"kmh":37.4} | 26 s
+[09:17:30] PPO 6: campioni 18000, tagliati 6%, std 0.36/0.37, bc 0.19 | raccolta {"episodi":17,"arrivi":"71%","km":15.3,"urtiKm":0.2,"uscite":1,"fermi":1,"rossiKm":0.26,"sfregKm":0.65,"scarto":0.43,"kmh":39.2} | rete {"episodi":21,"arrivi":"71%","km":24.2,"urtiKm":0.17,"uscite":0,"fermi":2,"rossiKm":0.33,"sfregKm":0.45,"scarto":0.26,"kmh":41.5} | 37 s
+[09:17:53] PPO 7: campioni 18000, tagliati 5%, std 0.36/0.37, bc 0.16 | raccolta {"episodi":19,"arrivi":"68%","km":13.6,"urtiKm":0.15,"uscite":0,"fermi":4,"rossiKm":0.22,"sfregKm":0.44,"scarto":0.46,"kmh":34.1} | 24 s
+[09:18:29] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[09:18:30] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[09:18:32] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[09:18:48] PPO partenza: {"episodi":25,"arrivi":"88%","km":29.2,"urtiKm":0.1,"uscite":0,"fermi":0,"rossiKm":0.1,"sfregKm":0.31,"scarto":0.12,"kmh":44.5} (punteggio 83.4)
+[09:19:09] PPO 1 (solo critico): campioni 18000, KL 0.0000, tagliati 0%, std 0.15/0.15, bc 0.90 | raccolta {"episodi":15,"arrivi":"93%","km":17.8,"urtiKm":0.06,"uscite":0,"fermi":0,"rossiKm":0.56,"sfregKm":0.11,"scarto":0.25,"kmh":39.8} | 21 s
+[09:19:28] PPO 2 (solo critico): campioni 18000, KL 0.0000, tagliati 0%, std 0.15/0.15, bc 0.81 | raccolta {"episodi":16,"arrivi":"88%","km":17.3,"urtiKm":0.12,"uscite":0,"fermi":0,"rossiKm":0.23,"sfregKm":0.46,"scarto":0.26,"kmh":37.5} | 20 s
+[09:19:48] PPO 3 (solo critico): campioni 18000, KL 0.0000, tagliati 0%, std 0.15/0.15, bc 0.73 | raccolta {"episodi":16,"arrivi":"81%","km":18.6,"urtiKm":0.11,"uscite":0,"fermi":1,"rossiKm":0.16,"sfregKm":0.16,"scarto":0.37,"kmh":38.6} | 19 s
+[09:20:12] PPO 4: campioni 18000, KL 0.0149, tagliati 8%, std 0.15/0.15, bc 0.66 | raccolta {"episodi":14,"arrivi":"100%","km":17.6,"urtiKm":0,"uscite":0,"fermi":0,"rossiKm":0.57,"sfregKm":0.28,"scarto":0.3,"kmh":40.3} | 25 s
+[09:20:32] PPO 5: campioni 18000, KL 0.0298 (stop), tagliati 3%, std 0.15/0.15, bc 0.59 | raccolta {"episodi":15,"arrivi":"80%","km":16,"urtiKm":0.13,"uscite":0,"fermi":1,"rossiKm":0.31,"sfregKm":0.38,"scarto":0.79,"kmh":34} | 19 s
+[09:21:01] PPO 6: campioni 18000, KL 0.0174 (stop), tagliati 4%, std 0.15/0.15, bc 0.53 | raccolta {"episodi":14,"arrivi":"86%","km":15.9,"urtiKm":0.06,"uscite":1,"fermi":0,"rossiKm":0.44,"sfregKm":0.5,"scarto":0.24,"kmh":36} | rete {"episodi":23,"arrivi":"91%","km":25.7,"urtiKm":0.04,"uscite":0,"fermi":1,"rossiKm":0.12,"sfregKm":0.31,"scarto":0.13,"kmh":39.3} | salvata (87.6) | 29 s
+[09:21:24] PPO 7: campioni 18000, KL 0.0155 (stop), tagliati 5%, std 0.15/0.15, bc 0.48 | raccolta {"episodi":13,"arrivi":"85%","km":18.1,"urtiKm":0.06,"uscite":0,"fermi":1,"rossiKm":0.11,"sfregKm":0.28,"scarto":0.25,"kmh":40.5} | 23 s
+[09:21:49] PPO 8: campioni 18000, KL 0.0139, tagliati 8%, std 0.15/0.15, bc 0.43 | raccolta {"episodi":19,"arrivi":"68%","km":18.5,"urtiKm":0.22,"uscite":1,"fermi":1,"rossiKm":0.32,"sfregKm":0.11,"scarto":0.28,"kmh":40.3} | 25 s
+[09:22:28] PPO 9: campioni 18000, KL 0.0137, tagliati 7%, std 0.15/0.15, bc 0.39 | raccolta {"episodi":18,"arrivi":"72%","km":18,"urtiKm":0.22,"uscite":0,"fermi":1,"rossiKm":0.44,"sfregKm":0.61,"scarto":0.28,"kmh":38.6} | rete {"episodi":20,"arrivi":"95%","km":23.1,"urtiKm":0,"uscite":1,"fermi":0,"rossiKm":0.22,"sfregKm":0.39,"scarto":0.19,"kmh":37.6} | salvata (90.9) | 39 s
+[09:22:53] PPO 10: campioni 18000, KL 0.0099, tagliati 6%, std 0.15/0.15, bc 0.35 | raccolta {"episodi":20,"arrivi":"90%","km":18.7,"urtiKm":0.05,"uscite":1,"fermi":0,"rossiKm":0.21,"sfregKm":0.32,"scarto":0.26,"kmh":40.6} | 24 s
+[09:23:17] PPO 11: campioni 18000, KL 0.0104, tagliati 7%, std 0.15/0.15, bc 0.31 | raccolta {"episodi":17,"arrivi":"76%","km":16,"urtiKm":0.19,"uscite":0,"fermi":1,"rossiKm":0.12,"sfregKm":0.25,"scarto":0.27,"kmh":41.6} | 24 s
+[09:23:55] PPO 12: campioni 18000, KL 0.0119, tagliati 7%, std 0.15/0.15, bc 0.28 | raccolta {"episodi":15,"arrivi":"87%","km":18.2,"urtiKm":0.11,"uscite":0,"fermi":0,"rossiKm":0.22,"sfregKm":0,"scarto":0.24,"kmh":39.9} | rete {"episodi":20,"arrivi":"80%","km":21.8,"urtiKm":0.09,"uscite":1,"fermi":1,"rossiKm":0.23,"sfregKm":0.28,"scarto":0.23,"kmh":35.7} | 38 s
+[09:24:20] PPO 13: campioni 18000, KL 0.0113, tagliati 6%, std 0.15/0.15, bc 0.25 | raccolta {"episodi":13,"arrivi":"77%","km":17.6,"urtiKm":0.11,"uscite":0,"fermi":1,"rossiKm":0.06,"sfregKm":0.34,"scarto":0.28,"kmh":38.2} | 24 s
+[09:24:44] PPO 14: campioni 18000, KL 0.0110, tagliati 6%, std 0.15/0.15, bc 0.23 | raccolta {"episodi":17,"arrivi":"82%","km":18.5,"urtiKm":0.05,"uscite":1,"fermi":1,"rossiKm":0.16,"sfregKm":0.54,"scarto":0.3,"kmh":39.9} | 24 s
+[09:25:19] PPO 15: campioni 18000, KL 0.0107, tagliati 7%, std 0.15/0.15, bc 0.21 | raccolta {"episodi":12,"arrivi":"100%","km":17.2,"urtiKm":0,"uscite":0,"fermi":0,"rossiKm":0.41,"sfregKm":0.23,"scarto":0.25,"kmh":42.6} | rete {"episodi":22,"arrivi":"95%","km":22.2,"urtiKm":0.04,"uscite":0,"fermi":0,"rossiKm":0.13,"sfregKm":0.31,"scarto":0.13,"kmh":37.4} | salvata (91.4) | 35 s
+[09:25:42] PPO 16: campioni 18000, KL 0.0136, tagliati 7%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":17,"arrivi":"82%","km":17.4,"urtiKm":0.17,"uscite":0,"fermi":0,"rossiKm":0.23,"sfregKm":0.17,"scarto":0.27,"kmh":42.6} | 23 s
+[09:26:06] PPO 17: campioni 18000, KL 0.0109, tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":15,"arrivi":"87%","km":16.7,"urtiKm":0.06,"uscite":0,"fermi":1,"rossiKm":0.42,"sfregKm":0.42,"scarto":0.26,"kmh":39.1} | 23 s
+[09:26:42] PPO 18: campioni 18000, KL 0.0141, tagliati 7%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":15,"arrivi":"80%","km":17.6,"urtiKm":0.17,"uscite":0,"fermi":0,"rossiKm":0.17,"sfregKm":0,"scarto":0.3,"kmh":39.9} | rete {"episodi":25,"arrivi":"84%","km":24.7,"urtiKm":0.04,"uscite":0,"fermi":3,"rossiKm":0.24,"sfregKm":0.45,"scarto":0.21,"kmh":40.7} | 37 s
+[09:27:07] PPO 19: campioni 18000, KL 0.0123, tagliati 7%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":14,"arrivi":"100%","km":17.9,"urtiKm":0,"uscite":0,"fermi":0,"rossiKm":0.5,"sfregKm":0.11,"scarto":0.26,"kmh":40.5} | 24 s
+[09:27:31] PPO 20: campioni 18000, KL 0.0076, tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":15,"arrivi":"73%","km":16,"urtiKm":0.13,"uscite":0,"fermi":2,"rossiKm":0.44,"sfregKm":0.25,"scarto":0.28,"kmh":38.5} | 24 s
+[09:28:06] PPO 21: campioni 18000, KL 0.0085, tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":20,"arrivi":"85%","km":18.3,"urtiKm":0.11,"uscite":0,"fermi":1,"rossiKm":0.27,"sfregKm":0.44,"scarto":0.26,"kmh":40.7} | rete {"episodi":24,"arrivi":"75%","km":24.7,"urtiKm":0.08,"uscite":0,"fermi":4,"rossiKm":0.16,"sfregKm":0.53,"scarto":0.21,"kmh":40.1} | 35 s
+[09:28:30] PPO 22: campioni 18000, KL 0.0093, tagliati 5%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":17,"arrivi":"88%","km":18.2,"urtiKm":0.11,"uscite":0,"fermi":0,"rossiKm":0.27,"sfregKm":0.27,"scarto":0.25,"kmh":41.3} | 25 s
+[09:28:55] PPO 23: campioni 18000, KL 0.0117, tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":16,"arrivi":"88%","km":14.9,"urtiKm":0.07,"uscite":0,"fermi":1,"rossiKm":0.27,"sfregKm":0.2,"scarto":0.28,"kmh":40.8} | 24 s
+[09:29:27] PPO 24: campioni 18000, KL 0.0155 (stop), tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":18,"arrivi":"83%","km":16.6,"urtiKm":0.18,"uscite":0,"fermi":0,"rossiKm":0.12,"sfregKm":0.3,"scarto":0.25,"kmh":38.4} | rete {"episodi":20,"arrivi":"90%","km":24.4,"urtiKm":0.08,"uscite":0,"fermi":0,"rossiKm":0.33,"sfregKm":0.29,"scarto":0.2,"kmh":39.7} | 32 s
+[09:29:49] PPO 25: campioni 18000, KL 0.0112, tagliati 7%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":14,"arrivi":"93%","km":19.4,"urtiKm":0.05,"uscite":0,"fermi":0,"rossiKm":0.36,"sfregKm":0.31,"scarto":0.24,"kmh":41.6} | 23 s
+[09:30:14] PPO 26: campioni 18000, KL 0.0126, tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":16,"arrivi":"94%","km":19.1,"urtiKm":0.05,"uscite":0,"fermi":0,"rossiKm":0.16,"sfregKm":0.42,"scarto":0.27,"kmh":39.8} | 24 s
+[09:30:49] PPO 27: campioni 18000, KL 0.0082, tagliati 5%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":15,"arrivi":"80%","km":16.1,"urtiKm":0.06,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.31,"scarto":0.3,"kmh":36.6} | rete {"episodi":24,"arrivi":"96%","km":25,"urtiKm":0.04,"uscite":0,"fermi":0,"rossiKm":0.12,"sfregKm":0.4,"scarto":0.2,"kmh":39.5} | salvata (92.4) | 35 s
+[09:31:13] PPO 28: campioni 18000, KL 0.0110, tagliati 7%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":19,"arrivi":"89%","km":20.5,"urtiKm":0.1,"uscite":0,"fermi":0,"rossiKm":0.24,"sfregKm":0.2,"scarto":0.25,"kmh":42} | 24 s
+[09:31:37] PPO 29: campioni 18000, KL 0.0125, tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":18,"arrivi":"83%","km":18.2,"urtiKm":0.16,"uscite":0,"fermi":0,"rossiKm":0.33,"sfregKm":0.11,"scarto":0.24,"kmh":40.7} | 24 s
+[09:32:14] PPO 30: campioni 18000, KL 0.0123, tagliati 6%, std 0.15/0.15, bc 0.20 | raccolta {"episodi":22,"arrivi":"86%","km":18.3,"urtiKm":0,"uscite":1,"fermi":2,"rossiKm":0.22,"sfregKm":0.38,"scarto":0.29,"kmh":38.1} | rete {"episodi":21,"arrivi":"90%","km":25.1,"urtiKm":0.04,"uscite":0,"fermi":1,"rossiKm":0.36,"sfregKm":0.24,"scarto":0.15,"kmh":40.4} | 37 s
+[09:37:56] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[09:37:57] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[09:38:00] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[09:38:14] affinamento, partenza: {"episodi":20,"arrivi":"90%","km":26.2,"urtiKm":0,"uscite":0,"fermi":2,"rossiKm":0.08,"sfregKm":0.53,"scarto":0.26,"kmh":42} (punteggio 87.7)
+[09:39:04] DAgger 0: beta 0.20, dati 45000, errore 0.0362 | raccolta {"episodi":47,"arrivi":"89%","km":46.4,"urtiKm":0.04,"uscite":1,"fermi":2,"rossiKm":0.04,"sfregKm":0.6,"scarto":0.23,"kmh":38.3} | rete {"episodi":22,"arrivi":"91%","km":25.9,"urtiKm":0.08,"uscite":0,"fermi":0,"rossiKm":0.23,"sfregKm":0.31,"scarto":0.14,"kmh":42.5} | 50 s
+[09:40:03] DAgger 1: beta 0.10, dati 90000, errore 0.0355 | raccolta {"episodi":43,"arrivi":"88%","km":49.3,"urtiKm":0.06,"uscite":0,"fermi":2,"rossiKm":0.08,"sfregKm":0.28,"scarto":0.13,"kmh":41.8} | rete {"episodi":25,"arrivi":"88%","km":26.3,"urtiKm":0.08,"uscite":0,"fermi":1,"rossiKm":0.3,"sfregKm":0.27,"scarto":0.13,"kmh":42.8} | 59 s
+[09:41:13] DAgger 2: beta 0.05, dati 135000, errore 0.0343 | raccolta {"episodi":43,"arrivi":"95%","km":47.2,"urtiKm":0.04,"uscite":0,"fermi":0,"rossiKm":0.28,"sfregKm":0.15,"scarto":0.13,"kmh":41} | rete {"episodi":20,"arrivi":"90%","km":24.3,"urtiKm":0.04,"uscite":1,"fermi":0,"rossiKm":0.21,"sfregKm":0.04,"scarto":0.13,"kmh":41.8} | 70 s
+[09:42:33] DAgger 3: beta 0.03, dati 180000, errore 0.0329 | raccolta {"episodi":47,"arrivi":"85%","km":51.4,"urtiKm":0.12,"uscite":0,"fermi":1,"rossiKm":0.25,"sfregKm":0.35,"scarto":0.21,"kmh":41.7} | rete {"episodi":25,"arrivi":"80%","km":25.5,"urtiKm":0.08,"uscite":1,"fermi":2,"rossiKm":0.12,"sfregKm":0.24,"scarto":0.15,"kmh":40.9} | 80 s
+[09:44:05] DAgger 4: beta 0.01, dati 225000, errore 0.0321 | raccolta {"episodi":50,"arrivi":"88%","km":48.1,"urtiKm":0.04,"uscite":0,"fermi":4,"rossiKm":0.31,"sfregKm":0.42,"scarto":0.13,"kmh":39.8} | rete {"episodi":24,"arrivi":"79%","km":21.2,"urtiKm":0.09,"uscite":0,"fermi":3,"rossiKm":0.24,"sfregKm":0.61,"scarto":0.17,"kmh":34.4} | 92 s
+[10:40:01] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[10:40:02] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[10:40:05] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[10:40:17] misura rete: {"episodi":13,"arrivi":"46%","km":15.2,"urtiKm":0.13,"uscite":2,"fermi":3,"rossiKm":0,"sfregKm":0.39,"scarto":0.23,"kmh":51.4,"voluta":101}
+[10:40:17] misura maestro: {"episodi":17,"arrivi":"47%","km":19.7,"urtiKm":0.3,"uscite":0,"fermi":3,"rossiKm":0,"sfregKm":0.25,"scarto":0.24,"kmh":63,"voluta":113}
+[10:43:49] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[10:43:50] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[10:43:53] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[10:44:51] DAgger 0: beta 1.00, dati 36000, errore 0.0259 | raccolta {"episodi":47,"arrivi":"79%","km":58.3,"urtiKm":0.05,"uscite":5,"fermi":2,"rossiKm":0,"sfregKm":0.26,"scarto":0.18,"kmh":60,"voluta":106} | rete {"episodi":32,"arrivi":"66%","km":37.1,"urtiKm":0.24,"uscite":2,"fermi":0,"rossiKm":0,"sfregKm":0.43,"scarto":0.22,"kmh":58.3,"voluta":104} | 58 s
+[10:44:51]   salvata (punteggio 76.4)
+[10:45:49] DAgger 1: beta 0.50, dati 72000, errore 0.0262 | raccolta {"episodi":45,"arrivi":"87%","km":58.2,"urtiKm":0.07,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.34,"scarto":0.2,"kmh":60.5,"voluta":104} | rete {"episodi":35,"arrivi":"60%","km":34.3,"urtiKm":0.23,"uscite":4,"fermi":2,"rossiKm":0,"sfregKm":0.38,"scarto":0.23,"kmh":55,"voluta":100} | 58 s
+[10:46:56] DAgger 2: beta 0.25, dati 108000, errore 0.0200 | raccolta {"episodi":45,"arrivi":"87%","km":55.2,"urtiKm":0.07,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.25,"scarto":0.25,"kmh":57,"voluta":104} | rete {"episodi":33,"arrivi":"82%","km":35.4,"urtiKm":0.11,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.31,"scarto":0.23,"kmh":56.7,"voluta":111} | 68 s
+[10:46:56]   salvata (punteggio 95.6)
+[10:48:13] DAgger 3: beta 0.13, dati 144000, errore 0.0136 | raccolta {"episodi":46,"arrivi":"74%","km":54.9,"urtiKm":0.13,"uscite":3,"fermi":2,"rossiKm":0,"sfregKm":0.27,"scarto":0.18,"kmh":58.4,"voluta":98} | rete {"episodi":33,"arrivi":"82%","km":39.5,"urtiKm":0.08,"uscite":1,"fermi":2,"rossiKm":0,"sfregKm":0.43,"scarto":0.19,"kmh":62.2,"voluta":101} | 76 s
+[10:48:13]   salvata (punteggio 97.7)
+[10:49:42] DAgger 4: beta 0.06, dati 180000, errore 0.0099 | raccolta {"episodi":45,"arrivi":"80%","km":58.8,"urtiKm":0.08,"uscite":2,"fermi":2,"rossiKm":0,"sfregKm":0.34,"scarto":0.18,"kmh":60.3,"voluta":108} | rete {"episodi":26,"arrivi":"81%","km":36.4,"urtiKm":0.08,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.16,"scarto":0.21,"kmh":64.4,"voluta":114} | 90 s
+[10:49:42]   salvata (punteggio 97.9)
+[10:51:22] DAgger 5: beta 0.03, dati 216000, errore 0.0079 | raccolta {"episodi":48,"arrivi":"79%","km":58.3,"urtiKm":0.14,"uscite":2,"fermi":0,"rossiKm":0,"sfregKm":0.41,"scarto":0.18,"kmh":61.1,"voluta":105} | rete {"episodi":24,"arrivi":"83%","km":34.6,"urtiKm":0.06,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.43,"scarto":0.17,"kmh":58,"voluta":109} | 99 s
+[10:51:22]   salvata (punteggio 97.9)
+[10:53:12] DAgger 6: beta 0.02, dati 252000, errore 0.0064 | raccolta {"episodi":48,"arrivi":"73%","km":55.7,"urtiKm":0.22,"uscite":0,"fermi":1,"rossiKm":0,"sfregKm":0.23,"scarto":0.17,"kmh":58.5,"voluta":101} | rete {"episodi":28,"arrivi":"86%","km":36.6,"urtiKm":0,"uscite":2,"fermi":2,"rossiKm":0,"sfregKm":0.25,"scarto":0.18,"kmh":58.9,"voluta":107} | 110 s
+[10:53:12]   salvata (punteggio 102.9)
+[10:54:02] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[10:54:04] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[10:54:05] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[10:55:08] misura rete: {"episodi":76,"arrivi":"76%","km":98,"urtiKm":0.12,"uscite":2,"fermi":4,"rossiKm":0,"sfregKm":0.34,"scarto":0.22,"kmh":60.3,"voluta":109}
+[10:55:08] misura maestro: {"episodi":78,"arrivi":"85%","km":99,"urtiKm":0.09,"uscite":1,"fermi":2,"rossiKm":0,"sfregKm":0.31,"scarto":0.17,"kmh":61.4,"voluta":113}
+[10:55:48] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[10:55:49] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[10:55:51] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[10:56:04] affinamento, partenza: {"episodi":33,"arrivi":"73%","km":38.1,"urtiKm":0.13,"uscite":0,"fermi":4,"rossiKm":0,"sfregKm":0.42,"scarto":0.22,"kmh":60.1,"voluta":109} (punteggio 86.9)
+[10:56:52] DAgger 0: beta 0.20, dati 45000, errore 0.0057 | raccolta {"episodi":59,"arrivi":"85%","km":74.5,"urtiKm":0.09,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.27,"scarto":0.18,"kmh":60.5,"voluta":115} | rete {"episodi":26,"arrivi":"85%","km":33.6,"urtiKm":0.03,"uscite":2,"fermi":1,"rossiKm":0,"sfregKm":0.39,"scarto":0.18,"kmh":53,"voluta":107} | 48 s
+[10:56:52]   salvata (punteggio 99.1)
+[10:57:51] DAgger 1: beta 0.10, dati 90000, errore 0.0056 | raccolta {"episodi":59,"arrivi":"85%","km":76.5,"urtiKm":0.08,"uscite":2,"fermi":1,"rossiKm":0,"sfregKm":0.16,"scarto":0.16,"kmh":63.1,"voluta":112} | rete {"episodi":30,"arrivi":"77%","km":37.8,"urtiKm":0.13,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.37,"scarto":0.17,"kmh":62.5,"voluta":107} | 59 s
+[10:59:01] DAgger 2: beta 0.05, dati 135000, errore 0.0056 | raccolta {"episodi":48,"arrivi":"88%","km":72.3,"urtiKm":0.04,"uscite":0,"fermi":3,"rossiKm":0,"sfregKm":0.26,"scarto":0.17,"kmh":59.2,"voluta":110} | rete {"episodi":28,"arrivi":"89%","km":35.6,"urtiKm":0.03,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.39,"scarto":0.19,"kmh":61,"voluta":116} | 71 s
+[10:59:01]   salvata (punteggio 105.8)
+[11:00:25] DAgger 3: beta 0.03, dati 180000, errore 0.0055 | raccolta {"episodi":56,"arrivi":"88%","km":76.2,"urtiKm":0.07,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.22,"scarto":0.19,"kmh":62.1,"voluta":107} | rete {"episodi":26,"arrivi":"77%","km":34.7,"urtiKm":0.12,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.29,"scarto":0.17,"kmh":58.4,"voluta":120} | 84 s
+[11:01:56] DAgger 4: beta 0.01, dati 225000, errore 0.0052 | raccolta {"episodi":61,"arrivi":"79%","km":70.3,"urtiKm":0.11,"uscite":1,"fermi":4,"rossiKm":0,"sfregKm":0.34,"scarto":0.18,"kmh":57.6,"voluta":106} | rete {"episodi":30,"arrivi":"77%","km":38.8,"urtiKm":0.13,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.26,"scarto":0.18,"kmh":64.1,"voluta":114} | 91 s
+[11:03:37] DAgger 5: beta 0.01, dati 270000, errore 0.0049 | raccolta {"episodi":62,"arrivi":"79%","km":74.6,"urtiKm":0.09,"uscite":4,"fermi":2,"rossiKm":0,"sfregKm":0.31,"scarto":0.16,"kmh":61.2,"voluta":101} | rete {"episodi":33,"arrivi":"88%","km":39.1,"urtiKm":0.05,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.23,"scarto":0.17,"kmh":60.8,"voluta":101} | 101 s
+[11:04:12] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:04:14] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:04:15] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:05:21] misura rete: {"episodi":75,"arrivi":"80%","km":99.3,"urtiKm":0.08,"uscite":4,"fermi":3,"rossiKm":0,"sfregKm":0.33,"scarto":0.19,"kmh":61,"voluta":109}
+[11:05:21] misura maestro: {"episodi":85,"arrivi":"76%","km":98.8,"urtiKm":0.17,"uscite":0,"fermi":3,"rossiKm":0,"sfregKm":0.37,"scarto":0.16,"kmh":62.4,"voluta":113}
+[11:18:02] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:18:03] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:18:04] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:18:19] affinamento, partenza: {"episodi":31,"arrivi":"77%","km":37.8,"urtiKm":0.05,"uscite":1,"fermi":4,"rossiKm":0,"sfregKm":0.45,"scarto":0.22,"kmh":60.8,"voluta":109} (punteggio 93.0)
+[11:19:10] DAgger 0: beta 0.20, dati 45000, errore 0.0047 | raccolta {"episodi":64,"arrivi":"88%","km":77,"urtiKm":0.08,"uscite":2,"fermi":0,"rossiKm":0,"sfregKm":0.27,"scarto":0.2,"kmh":63.3,"voluta":116} | rete {"episodi":30,"arrivi":"77%","km":38.4,"urtiKm":0.13,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.34,"scarto":0.17,"kmh":61.6,"voluta":102} | 52 s
+[11:20:15] DAgger 1: beta 0.10, dati 90000, errore 0.0049 | raccolta {"episodi":63,"arrivi":"79%","km":75.8,"urtiKm":0.13,"uscite":2,"fermi":1,"rossiKm":0,"sfregKm":0.21,"scarto":0.18,"kmh":63.5,"voluta":114} | rete {"episodi":27,"arrivi":"78%","km":38.1,"urtiKm":0.08,"uscite":2,"fermi":1,"rossiKm":0,"sfregKm":0.18,"scarto":0.17,"kmh":62.5,"voluta":103} | 65 s
+[11:20:15]   salvata (punteggio 94.1)
+[11:21:29] DAgger 2: beta 0.05, dati 135000, errore 0.0052 | raccolta {"episodi":57,"arrivi":"81%","km":75,"urtiKm":0.12,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.2,"scarto":0.19,"kmh":62,"voluta":111} | rete {"episodi":29,"arrivi":"69%","km":41.8,"urtiKm":0.19,"uscite":0,"fermi":1,"rossiKm":0,"sfregKm":0.26,"scarto":0.19,"kmh":65.1,"voluta":126} | 74 s
+[11:22:53] DAgger 3: beta 0.03, dati 180000, errore 0.0052 | raccolta {"episodi":54,"arrivi":"74%","km":66.9,"urtiKm":0.09,"uscite":3,"fermi":5,"rossiKm":0,"sfregKm":0.48,"scarto":0.26,"kmh":57,"voluta":106} | rete {"episodi":34,"arrivi":"71%","km":38.3,"urtiKm":0.13,"uscite":3,"fermi":2,"rossiKm":0,"sfregKm":0.26,"scarto":0.2,"kmh":60.5,"voluta":117} | 84 s
+[11:24:22] DAgger 4: beta 0.01, dati 225000, errore 0.0050 | raccolta {"episodi":51,"arrivi":"88%","km":65.4,"urtiKm":0.06,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.32,"scarto":0.21,"kmh":57.1,"voluta":112} | rete {"episodi":28,"arrivi":"82%","km":36.9,"urtiKm":0,"uscite":2,"fermi":3,"rossiKm":0,"sfregKm":0.43,"scarto":0.16,"kmh":59.4,"voluta":101} | 89 s
+[11:24:22]   salvata (punteggio 98.7)
+[11:26:05] DAgger 5: beta 0.01, dati 270000, errore 0.0048 | raccolta {"episodi":62,"arrivi":"77%","km":71.2,"urtiKm":0.14,"uscite":2,"fermi":2,"rossiKm":0,"sfregKm":0.22,"scarto":0.17,"kmh":61.7,"voluta":107} | rete {"episodi":33,"arrivi":"85%","km":38.3,"urtiKm":0.08,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.34,"scarto":0.19,"kmh":60.7,"voluta":97} | 103 s
+[11:26:05]   salvata (punteggio 100.5)
+[11:27:56] DAgger 6: beta 0.00, dati 315000, errore 0.0045 | raccolta {"episodi":63,"arrivi":"79%","km":73.8,"urtiKm":0.15,"uscite":2,"fermi":0,"rossiKm":0,"sfregKm":0.23,"scarto":0.17,"kmh":61.5,"voluta":105} | rete {"episodi":30,"arrivi":"83%","km":39.2,"urtiKm":0.05,"uscite":3,"fermi":0,"rossiKm":0,"sfregKm":0.38,"scarto":0.18,"kmh":61,"voluta":120} | 111 s
+[11:28:33] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:28:35] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:28:36] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:29:40] misura rete: {"episodi":73,"arrivi":"82%","km":100.3,"urtiKm":0.08,"uscite":4,"fermi":1,"rossiKm":0,"sfregKm":0.3,"scarto":0.18,"kmh":61.3,"voluta":110}
+[11:29:40] misura maestro: {"episodi":86,"arrivi":"78%","km":104.8,"urtiKm":0.13,"uscite":3,"fermi":2,"rossiKm":0,"sfregKm":0.3,"scarto":0.17,"kmh":64.1,"voluta":112}
+[11:13:27] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:13:29] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:13:30] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:14:11] misura rete: {"episodi":43,"arrivi":"84%","km":61,"urtiKm":0.11,"uscite":0,"fermi":0,"rossiKm":0,"sfregKm":0.26,"scarto":0.2,"kmh":63.7,"voluta":108}
+[11:14:11] misura maestro: {"episodi":52,"arrivi":"73%","km":60.5,"urtiKm":0.23,"uscite":0,"fermi":0,"rossiKm":0,"sfregKm":0.17,"scarto":0.17,"kmh":62.6,"voluta":116}
+[11:14:34] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:14:36] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:14:37] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:15:22] misura rete: {"episodi":36,"arrivi":"83%","km":36.9,"urtiKm":0.11,"uscite":0,"fermi":2,"rossiKm":0.22,"sfregKm":0.33,"scarto":0.12,"kmh":38.7}
+[11:15:22] misura maestro: {"episodi":31,"arrivi":"71%","km":35.9,"urtiKm":0.11,"uscite":0,"fermi":5,"rossiKm":0,"sfregKm":0.47,"scarto":0.17,"kmh":39.1}
+[11:16:03] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:16:04] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:16:06] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:16:19] affinamento, partenza: {"episodi":30,"arrivi":"67%","km":34.7,"urtiKm":0.14,"uscite":0,"fermi":5,"rossiKm":0,"sfregKm":0.46,"scarto":0.23,"kmh":60.2,"voluta":106} (punteggio 80.6)
+[11:17:04] DAgger 0: beta 0.20, dati 45000, errore 0.0048 | raccolta {"episodi":58,"arrivi":"84%","km":73.1,"urtiKm":0.1,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.21,"scarto":0.18,"kmh":61.1,"voluta":118} | rete {"episodi":34,"arrivi":"76%","km":38.8,"urtiKm":0.21,"uscite":0,"fermi":0,"rossiKm":0,"sfregKm":0.26,"scarto":0.17,"kmh":60.1,"voluta":99} | 45 s
+[11:17:05]   salvata (punteggio 88.3)
+[11:17:55] DAgger 1: beta 0.10, dati 90000, errore 0.0045 | raccolta {"episodi":59,"arrivi":"81%","km":76.4,"urtiKm":0.12,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.1,"scarto":0.29,"kmh":62,"voluta":115} | rete {"episodi":29,"arrivi":"72%","km":38.9,"urtiKm":0.18,"uscite":0,"fermi":1,"rossiKm":0,"sfregKm":0.21,"scarto":0.19,"kmh":62,"voluta":107} | 51 s
+[11:18:57] DAgger 2: beta 0.05, dati 135000, errore 0.0045 | raccolta {"episodi":57,"arrivi":"79%","km":69.4,"urtiKm":0.14,"uscite":2,"fermi":0,"rossiKm":0,"sfregKm":0.32,"scarto":0.17,"kmh":60.4,"voluta":108} | rete {"episodi":32,"arrivi":"72%","km":38.9,"urtiKm":0.15,"uscite":0,"fermi":3,"rossiKm":0,"sfregKm":0.39,"scarto":0.2,"kmh":62.2,"voluta":117} | 62 s
+[11:20:12] DAgger 3: beta 0.03, dati 180000, errore 0.0045 | raccolta {"episodi":54,"arrivi":"89%","km":76.3,"urtiKm":0.05,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.3,"scarto":0.18,"kmh":62.9,"voluta":107} | rete {"episodi":30,"arrivi":"87%","km":39.1,"urtiKm":0.05,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.41,"scarto":0.17,"kmh":60.4,"voluta":116} | 75 s
+[11:20:12]   salvata (punteggio 102.9)
+[11:21:33] DAgger 4: beta 0.01, dati 225000, errore 0.0043 | raccolta {"episodi":53,"arrivi":"70%","km":70.1,"urtiKm":0.2,"uscite":1,"fermi":1,"rossiKm":0,"sfregKm":0.36,"scarto":0.25,"kmh":56.3,"voluta":107} | rete {"episodi":33,"arrivi":"88%","km":39.2,"urtiKm":0.05,"uscite":0,"fermi":2,"rossiKm":0,"sfregKm":0.2,"scarto":0.18,"kmh":60.5,"voluta":101} | 81 s
+[11:21:33]   salvata (punteggio 104.5)
+[11:23:03] DAgger 5: beta 0.01, dati 270000, errore 0.0043 | raccolta {"episodi":56,"arrivi":"79%","km":72.8,"urtiKm":0.11,"uscite":3,"fermi":1,"rossiKm":0,"sfregKm":0.26,"scarto":0.23,"kmh":60.6,"voluta":107} | rete {"episodi":33,"arrivi":"88%","km":38.1,"urtiKm":0.08,"uscite":0,"fermi":1,"rossiKm":0,"sfregKm":0.39,"scarto":0.15,"kmh":62.9,"voluta":96} | 90 s
+[11:24:44] DAgger 6: beta 0.00, dati 315000, errore 0.0042 | raccolta {"episodi":71,"arrivi":"76%","km":76.7,"urtiKm":0.17,"uscite":1,"fermi":3,"rossiKm":0,"sfregKm":0.2,"scarto":0.2,"kmh":62.6,"voluta":112} | rete {"episodi":23,"arrivi":"96%","km":34.4,"urtiKm":0.03,"uscite":0,"fermi":0,"rossiKm":0,"sfregKm":0.15,"scarto":0.16,"kmh":61.5,"voluta":106} | 101 s
+[11:24:44]   salvata (punteggio 113.4)
+[11:25:07] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:25:08] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:25:08] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:25:21] affinamento, partenza: {"episodi":20,"arrivi":"85%","km":25.8,"urtiKm":0.04,"uscite":0,"fermi":2,"rossiKm":0.19,"sfregKm":0.47,"scarto":0.16,"kmh":41.2} (punteggio 80.2)
+[11:26:06] DAgger 0: beta 0.20, dati 45000, errore 0.0352 | raccolta {"episodi":51,"arrivi":"78%","km":45.4,"urtiKm":0.09,"uscite":1,"fermi":6,"rossiKm":0.07,"sfregKm":0.33,"scarto":0.18,"kmh":38.2} | rete {"episodi":21,"arrivi":"95%","km":26.3,"urtiKm":0,"uscite":0,"fermi":1,"rossiKm":0.08,"sfregKm":0.11,"scarto":0.1,"kmh":41.1} | 45 s
+[11:26:06]   salvata (punteggio 93.6)
+[11:27:02] DAgger 1: beta 0.10, dati 90000, errore 0.0329 | raccolta {"episodi":45,"arrivi":"91%","km":51.8,"urtiKm":0.02,"uscite":1,"fermi":2,"rossiKm":0.04,"sfregKm":0.15,"scarto":0.11,"kmh":42.6} | rete {"episodi":24,"arrivi":"92%","km":25.8,"urtiKm":0.08,"uscite":0,"fermi":0,"rossiKm":0.31,"sfregKm":0.15,"scarto":0.14,"kmh":39.9} | 56 s
+[11:28:08] DAgger 2: beta 0.05, dati 135000, errore 0.0343 | raccolta {"episodi":42,"arrivi":"90%","km":48.6,"urtiKm":0.06,"uscite":0,"fermi":1,"rossiKm":0.25,"sfregKm":0.23,"scarto":0.12,"kmh":40.1} | rete {"episodi":20,"arrivi":"90%","km":21.8,"urtiKm":0.05,"uscite":0,"fermi":1,"rossiKm":0.18,"sfregKm":0.14,"scarto":0.13,"kmh":35.4} | 66 s
+[11:29:26] DAgger 3: beta 0.03, dati 180000, errore 0.0328 | raccolta {"episodi":42,"arrivi":"83%","km":48.2,"urtiKm":0.08,"uscite":1,"fermi":2,"rossiKm":0.29,"sfregKm":0.19,"scarto":0.13,"kmh":40.7} | rete {"episodi":25,"arrivi":"84%","km":27.5,"urtiKm":0.15,"uscite":0,"fermi":0,"rossiKm":0.33,"sfregKm":0.25,"scarto":0.11,"kmh":43.4} | 78 s
+[11:30:52] DAgger 4: beta 0.01, dati 225000, errore 0.0317 | raccolta {"episodi":50,"arrivi":"88%","km":50.4,"urtiKm":0.02,"uscite":2,"fermi":3,"rossiKm":0.24,"sfregKm":0.24,"scarto":0.14,"kmh":41.4} | rete {"episodi":27,"arrivi":"89%","km":25.9,"urtiKm":0.04,"uscite":0,"fermi":2,"rossiKm":0.27,"sfregKm":0.27,"scarto":0.12,"kmh":40.5} | 85 s
+[11:31:40] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:31:41] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:31:41] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:32:44] misura rete: {"episodi":76,"arrivi":"76%","km":96.5,"urtiKm":0.15,"uscite":2,"fermi":2,"rossiKm":0,"sfregKm":0.29,"scarto":0.18,"kmh":59.6,"voluta":109}
+[11:32:44] misura maestro: {"episodi":87,"arrivi":"76%","km":102,"urtiKm":0.14,"uscite":2,"fermi":5,"rossiKm":0,"sfregKm":0.43,"scarto":0.17,"kmh":62.3,"voluta":115}
+[11:33:07] Seregno: zona pronta (45.6505, 9.2046): 15 tessere
+[11:33:08] Monza: zona pronta (45.5836, 9.2737): 17 tessere
+[11:33:08] Giussano: zona pronta (45.6941, 9.2129): 16 tessere
+[11:34:14] misura rete: {"episodi":59,"arrivi":"86%","km":64.3,"urtiKm":0.08,"uscite":0,"fermi":3,"rossiKm":0.06,"sfregKm":0.28,"scarto":0.12,"kmh":40}
+[11:34:14] misura maestro: {"episodi":53,"arrivi":"83%","km":63,"urtiKm":0.03,"uscite":1,"fermi":6,"rossiKm":0,"sfregKm":0.37,"scarto":0.17,"kmh":38.6}
