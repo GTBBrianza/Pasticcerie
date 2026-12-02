@@ -57,6 +57,28 @@ export class Maps {
       ctx.beginPath(); ctx.arc(m.x, m.z, (m.r || 6) / scale, 0, 7); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+    // obiettivi delle missioni: icone diritte; fuori vista restano sul bordo, con la distanza
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    for (const m of this.mission || []) {
+      if (m.offer) continue;
+      const dx = (m.x - car.x) * scale, dz = (m.z - car.z) * scale;
+      let sx = W / 2 + dx * ca - dz * sa, sy = H * 0.64 + dx * sa + dz * ca;
+      const out = sx < 14 || sy < 14 || sx > W - 14 || sy > H - 14;
+      if (out) {
+        const cx = W / 2, cy = H * 0.64, vx = sx - cx, vy = sy - cy;
+        const k = Math.min(Math.abs((vx > 0 ? W - 16 - cx : 16 - cx) / (vx || 1e-6)), Math.abs((vy > 0 ? H - 16 - cy : 16 - cy) / (vy || 1e-6)));
+        sx = cx + vx * k; sy = cy + vy * k;
+      }
+      ctx.fillStyle = m.c; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 12, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = '14px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.icon, sx, sy + 1);
+      if (out) {
+        const d = Math.hypot(m.x - car.x, m.z - car.z);
+        ctx.font = 'bold 11px Arial'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+        const t = d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m', ty = sy + (sy > H / 2 ? -20 : 20);
+        ctx.strokeText(t, sx, ty); ctx.fillStyle = '#fff'; ctx.fillText(t, sx, ty);
+      }
+    }
     // freccia del veicolo
     ctx.save();
     ctx.translate(W / 2, H * 0.64);
@@ -203,6 +225,32 @@ export class Maps {
       ctx.font = `bold ${(feat ? 17 : 13) * devicePixelRatio}px Arial`;
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.strokeText(c.n.toUpperCase(), sx, sy);
       ctx.fillStyle = feat ? '#5a2a72' : '#7b6d82'; ctx.fillText(c.n.toUpperCase(), sx, sy);
+    }
+    // missioni: obiettivi del lavoro in corso (con nome) o, senza lavoro, i negozi con consegne
+    for (const m of this.mission || []) {
+      const [sx, sy] = this.toScreen(m.x, m.z), r = (m.offer ? 11 : 16) * devicePixelRatio;
+      if (sx < -r || sy < -r || sx > W + r || sy > H + r) continue;
+      ctx.globalAlpha = m.offer ? 0.85 : 1;
+      ctx.fillStyle = m.c; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * devicePixelRatio;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = `${(m.offer ? 12 : 18) * devicePixelRatio}px Arial`; ctx.fillStyle = '#000'; ctx.fillText(m.icon, sx, sy + 1);
+      if (m.main || s > 0.9) {
+        ctx.font = `bold ${(m.main ? 14 : 11) * devicePixelRatio}px Arial`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.strokeText(m.label, sx, sy + r + 11 * devicePixelRatio); ctx.fillStyle = m.main ? '#111' : '#5a4320'; ctx.fillText(m.label, sx, sy + r + 11 * devicePixelRatio);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // riquadro del lavoro in corso / dei lavori disponibili
+    const mm = this.mission || [], main = mm.filter((m) => m.main);
+    if (mm.length) {
+      const lines = main.length ? [`🎯 ${this.missionTitle || 'Lavoro in corso'}`, ...main.map((m) => `${m.icon} ${m.label}`)] : ['📦 Consegne disponibili qui vicino', 'Premi J per vedere i lavori'];
+      ctx.font = `${13 * devicePixelRatio}px Arial`; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24 * devicePixelRatio, h = lines.length * 19 * devicePixelRatio + 14 * devicePixelRatio;
+      // in basso a sinistra, sopra la scala (in alto c'e' la ricerca)
+      const y0 = H - 64 * devicePixelRatio - h;
+      ctx.fillStyle = 'rgba(14,20,26,0.82)'; ctx.fillRect(14 * devicePixelRatio, y0, w, h);
+      lines.forEach((l, i) => { ctx.font = `${i === 0 ? 'bold ' : ''}${13 * devicePixelRatio}px Arial`; ctx.fillStyle = i === 0 ? '#fff' : '#cfd9e0'; ctx.fillText(l, 26 * devicePixelRatio, y0 + (7 + i * 19) * devicePixelRatio); });
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     }
     if (dest) {
       const [sx, sy] = this.toScreen(dest[0], dest[1]);

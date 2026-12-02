@@ -239,8 +239,29 @@ export class Career {
     document.getElementById('mission').innerHTML = `<b>${title}</b><div>${line}</div>` + (t !== undefined ? `<div class="timer ${t < 20 ? 'late' : ''}">⏱ ${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}</div>` : '');
   }
 
+  // (dicembre 2026) segnaposti sulle mappe: gli obiettivi del lavoro in corso; senza lavoro, i negozi
+  // vicini che offrono consegne (J). {x, z, icon, label, c (colore), main (obiettivo principale)}
+  marks() {
+    const G = this.G;
+    if (this.mission) return this.mission.marks ? this.mission.marks() : [];
+    const p = G.foot.on ? G.foot : G.vehicle;
+    if (!p || !this.G.meta) return [];
+    this.offerT = (this.offerT || 0) - 1;
+    if (this.offerT <= 0 || !this.offerMarks) {      // ogni ~60 fotogrammi: i 6 negozi piu' vicini
+      this.offerT = 60;
+      const shops = this.pois(p.x, p.z, 2500).filter((q) => q[0] === 0 && q[3].split('|')[0]);
+      shops.sort((a, b) => Math.hypot(a[1] - p.x, a[2] - p.z) - Math.hypot(b[1] - p.x, b[2] - p.z));
+      this.offerMarks = shops.slice(0, 6).map((q) => ({ x: q[1], z: q[2], icon: '📦', label: q[3].split('|')[0], c: '#c98a2c', offer: true }));
+    }
+    return this.offerMarks;
+  }
+
   // eventi della polizia che interessano le missioni
-  onPolice(e) { if (this.mission && this.mission.onPolice) this.mission.onPolice(e); }
+  onPolice(e) {
+    // ricoverato (src/copfire.js): qualunque lavoro in corso salta
+    if (e.type === 'wasted' && this.mission) { this.end(false, 'Ricoverato: lavoro perso'); return; }
+    if (this.mission && this.mission.onPolice) this.mission.onPolice(e);
+  }
 
   // carro attrezzi: fuori benzina
   tow() {
@@ -298,12 +319,16 @@ class Delivery {
     this.t -= dt;
     if (!G.foot.on && G.vehicle.impact > 0.2) { this.cargo = Math.max(0, this.cargo - G.vehicle.impact * 0.35); if (this.cargo < 0.55 && !this.warned) { this.warned = true; G.dialog(this.giver, 'Attento! Se arrivano schiacciati non li paga nessuno!'); } }
     const d = Math.hypot(this.drop.x - v.x, this.drop.z - v.z);
-    C.panelText(this.title, `Consegna in <b>${this.drop.name}</b> (${Math.round(d)} m) · carico integro ${Math.round(this.cargo * 100)}%`, this.t);
-    if (d < 30 && kmh < 6) {
+    C.panelText(this.title, `Consegna in <b>${this.drop.name}</b> (${Math.round(d)} m) · carico integro ${Math.round(this.cargo * 100)}%${G.foot.on && d < 60 ? ' · <b>torna in auto: il carico è lì</b>' : ''}`, this.t);
+    if (d < 30 && kmh < 6 && !G.foot.on) {
       const late = this.t < 0, pay = Math.round(this.reward * (0.25 + 0.75 * this.cargo) * (late ? 0.5 : 1) + (this.t > 60 ? 25 : 0));
       G.dialog('cliente', this.cargo < 0.5 ? 'Ma sono tutti rovinati… va be\', ecco qualcosa.' : late ? 'Finalmente! Era ora.' : 'Perfetto, grazie mille! Tenga pure il resto.');
       C.end(true, `consegna in ${this.drop.name}`, pay);
     } else if (this.t < -90) C.end(false, 'Consegna troppo in ritardo: il cliente ha annullato');
+  }
+  marks() {
+    return this.stage === 'pickup' ? [{ x: this.shop[1], z: this.shop[2], icon: '📦', label: 'Ritiro: ' + this.shopName, c: '#ffb020', main: true }]
+      : [{ x: this.drop.x, z: this.drop.z, icon: '🏁', label: 'Consegna: ' + this.drop.name, c: '#36c275', main: true }];
   }
   cleanup() {}
 }
@@ -324,7 +349,7 @@ class Chase {
     const C = this.C, G = C.G, c = this.car;
     if (!c) return;
     this.t -= dt;
-    const d = Math.hypot(c.v.x - G.vehicle.x, c.v.z - G.vehicle.z);
+    const me = G.foot.on ? G.foot : G.vehicle, d = Math.hypot(c.v.x - me.x, c.v.z - me.z);
     this.navT -= dt;
     if (this.navT <= 0 && c.mode === 'runner') { this.navT = 3; G.setDest([c.v.x, c.v.z], true); }
     C.panelText(this.title, c.mode === 'caught' ? 'Fermato!' : `Speronala: resistenza ${Math.round(c.hp)}% · distanza ${Math.round(d)} m`, this.t);
@@ -336,6 +361,7 @@ class Chase {
     if (e.type === 'runnerCaught') { C.G.dialog('bassi', 'Ottimo lavoro! Ci pensiamo noi adesso. Il compenso arriva subito.'); C.end(true, 'pirata della strada fermato', this.reward); }
     if (e.type === 'runnerLost') C.end(false, 'Hai perso il pirata');
   }
+  marks() { const c = this.car; return c && c.mode === 'runner' ? [{ x: c.v.x, z: c.v.z, icon: '🚨', label: 'Pirata della strada', c: '#ff3b30', main: true }] : []; }
   cleanup() { const c = this.car; if (c) setTimeout(() => { if (this.C.G.police.cars.includes(c)) this.C.G.police.remove(c); }, 12000); }
 }
 
@@ -359,5 +385,7 @@ class Evade {
     if (e.type === 'escape') { C.G.dialog('biondo', 'Pulito. Sapevo di potermi fidare. Ci vediamo in giro.'); C.end(true, 'polizia seminata', this.reward); }
     if (e.type === 'arrest') C.end(false, 'Arrestato: il pacco è stato sequestrato');
   }
+  // dove la polizia ti ha visto l'ultima volta: da li' bisogna allontanarsi
+  marks() { const P = this.C.G.police; return P.heat >= 1 && P.lastSeen ? [{ x: P.lastSeen[0], z: P.lastSeen[1], icon: '🕶️', label: 'Ultimo avvistamento: allontanati', c: '#2f6bff', main: true }] : []; }
   cleanup() {}
 }

@@ -473,7 +473,11 @@ export class Weapons {
       const body = police ? o.v : o, model = police ? o.model : o === G.vehicle ? G.carModel : o.model;
       if (CR && model) CR.bullet(body, model, p, dir, dmg);
       o.hp = (o.hp === undefined ? 100 : o.hp) - dmg * 0.35;
-      if (police && h.kind === 'car' && o.hp <= 0) o.wreck = true;          // volante in fuga fermata
+      // pirata della strada (missione): ogni colpo conta come una speronata; a zero e' fermato
+      if (police && o.mode === 'runner' && G.police) {
+        G.police.events.push({ type: 'runnerHit', hp: Math.max(0, o.hp) });
+        if (o.hp <= 0) { o.mode = 'caught'; G.police.events.push({ type: 'runnerCaught' }); }
+      }
       if (o.hp <= 0 && G.fire) G.fire.ignite(o, police ? 'police' : o === G.vehicle ? 'player' : o.model ? 'static' : 'car');
       return true;
     }

@@ -1099,6 +1099,31 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Missioni: controllo e segnaposti sulla mappa (dicembre 2026)
+
+**Le tre missioni** (tasto J): tutte provate dall'inizio alla fine, partendo dal Duomo.
+
+| Missione | Cosa si fa | Paga |
+|---|---|---|
+| 📦 Consegna | Ritiro in un negozio vero entro 2,5 km, consegna a tempo in una via a 1-3,5 km. Gli urti rovinano il carico. | da 70 € + 55 €/km, ridotta da carico rovinato e ritardo |
+| 🚨 Pirata della strada | Un'auto in fuga va speronata, o ora anche colpita con le armi, finché non si ferma. | 380-620 € |
+| 🕶️ Il pacco che scotta | Arrivano 2 o 3 stelle e devi seminare la polizia entro 5 minuti. | 850-1.050 € |
+
+**Correzioni**:
+- se vieni ricoverato (salute a zero) il lavoro in corso fallisce. Prima "Il pacco che scotta" restava
+  aperto fino allo scadere del tempo;
+- il pirata colpito con le armi conta i colpi come speronate e a zero si ferma: missione compiuta.
+  Prima prendeva fuoco e continuava a scappare;
+- la consegna vale solo in auto, perché il carico è lì. A piedi vicino alla meta il gioco te lo ricorda;
+- la distanza dal pirata si misura da dove sei, anche a piedi.
+
+**Segnaposti sulle mappe**:
+- **Minimappa**: mostra gli obiettivi del lavoro in corso (📦 ritiro, 🏁 consegna, 🚨 pirata, 🕶️ ultimo
+  avvistamento della polizia). Se sono fuori vista restano sul bordo con la distanza.
+- **Mappa grande (M)**: mostra le stesse icone con il nome e, in basso a sinistra, un riquadro con il
+  lavoro in corso. Senza lavori mostra i 6 negozi vicini che offrono consegne (📦) con l'invito a
+  premere J.
+
 ## Nuova partita e Carica partita (dicembre 2026)
 
 - **Sezione "Partita" nel menu iniziale**: ci sono tre slot di salvataggio. Ogni slot mostra soldi,

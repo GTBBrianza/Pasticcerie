@@ -761,7 +761,7 @@ function policeEvents() {
   for (const e of P.events.splice(0)) {
     if (e.type === 'stars') { showToast(`🚨 Polizia: ${'★'.repeat(e.stars)} — ti stanno cercando!`, 2200); if (G.say) G.say('radio', e.stars); }
     if (G.career) G.career.onPolice(e);
-    if (e.type === 'runnerHit' || e.type === 'runnerCaught' || e.type === 'runnerLost') continue;
+    if (e.type === 'runnerHit' || e.type === 'runnerCaught' || e.type === 'runnerLost' || e.type === 'wasted') continue;
     else if (e.type === 'suv') showToast('🚙 Arriva il SUV Patrol!', 2200);
     else if (e.type === 'roadblock') { showToast('🚧 Posto di blocco più avanti!', 2200); if (G.say) G.say('roadblock'); }
     else if (e.type === 'escape') { showToast(`😮‍💨 Hai seminato la polizia (${'★'.repeat(Math.max(1, e.stars))})`, 3000); if (G.say) G.say('escape'); if (G.onEscape) G.onEscape(e.stars); }
@@ -785,6 +785,8 @@ function policeEvents() {
       (P.bust > 0.2 ? `<small>🚔 Arresto in corso… ${Math.round(P.bust / 3 * 100)}%</small>` : !P.seen ? `<small>Ti cercano: fatti perdere di vista (${Math.max(0, Math.ceil(10 + st * 5 - P.unseen))} s)</small>` : '<small>Inseguimento</small>');
   } else el.classList.add('hidden');
   G.maps.markers = P.blips();
+  G.maps.mission = G.career ? G.career.marks() : [];
+  G.maps.missionTitle = G.career && G.career.mission ? G.career.mission.title : '';
 }
 
 function checkInfractions(v, kmh, now) {

@@ -95,7 +95,7 @@ export class CopFire {
     if (this.pending) return;
     G.toast && G.toast('🏥 Ricoverato! (−10% dei soldi, stelle azzerate)', 3500);
     if (G.career) { const lost = Math.round(Math.max(0, G.career.money) * 0.1); G.career.pay(lost); }
-    if (G.police) { G.police.clear(); G.police.heat = 0; }
+    if (G.police) { G.police.clear(); G.police.heat = 0; G.police.events.push({ type: 'wasted' }); }
     this.after('hospital', 1.8);
   }
   // fine del fermo o del ricovero: si riparte dalla caserma o dall'ospedale piu' vicini
