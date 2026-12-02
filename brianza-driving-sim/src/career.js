@@ -157,8 +157,8 @@ export class Career {
     this.panel = items;
     const el = document.getElementById('shop');
     if (this.sel === undefined || this.sel >= items.length) this.sel = 0;
-    el.innerHTML = `<h3>${title}</h3><div class="money">💶 € ${fmt(this.money)}</div>` + items.map((it, i) => `<button data-i="${i}" ${it.ok ? '' : 'disabled'} class="${i === this.sel ? 'sel' : ''}"><b>${i + 1}</b> ${it.t}</button>`).join('') + '<div class="hint">1-' + items.length + ' per scegliere · G o Esc per chiudere · gamepad: croce ↑↓, A/croce sceglie, B/cerchio chiude</div>';
-    el.querySelectorAll('button').forEach((b) => { b.onclick = () => this.choose(+b.dataset.i); });
+    el.innerHTML = `<h3>${title}</h3><div class="money">💶 € ${fmt(this.money)}</div>` + items.map((it, i) => `<button data-i="${i}" ${it.ok ? '' : 'disabled'} class="${i === this.sel ? 'sel' : ''}"><b>${i + 1}</b> ${it.t}</button>`).join('') + '<button class="close" data-close="1">✕ Chiudi</button><div class="hint">1-' + items.length + ' per scegliere · G o Esc per chiudere · gamepad: croce ↑↓, A/croce sceglie, B/cerchio chiude</div>';
+    el.querySelectorAll('button').forEach((b) => { b.onclick = () => (b.dataset.close ? this.close() : this.choose(+b.dataset.i)); });
     el.classList.remove('hidden');
   }
 

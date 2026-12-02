@@ -231,6 +231,7 @@ export class Input {
       now.touchpad = !!tp;
       this.padPrev[gp.index] = now;
     }
+    if (this.touch) this.touch.apply(out);      // comandi touch (src/touch.js): un gamepad in piu'
     return out;
   }
 

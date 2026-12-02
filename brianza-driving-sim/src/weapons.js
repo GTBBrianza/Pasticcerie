@@ -166,8 +166,9 @@ export class Weapons {
     if (this.drawn) {
       this.aimYaw = G.foot.h; this.aimPitch = 0.05; this.camInit = true; this.drawT = 0.35;
       this.G.audio && this.G.audio.gunMech && this.G.audio.gunMech('draw');
-      const cv = G.renderer.domElement; cv.requestPointerLock && cv.requestPointerLock();
-      G.toast && G.toast(`🔫 ${this.w.def.name} — clic sinistro spara, destro mira, R ricarica, 1-4 o rotellina cambia arma, Tab rinfodera (gamepad: LT mira, RT spara, B ricarica, LB cambia arma)`, 3200);
+      const cv = G.renderer.domElement; if (!(G.touch && G.touch.on) && cv.requestPointerLock) { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); }   // con le dita non serve
+      if (G.touch && G.touch.on) G.toast && G.toast(`🔫 ${this.w.def.name} — 💥 spara, 🎯 mira, 🔄 ricarica, 🔫 cambia arma; trascina a destra per mirare`, 3200);
+      else G.toast && G.toast(`🔫 ${this.w.def.name} — clic sinistro spara, destro mira, R ricarica, 1-4 o rotellina cambia arma, Tab rinfodera (gamepad: LT mira, RT spara, B ricarica, LB cambia arma)`, 3200);
     } else this.holster();
   }
   holster() {
@@ -250,6 +251,14 @@ export class Weapons {
       const zoom = lerp(1, this.w.def.adsFov * 0.8, this.ads), cx = ctl.camX * Math.abs(ctl.camX), cy = ctl.camY * Math.abs(ctl.camY);
       this.aimYaw -= cx * dt * 2.6 * zoom;
       const dp = cy * dt * 1.7 * zoom;
+      this.aimPitch = clamp(this.aimPitch + dp, -1.0, 1.2);
+      if (dp < 0 && this.recPend > 0) this.recPend = Math.max(0, this.recPend + dp);
+    }
+    // dito sullo schermo (src/touch.js): mira come il mouse, piu' lenta mirando
+    if (ctl && (ctl.lookDX || ctl.lookDY)) {
+      const zoom = lerp(1, this.w.def.adsFov * 0.8, this.ads);
+      this.aimYaw -= ctl.lookDX * 0.0045 * zoom;
+      const dp = -ctl.lookDY * 0.0035 * zoom;
       this.aimPitch = clamp(this.aimPitch + dp, -1.0, 1.2);
       if (dp < 0 && this.recPend > 0) this.recPend = Math.max(0, this.recPend + dp);
     }
