@@ -39,7 +39,7 @@ function flameMaterial(U) {
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: `
-      uniform float uTime;
+      uniform float uTime; uniform float uGain;
       varying vec2 vUv; varying vec2 vF;
       ${NOISE}
       void main() {
@@ -49,10 +49,11 @@ function flameMaterial(U) {
         float f = ffbm(vec2(vUv.x * 2.2 + s * 1.3, vUv.y * 2.4 - t * 1.25));
         float shape = (n1 + n2) * 0.28 + f * 0.48;
         float side = 1.0 - pow(abs(vUv.x - 0.5) * 2.0, 1.5);
-        float v = shape * side * (1.35 - vUv.y * 1.05) * vF.y - vUv.y * 0.18;
+        float bot = smoothstep(0.0, 0.2, vUv.y + (n1 - 0.5) * 0.22);     // base frastagliata, non un taglio dritto
+        float v = shape * side * bot * (1.3 - vUv.y * 1.2) * vF.y - vUv.y * 0.2;
         if (v < 0.27) discard;
-        vec3 c = v > 0.6 ? vec3(1.0, 0.93, 0.55) : v > 0.43 ? vec3(1.0, 0.58, 0.12) : vec3(0.88, 0.2, 0.06);
-        gl_FragColor = vec4(c * 1.15, 1.0);
+        vec3 c = v > 0.6 ? vec3(1.0, 0.86, 0.3) : v > 0.43 ? vec3(1.0, 0.52, 0.08) : vec3(0.86, 0.18, 0.05);
+        gl_FragColor = vec4(c * uGain, 1.0);
       }`,
   });
 }
@@ -92,6 +93,7 @@ class Particles {
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
+        uniform float uGain;
         varying vec2 vUv; varying float vT; varying float vK;
         ${NOISE}
         void main() {
@@ -99,7 +101,7 @@ class Particles {
           if (d > 1.0) discard;
           if (vK < 0.5) {            // scintilla: punto caldo
             float a = (1.0 - d * d) * (1.0 - vT);
-            gl_FragColor = vec4(mix(vec3(1.0, 0.85, 0.35), vec3(1.0, 0.25, 0.05), vT) * a * 1.6, a);
+            gl_FragColor = vec4(mix(vec3(1.0, 0.85, 0.35), vec3(1.0, 0.25, 0.05), vT) * a * 1.3 * uGain, a);
           } else if (vK < 1.5) {     // fumo: sbuffo eroso dal rumore
             float e = ffbm(vUv * 3.0 + vT * 1.5);
             float a = smoothstep(1.0, 0.35, d + e * 0.35) * (1.0 - vT) * 0.62;
@@ -110,7 +112,7 @@ class Particles {
             float v = (1.0 - d) * (1.25 - vT) + e * 0.35;
             if (v < 0.35) discard;
             vec3 c = v > 0.85 ? vec3(1.0, 0.95, 0.6) : v > 0.6 ? vec3(1.0, 0.6, 0.15) : vec3(0.85, 0.22, 0.06);
-            gl_FragColor = vec4(c * 1.2, 1.0);
+            gl_FragColor = vec4(c * uGain, 1.0);
           }
         }`,
     });
@@ -131,7 +133,7 @@ const GRASSY = new Set(['grass', 'meadow', 'park', 'garden', 'recreation_ground'
 export class FireFX {
   constructor(G) {
     this.G = G; this.t = 0; this.fires = []; this.scorch = [];
-    this.U = { uTime: { value: 0 } };
+    this.U = { uTime: { value: 0 }, uGain: { value: 1 } };
     this.flames = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), flameMaterial(this.U), 96);
     this.flames.geometry.setAttribute('aFire', new THREE.InstancedBufferAttribute(new Float32Array(96 * 2), 2));
     this.flames.count = 0; this.flames.frustumCulled = false; this.flames.renderOrder = 2;
@@ -173,7 +175,7 @@ export class FireFX {
         const d = Math.hypot(tr[i] - x, tr[i + 2] - z) - tr[i + 4] * 0.4;
         if (d > 3) continue;
         n++;
-        this.fires.push({ kind: 'veg', p: [tr[i], tr[i + 1] + tr[i + 3] * 0.55, tr[i + 2], 0], w: Math.max(1.6, tr[i + 4] * 1.4), hgt: tr[i + 3] * 0.75, t: -rnd(1.5, 4), end: rnd(16, 26), seed: Math.random() });
+        this.fires.push({ kind: 'veg', p: [tr[i], tr[i + 1] + tr[i + 3] * 0.55, tr[i + 2], 0], w: Math.max(1.4, tr[i + 4] * 1.1), hgt: tr[i + 3] * 0.75, t: -rnd(1.5, 4), end: rnd(16, 26), seed: Math.random() });
       }
     }
     for (let k = 0, g = 0; k < 8 && g < 3; k++) {
@@ -187,7 +189,7 @@ export class FireFX {
   explode(f) {
     const G = this.G, [x, y, z] = this.posOf(f), t = this.t;
     f.boomed = true; f.end = f.t + 35;
-    for (let k = 0; k < 70; k++) { const a = Math.random() * 6.283, e = Math.random() * 1.2, s = rnd(4, 11); this.sparks.emit(t, x, y + 0.9, z, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s * 0.8 + 1, Math.sin(a) * Math.cos(e) * s, rnd(0.45, 0.9), rnd(1.2, 2.6), 2); }
+    for (let k = 0; k < 70; k++) { const a = Math.random() * 6.283, e = Math.random() * 1.2, s = rnd(4, 11); this.smoke.emit(t, x, y + 0.9, z, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s * 0.8 + 1, Math.sin(a) * Math.cos(e) * s, rnd(0.45, 0.9), rnd(1.2, 2.6), 2); }
     for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283; this.sparks.emit(t, x, y + 1, z, Math.cos(a) * rnd(3, 9), rnd(4, 12), Math.sin(a) * rnd(3, 9), rnd(0.8, 1.8), rnd(0.12, 0.25), 0); }
     for (let k = 0; k < 34; k++) { const a = Math.random() * 6.283; this.smoke.emit(t + rnd(0, 0.4), x + rnd(-1, 1), y + 1, z + rnd(-1, 1), Math.cos(a) * rnd(1, 3.5), rnd(1.5, 4), Math.sin(a) * rnd(1, 3.5), rnd(3, 6), rnd(1.8, 3.4), 1); }
     if (G.crash && G.crash.debris) G.crash.debris.spawn(x, y + 0.8, z, 0, 0, 16, 0x262422, true);
@@ -229,6 +231,8 @@ export class FireFX {
   update(dt) {
     const G = this.G;
     this.t += dt; this.U.uTime.value = this.t;
+    // di notte un po' meno: sopra la soglia del bagliore la fiamma grande diventava una macchia bianca
+    this.U.uGain.value = (1.1 - 0.45 * (G.sky ? G.sky.night : 0)) / Math.max(1, G.look ? G.look.exposure : 1.2);
     if (!this.fires.length && !this.scorch.length) { this.flames.count = 0; for (const l of this.lights) l.intensity = 0; this.sparks.flush(); this.smoke.flush(); return; }
     const cam = G.camera.position, t = this.t, M = new THREE.Matrix4(), A = this.flames.geometry.attributes.aFire;
     let n = 0;
@@ -247,7 +251,15 @@ export class FireFX {
       if (Math.hypot(x - cam.x, z - cam.z) > 400) continue;
       if (f.kind === 'veg') {
         const k = Math.min(1, f.t / 2) * Math.min(1, (f.end - f.t) / 4);
-        put(x, y - (f.ground ? 0 : f.hgt * 0.35), z, f.w * k, f.hgt * (0.7 + k * 0.6), f.seed, 0.9 + k * 0.5);
+        // sull'albero la fiamma sta sul lato della chioma rivolto alla telecamera (dentro, la chioma la taglierebbe)
+        const dc = Math.hypot(cam.x - x, cam.z - z) || 1, off = f.ground ? 0 : Math.min(f.w * 0.55, dc * 0.5);
+        const ox = x + (cam.x - x) / dc * off, oz = z + (cam.z - z) / dc * off, oy = y - (f.ground ? 0 : f.hgt * 0.35);
+        if (f.ground) put(ox, oy, oz, f.w * k, f.hgt * (0.7 + k * 0.6), f.seed, 0.9 + k * 0.5);
+        else {     // chioma: due lingue di fuoco affiancate, sfalsate in altezza
+          const sx = -(cam.z - z) / dc * f.w * 0.24, sz = (cam.x - x) / dc * f.w * 0.24;
+          put(ox + sx, oy, oz + sz, f.w * 0.68 * k, f.hgt * (0.7 + k * 0.6), f.seed, 0.9 + k * 0.5);
+          put(ox - sx, oy + f.hgt * 0.12, oz - sz, f.w * 0.6 * k, f.hgt * (0.55 + k * 0.5), f.seed + 0.37, 0.9 + k * 0.5);
+        }
         if (Math.random() < dt * 6 * k) this.sparks.emit(t, x + rnd(-0.5, 0.5), y + f.hgt * 0.5, z + rnd(-0.5, 0.5), rnd(-0.6, 0.6), rnd(1, 2.5), rnd(-0.6, 0.6), rnd(0.8, 1.6), rnd(0.08, 0.16), 0);
         if (Math.random() < dt * 3 * k) this.smoke.emit(t, x, y + f.hgt, z, rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3), rnd(3, 5), rnd(1, 2), 1);
         near.push([Math.hypot(x - cam.x, z - cam.z), x, y + 1, z, k]);
@@ -263,7 +275,7 @@ export class FireFX {
       // chi e' troppo vicino si scotta
       if (G.foot.on && G.copFire && Math.hypot(G.foot.x - x, G.foot.z - z) < 2.2 && Math.random() < dt * 3) G.copFire.hurtPlayer(4, new THREE.Vector3(G.foot.x - x, 0.3, G.foot.z - z).normalize(), new THREE.Vector3(G.foot.x, G.foot.y + 1, G.foot.z));
       if (f.flash > 0) f.flash -= dt;
-      near.push([Math.hypot(x - cam.x, z - cam.z), x, y + 1.5, z, grow + (f.flash > 0 ? 6 * f.flash : 0)]);
+      near.push([Math.hypot(x - cam.x, z - cam.z), x, y + 1.5, z, grow + (f.flash > 0 ? 3 * f.flash : 0)]);
     }
     this.flames.count = n; this.flames.instanceMatrix.needsUpdate = true; A.needsUpdate = true;
     this.sparks.flush(); this.smoke.flush();
@@ -274,7 +286,7 @@ export class FireFX {
       const q = near[i];
       if (!q) { l.intensity = 0; return; }
       l.position.set(q[1], q[2], q[3]);
-      l.intensity = (6 + 22 * night) * q[4] * (0.8 + 0.2 * Math.sin(t * 23 + i * 2) * Math.sin(t * 7.3 + i));
+      l.intensity = (5 + 3 * night) * q[4] * (0.8 + 0.2 * Math.sin(t * 23 + i * 2) * Math.sin(t * 7.3 + i));
     });
     // macchie bruciate: svaniscono dopo un minuto
     for (const s of this.scorch.slice()) { s.t -= dt; s.m.material.opacity = Math.min(0.75, s.t / 10); if (s.t <= 0) { G.scene.remove(s.m); this.scorch.splice(this.scorch.indexOf(s), 1); } }
