@@ -1099,6 +1099,25 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Partenza da Piazza del Duomo, salvataggi (dicembre 2026)
+
+**Partenza predefinita**: Milano, Piazza del Duomo. La piazza è pedonale: si parte sulla via carrabile più
+vicina, larga almeno 5 m e aperta al traffico (Via Dogana, a 142 m dal sagrato). Giussano (Via
+Toscanini) resta tra i punti di partenza del menu.
+
+**Cosa si salva** (nel browser, `localStorage`, per la cartella da cui si apre il gioco):
+- `bds-career`: soldi, benzina, auto possedute, elaborazioni, statistiche (a ogni spesa o guadagno);
+- `bds_view`: distanza visiva; `bds-wheel`, `bds-pad`: volante e gamepad.
+
+Il mondo non si salva. Relitti, auto lasciate, animali e pedoni esistono solo durante la partita:
+- al massimo 8 relitti, ognuno sparisce dopo 50 s quando sei a oltre 140 m;
+- al massimo 6 auto lasciate;
+- le auto parcheggiate distrutte o rubate tornano quando il blocco di mappa si ricarica.
+
+**Debito**: le versioni con multe e danni scalavano soldi senza limite e il saldo negativo restava nel
+salvataggio (anche -150.000 €). Ora il saldo non va mai sotto zero e i debiti dei salvataggi vecchi si
+cancellano (si riparte da 1.500 €, con un avviso).
+
 ## Personaggio che si piegava mirando (corretto, dicembre 2026)
 
 Con l'arma in mano il busto si piega per seguire la mira in alto o in basso (`StylePlayer.update`). La

@@ -22,11 +22,19 @@ export class Career {
     this.saveT = 0;
   }
 
-  load() { try { const s = JSON.parse(localStorage.getItem('bds-career') || 'null'); if (s) Object.assign(this, { money: s.money, fuel: s.fuel, owned: [...new Set([...(s.owned || ['city']), 'mini'])], up: s.up || this.up, stats: s.stats || this.stats }); } catch (e) { /* niente salvataggi */ } }
+  load() {
+    try {
+      const s = JSON.parse(localStorage.getItem('bds-career') || 'null');
+      if (s) Object.assign(this, { money: s.money, fuel: s.fuel, owned: [...new Set([...(s.owned || ['city']), 'mini'])], up: s.up || this.up, stats: s.stats || this.stats });
+      // salvataggi delle versioni con multe e danni: il debito rimasto (anche -150.000 €) si cancella
+      if (!(this.money >= 0)) { this.money = 1500; this.debtCleared = true; this.save(); }
+    } catch (e) { /* niente salvataggi */ }
+  }
   save() { try { localStorage.setItem('bds-career', JSON.stringify({ money: this.money, fuel: this.fuel, owned: this.owned, up: this.up, stats: this.stats })); } catch (e) { /* privato */ } }
 
   earn(eur, why) { this.money += eur; this.stats.earned += eur; this.G.toast(`💶 +€ ${fmt(eur)} — ${why}`, 2600); this.save(); }
-  pay(eur) { this.money -= eur; this.save(); }
+  // niente debiti: multe e danni non ci sono piu'; quello che non si puo' pagare si perde e basta
+  pay(eur) { this.money = Math.max(0, this.money - eur); this.save(); }
 
   // effetti sul veicolo: potenza (motore, danni, carburante), aderenza e freni (elaborazioni)
   apply(v) {

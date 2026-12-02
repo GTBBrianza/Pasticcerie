@@ -192,6 +192,7 @@ function homeSpawn() {
 
 function startOptions() {
   const meta = G.meta, opts = [];
+  opts.push({ id: 'duomo', label: 'Milano – Piazza del Duomo' });      // partenza predefinita
   opts.push({ id: 'casa', label: HOME.label });
   opts.push({ id: 'viamilano', label: 'Giussano – Via Milano' });
   for (const c of meta.featured) opts.push({ id: 'comune:' + c, label: c + ' – centro' });
@@ -368,6 +369,16 @@ function spawnPoint(id) {
   if (id === 'picked' && G.pickedStart) {
     const nr = R.nearest(G.pickedStart[0], G.pickedStart[1], 300, (w) => w.drivable && w.cls <= CLS.SERVICE);
     if (nr) return along(nr.wi, (R.ways[nr.wi].cum[nr.k] + (R.ways[nr.wi].cum[nr.k + 1] - R.ways[nr.wi].cum[nr.k]) * nr.t) / R.ways[nr.wi].len);
+  }
+  // Milano, Piazza del Duomo (pedonale): la via carrabile piu' vicina al sagrato, in direzione del Duomo
+  if (id === 'duomo') {
+    if (homeSpawn() === 'picked') return spawnPoint('picked');
+    const [dx, dz] = G.proj.fromLatLon(45.46418, 9.19041);
+    // attorno al Duomo sono tutte vie residenziali: la piu' vicina larga almeno 5 m, aperta al traffico
+    // (non i vicoli sotto i portici come Via Silvio Pellico: Via Dogana o Via Mazzini)
+    const nr = R.nearest(dx, dz, 600, (w) => w.drivable && w.cls <= CLS.RESIDENTIAL && w.width >= 5 && !(w.flags & (32 | 128 | 8)));
+    if (nr) return along(nr.wi, (R.ways[nr.wi].cum[nr.k] + (R.ways[nr.wi].cum[nr.k + 1] - R.ways[nr.wi].cum[nr.k]) * nr.t) / R.ways[nr.wi].len);
+    id = 'casa';
   }
   if (id === 'casa') {
     if (homeSpawn() === 'picked') return spawnPoint('picked');
@@ -780,6 +791,7 @@ function startGame() {
   G.started = true; G.paused = false;
   G.loadingWorld = true;
   showToast('Caricamento della zona…', 1500);
+  if (G.career && G.career.debtCleared) { G.career.debtCleared = false; setTimeout(() => showToast('💶 Debito delle vecchie multe cancellato: si riparte da € 1.500', 4500), 1600); }
   G.audio.start();
 }
 
@@ -995,7 +1007,7 @@ function openMap(mode) {
   G.maps.resizeBig();
   const v = G.vehicle;
   if (G.started && v) { G.maps.cx = v.x; G.maps.cz = v.z; G.maps.zoom = 0.35; }
-  else { const s = spawnPoint('casa'); G.maps.cx = s.x; G.maps.cz = s.z; G.maps.zoom = 0.12; }
+  else { const s = spawnPoint('duomo'); G.maps.cx = s.x; G.maps.cz = s.z; G.maps.zoom = 0.12; }
   $('setdest').classList.toggle('hidden', !G.started);
   $('teleport').textContent = G.started ? '📍 Teletrasportati qui' : '📍 Parti da qui';
   $('mapinfo').textContent = G.mapMode === 'start' ? 'Clicca il punto di partenza.' : 'Clicca sulla mappa o cerca un luogo per impostare la destinazione.';
