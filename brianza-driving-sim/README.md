@@ -1111,6 +1111,47 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
 - **Tachimetro**: in volo le scritte (manetta, salita, "IN VOLO") si accavallavano. Ora il riquadro si
   allarga quando serve.
 
+## Treni, griglia delle gare, auto lasciate in pendenza, polizia dopo l'arresto, ruote (dicembre 2026)
+
+- **Treni** (nuovo modulo `src/trains.js`):
+  - **Dove e quando**: ogni 25-55 secondi si tira a sorte (una volta su due) se far passare un treno sui
+    binari entro 450 m da te. Così non ce ne sono sempre. Si usano solo i binari già caricati attorno a te,
+    quelli disegnati da `buildRails` in `src/roads.js`, e mai mentre voli.
+  - **Il treno**: un regionale cartoon di 3-5 carrozze da 22 m, con livrea generica (bianco, verde e
+    blu, porte gialle), cabine alle due estremità, fari e pantografi. Va a 65-110 km/h.
+  - **Percorso**: il treno parte fuori vista, circa 650 m prima lungo il binario, e il percorso si allunga
+    man mano che si caricano le tessere davanti. Agli scambi prende la linea più dritta. Dove i binari
+    finiscono frena e si ferma. Sparisce quando è lontano.
+  - **Solido**: le carrozze sono ostacoli mobili con massa infinita (`traffic.trains`, usato da
+    `resolveCircle`). Auto, volanti, avversari delle gare e giocatore a piedi non le attraversano.
+  - **Urti**:
+    - un treno che prende un'auto guidata la spinge e la danneggia, con l'urto a due corpi già usato tra
+      le auto;
+    - le auto del traffico prese in pieno diventano relitti spinti via;
+    - chi è a piedi e viene investito muore, con il ricovero come quando si muore in una sparatoria.
+- **Gare: griglia e partenza**:
+  - **Retromarcia in griglia**: gli avversari in griglia tenevano il freno a fondo, e da fermi il freno
+    inserisce la retromarcia. Ora c'è un comando "fermo" (`park` in `src/vehicle.js`) che frena senza mai
+    cambiare marcia e tiene l'auto immobile anche in salita.
+  - **Corsie**: le due auto della prima fila puntavano ciascuna alla corsia dell'altra e si incrociavano
+    al via. Ora ognuno tiene la corsia in cui parte.
+  - **Partenza**: la seconda fila parte 0,7 secondi dopo la prima.
+  - **Distanza di sicurezza**: chi ha un concorrente più lento poco davanti, nella stessa traiettoria,
+    resta dietro alla sua velocità.
+  - **Traffico**: dalla partenza fino a 8 secondi dopo il via, nessun'auto del traffico entro 75 m dalla
+    linea (`traffic.keepOut`).
+- **Freno a mano quando scendi**: l'auto lasciata scivolava avanti o indietro, perché lo stesso freno da
+  fermi inseriva la retromarcia e poi la faceva partire. Ora resta ferma con il freno di stazionamento.
+- **Polizia dopo arresto o ricovero**:
+  - Con `reset()` in `src/police.js` si azzerano le stelle, il "Ti cercano" e l'ultimo avvistamento.
+  - Le volanti tornano di pattuglia, con sirena e lampeggiante spenti. La sirena restava accesa perché, a
+    piedi e senza stelle, l'aggiornamento della polizia usciva prima di spegnerla.
+  - Per qualche secondo dopo il fermo non si viene segnalati, così l'auto ancora in movimento non
+    rialza subito il livello.
+- **Ruote del SUV Patrol e del 4x4**: nei modelli completi il perno della ruota non stava al centro del
+  cerchio, quindi girando la ruota usciva dal passaruota. Ora il perno viene riportato al centro del
+  cerchio (`centerWheel` in `src/realcars.js`).
+
 ## Ragazze a bordo strada (dicembre 2026)
 
 Nuovo modulo `src/escort.js`, che riprende un'idea dei GTA in 3D.

@@ -50,6 +50,7 @@ import { Dialogue } from './dialogue.js';
 const WEATHER_ICON = () => (G.weather ? (G.weather.state === 'clear' && G.sky && G.sky.night > 0.5 ? '🌙' : WEATHER[G.weather.state].icon) : '');
 import { FireFX } from './fire.js';
 import { Escorts } from './escort.js';
+import { Trains } from './trains.js';
 import { TouchControls, touchWanted } from './touch.js';
 import './geo.js';   // aggancio di computeVertexNormals (normali nulle) prima di costruire qualsiasi modello
 
@@ -360,6 +361,7 @@ function ensureGame() {
   G.fauna = new Fauna(G);              // uccelli, gatti e cani (src/fauna.js)
   G.fire = new FireFX(G);              // auto in fiamme, esplosioni, vegetazione (src/fire.js)
   G.escort = new Escorts(G);           // ragazze a bordo strada, di sera e di notte (src/escort.js)
+  G.trains = new Trains(G);            // treni sui binari vicino al giocatore, ogni tanto (src/trains.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   // personaggi cartoon (giocatore e pedoni vicini) in tutti gli stili cartoon
   G.playerModel = G.cartoon ? new StylePlayer(G) : new PlayerModel(G);
@@ -1531,7 +1533,7 @@ function loop(now) {
     } else { ctl.throttle = 0; ctl.brake = 1; }
   }
   if (!G.loadingWorld) {
-    if (f.on) { v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0 }); G.weapons.update(dt, ctl); updateFoot(dt, ctl); }
+    if (f.on) { v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0, park: true }); G.weapons.update(dt, ctl); updateFoot(dt, ctl); }
     else if (G.weapons.drawn) G.weapons.holster();
     else if (G.autopilot) {
       // si riprende il volante toccando sterzo, gas o freno
@@ -1543,7 +1545,7 @@ function loop(now) {
         if (D.v !== v) { D.v = v; D.env.car = v; D.env.spec = v.spec; D.route = null; }
         if (D.route !== G.route) D.setRoute(G.route);
         const c = D.control(dt);
-        v.update(dt, c || { throttle: 0, brake: 1, steer: 0, handbrake: 0, pitch: 0 });
+        v.update(dt, c || { throttle: 0, brake: 1, steer: 0, handbrake: 0, pitch: 0, park: true });
       }
     }
     else v.update(dt, v.isPlane ? planeInput(ctl) : ctl);
@@ -1587,6 +1589,7 @@ function loop(now) {
   if (G.fauna) G.fauna.update(dt);
   if (G.fire) G.fire.update(dt);
   if (G.escort && !G.loadingWorld) G.escort.update(dt);
+  if (G.trains && !G.loadingWorld) G.trains.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;

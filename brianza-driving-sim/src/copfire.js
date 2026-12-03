@@ -95,7 +95,7 @@ export class CopFire {
     if (this.pending) return;
     G.toast && G.toast('🏥 Ricoverato! (−10% dei soldi, stelle azzerate)', 3500);
     if (G.career) { const lost = Math.round(Math.max(0, G.career.money) * 0.1); G.career.pay(lost); }
-    if (G.police) { G.police.clear(); G.police.heat = 0; G.police.events.push({ type: 'wasted' }); }
+    if (G.police) { G.police.clear(); G.police.reset(10); G.police.events.push({ type: 'wasted' }); }
     this.after('hospital', 1.8);
   }
   // fine del fermo o del ricovero: si riparte dalla caserma o dall'ospedale piu' vicini
@@ -106,7 +106,7 @@ export class CopFire {
     const where = G.respawnAt ? G.respawnAt(kind) : null;
     if (!where && G.respawnFar) G.respawnFar();
     this.hp = 100; this.lastHit = this.t;
-    if (G.police) { G.police.bust = 0; G.police.freeze = 0; }
+    if (G.police) { G.police.reset(6); G.police.freeze = 0; }
     setTimeout(() => { this.fade.style.opacity = 0; }, 400);
     if (where) G.toast && G.toast(kind === 'hospital' ? `🏥 Dimesso: ${where}` : `🚔 Rilasciato: ${where}`, 4000);
   }

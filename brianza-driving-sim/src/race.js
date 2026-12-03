@@ -93,6 +93,7 @@ export class Race {
     this.makeScenery();
     this.makeRivals();
     this.gridPlace();
+    { const p0 = this.at(-8); G.traffic.keepOut = { x: p0.x, z: p0.z, r: 75 }; }
     this.state = 'grid'; this.t = 0; this.count = 4; this.gate = 0; this.lap = 0; this.finished = []; this.copT = 0;
     const el = this.cd = document.createElement('div'); el.id = 'racecount'; document.getElementById('hud').appendChild(el);
     G.maps.raceLine = this.track.P; G.maps.raceLoop = this.kind === 'circuit';
@@ -220,9 +221,9 @@ export class Race {
       const x = p.x + lx * l, z = p.z + lz * l;
       v.place(x, z, h); v.u = v.v = v.w = 0;
       v.y = R.surfaceAt(x, z, T.height(x, z) + 3).h;
-      return { x, z, h };
+      return { x, z, h, l };
     };
-    this.rivals.forEach((r, k) => { r.grid = place(r.v, slots[k]); const pr = this.project(r.v.x, r.v.z); r.i = pr.i; if (this.kind === 'circuit' && pr.s > this.track.L / 2) r.lap = -1; });
+    this.rivals.forEach((r, k) => { r.grid = place(r.v, slots[k]); r.off = r.grid.l; r.off0 = r.grid.l; r.delay = slots[k][0] < -10 ? 0.7 : 0; const pr = this.project(r.v.x, r.v.z); r.i = pr.i; if (this.kind === 'circuit' && pr.s > this.track.L / 2) r.lap = -1; });
     this.pGrid = place(G.vehicle, slots[3]);
     G.camInit = true;
     this.pi = this.project(G.vehicle.x, G.vehicle.z).i;
@@ -252,13 +253,32 @@ export class Race {
     // elastico leggero: chi e' troppo avanti rallenta un po', chi e' indietro spinge
     const gap = r.s - this.pProg;
     if (gap > 70) vt *= 0.86; else if (gap < -70) vt *= 1.12;
+    // distanza di sicurezza: un altro concorrente (o il giocatore) poco davanti nella stessa traiettoria
+    // non si tampona, si resta dietro alla sua velocita' finche' non si libera il varco
+    const fx = Math.sin(v.h), fz = Math.cos(v.h);
+    for (const o of [...this.rivals.map((q) => q.v), this.C.G.vehicle]) {
+      if (o === v) continue;
+      const dx = o.x - v.x, dz = o.z - v.z, ahead = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
+      if (ahead > 0 && ahead < 16 + v.u * 0.6 && lat < 2.3) vt = Math.min(vt, Math.max(0, o.u + (ahead - 7) * 0.9));
+    }
     let thr = 0, brk = 0;
     if (v.u < vt - 1) thr = 1; else if (v.u > vt + 2) brk = Math.min(1, (v.u - vt) / 6); else thr = 0.35;
-    if (this.state !== 'race' || r.done) { thr = 0; brk = 1; }
-    v.update(dt, { throttle: thr, brake: brk, steer, handbrake: 0, pitch: 0 });
+    // partenza scaglionata: la seconda fila parte un attimo dopo, cosi' non tampona la prima
+    const go = this.state === 'race' && !r.done && this.t - this.t0 >= r.delay;
+    // ognuno resta nella sua corsia (dopo 150 m un po' piu' verso il centro)
+    if (go && pr.s > 150 && !r.offSet) { r.offSet = true; r.off = r.off0 * 0.75; }
+    if (!go) {
+      v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0, park: true });
+      if (this.state === 'grid' && r.grid) { v.x = r.grid.x; v.z = r.grid.z; v.h = r.grid.h; v.u = v.v = v.w = 0; }
+      return;
+    }
+    // bloccato dietro a qualcuno: fermo col freno (mai in retro)
+    const hold = vt < 0.6 && v.u < 1.5;
+    v.update(dt, hold ? { throttle: 0, brake: 1, steer, handbrake: 0, pitch: 0, park: true } : { throttle: thr, brake: brk, steer, handbrake: 0, pitch: 0 });
+    if (hold) r.stuck = 0;
     // fermo o lontano dalla linea: rimesso in strada poco piu' avanti
     if (this.state === 'race' && !r.done) {
-      r.stuck = Math.abs(v.u) < 1.5 || pr.d > 22 ? r.stuck + dt : 0;
+      if (!hold) r.stuck = Math.abs(v.u) < 1.5 || pr.d > 22 ? r.stuck + dt : 0;
       if (r.stuck > 3) {
         const q = this.at(pr.s + 12), G = this.C.G;
         v.place(q.x + q.dz * r.off, q.z - q.dx * r.off, Math.atan2(q.dx, q.dz)); v.u = 8;
@@ -304,6 +324,7 @@ export class Race {
         if (c <= 0) { this.state = 'race'; this.t0 = this.t; setTimeout(() => { this.cd.className = ''; }, 900); }
       }
     }
+    if (G.traffic.keepOut && this.state === 'race' && this.t - this.t0 > 8) G.traffic.keepOut = null;
     for (const r of this.rivals) { this.drive(r, dt); this.placeModel(r, dt); }
     // urti tra giocatore e avversari e tra avversari
     if (G.police && G.police.bump) {
@@ -388,6 +409,6 @@ export class Race {
     if (this.scene) { G.scene.remove(this.scene); this.scene.traverse((o) => { if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.geometry) o.geometry.dispose(); }); }
     for (const r of this.rivals || []) G.scene.remove(r.model.root);
     if (this.cd) this.cd.remove();
-    G.maps.raceLine = null;
+    G.maps.raceLine = null; G.traffic.keepOut = null;
   }
 }

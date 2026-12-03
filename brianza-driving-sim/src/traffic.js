@@ -85,6 +85,7 @@ export class Traffic {
     this.beams.frustumCulled = false; this.beams.visible = false;
     this.group.add(this.beams);
     this.statics = [];       // auto ferme lasciate dal giocatore: {x, z, h, box}
+    this.trains = [];        // carrozze dei treni (src/trains.js): ostacoli mobili a massa infinita
     this.obstacles = [];     // punti da non investire: [x, z] (pedoni in strada, giocatore a piedi)
     this.parkSpots = new Map();
     this.parkTimer = 0;
@@ -101,6 +102,9 @@ export class Traffic {
 
   release(c) { if (c.ext) return; this.fleet.setAt(c.slot, FAR, FAR, 0, 0, -100); this.free.push(c.slot); }
   clear() { for (const c of this.cars) this.release(c); this.cars = this.cars.filter((c) => c.ext); }
+  // zona libera dal traffico ({x, z, r}): es. la griglia di partenza delle gare. Chi c'e' dentro sparisce
+  // e li' non nasce nessuno finche' la zona resta impostata
+  inKeepOut(x, z) { const k = this.keepOut; return !!k && Math.hypot(x - k.x, z - k.z) < k.r; }
 
   // Veicoli "esterni" che circolano con le stesse regole del traffico (corsia, limiti, semafori,
   // precedenze, distanza di sicurezza) ma con un modello proprio: le volanti di pattuglia.
@@ -142,7 +146,7 @@ export class Traffic {
       const dir = w.oneway ? 1 : (Math.random() < 0.5 ? 1 : -1);
       const segLen = w.cum[nr.k + 1] - w.cum[nr.k];
       const s = (dir > 0 ? nr.t : 1 - nr.t) * segLen;
-      if (this.cars.some((c) => Math.hypot(c.x - nr.px, c.z - nr.pz) < 25)) continue;
+      if (this.cars.some((c) => Math.hypot(c.x - nr.px, c.z - nr.pz) < 25) || this.inKeepOut(nr.px, nr.pz)) continue;
       const slot = this.free.splice(si, 1)[0], type = fleetTypeFor(slot);
       const car = { slot, type, box: boxOf(this.fleet, slot, type), colour: Math.floor(Math.random() * PALETTE), wi: nr.wi, k: nr.k, dir, s,
         speed: Math.min(w.limit, 50) / 3.6 * 0.7, x: nr.px, z: nr.pz, y: 0, h: 0, slope: 0,
@@ -235,7 +239,7 @@ export class Traffic {
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const c = this.cars[i];
       if (c.ext) continue;
-      if (Math.hypot(c.x - px, c.z - pz) > 800 || c.stuck > 40) { this.release(c); this.cars.splice(i, 1); }
+      if (Math.hypot(c.x - px, c.z - pz) > 800 || c.stuck > 40 || this.inKeepOut(c.x, c.z)) { this.release(c); this.cars.splice(i, 1); }
     }
     this.spawnTimer -= dt;
     if (this.cars.length - this.cars.filter((c) => c.ext).length < this.target && this.spawnTimer <= 0) { this.spawn(px, pz); this.spawnTimer = 0.15; }
@@ -542,6 +546,7 @@ export class Traffic {
       }
     };
     for (const c of this.cars) test(c, true);
+    for (const c of this.trains) test(c, true);          // carrozze dei treni (src/trains.js)
     for (const s of this.statics) test(s, false);
     return best;
   }

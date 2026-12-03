@@ -8,7 +8,7 @@
 // contatto, con rotazione e rimbalzo.
 const G = 9.81;
 // massa delle auto del traffico (kg), per gli urti a due corpi (anche src/crash.js)
-export const MASS = { car: 1250, wagon: 1500, van: 2300, bus: 12000 };
+export const MASS = { car: 1250, wagon: 1500, van: 2300, bus: 12000, train: Infinity };   // il treno: massa infinita
 const SKIP_IN_ROAD = /^(edificio|muro|recinzione|albero)/;
 
 export class Vehicle {
@@ -81,7 +81,10 @@ export class Vehicle {
     if (this.pitch !== this.bp || this.roll !== this.br) { this.bp = this.pitch; this.br = this.roll; this.pr = this.rr = 0; this.vy = 0; this.cPrev = [this.c0, this.c0, this.c0, this.c0]; }
     // --- comandi e marcia
     let thr = inp.throttle, brk = inp.brake;
-    if (this.gear > 0 && brk > 0.1 && thr < 0.05 && this.u < 0.4) {
+    // freno di stazionamento (inp.park): auto lasciata dal giocatore, avversari in griglia. Frena senza
+    // mai inserire la retromarcia e, da quasi fermi, tiene l'auto immobile anche in pendenza
+    if (inp.park) { thr = 0; brk = 1; if (this.gear < 0) this.gear = 1; this.revHold = 0; }
+    else if (this.gear > 0 && brk > 0.1 && thr < 0.05 && this.u < 0.4) {
       this.revHold += dt;
       if (this.revHold > 0.35) { this.gear = -1; this.revHold = 0; }
     } else if (this.gear < 0 && thr > 0.1 && this.u > -0.4) {
@@ -89,7 +92,7 @@ export class Vehicle {
       if (this.revHold > 0.2) { this.gear = 1; this.revHold = 0; }
     } else this.revHold = 0;
     if (this.gear < 0) { const t = thr; thr = brk; brk = t; }
-    this.throttle = thr; this.brake = brk; this.handbrake = inp.handbrake;
+    this.throttle = thr; this.brake = brk; this.handbrake = inp.park ? 1 : inp.handbrake;
 
     // --- sterzo (riduzione con la velocita' per tastiera/gamepad)
     const spd = Math.abs(this.u);
@@ -269,6 +272,7 @@ export class Vehicle {
     this.ax = this.ax + ((Fx / this.m) - this.ax) * Math.min(1, dt * 6);
     this.ay = this.ay + ((Fy / this.m) - this.ay) * Math.min(1, dt * 6);
 
+    if (inp.park && !this.airborne && Math.abs(this.u) < 0.8) { this.u = this.v = this.w = 0; }
     // --- moto nel mondo
     this.h += this.w * dt;
     const vx = fx * this.u + lx * this.v, vz = fz * this.u + lz * this.v;

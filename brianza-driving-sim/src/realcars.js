@@ -112,6 +112,25 @@ export async function loadRealFleet(onProgress) {
   }
 }
 
+// In alcuni modelli completi (SUV Patrol, Grand Cherokee) il perno della ruota non sta al centro del
+// cerchio: girando, la ruota "ballava" e usciva dal passaruota. Si porta il perno al centro del
+// cerchio (centro del riquadro della ruota nel piano verticale), lasciando la ruota dov'era.
+const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4(), _bb = new THREE.Box3(), _box = new THREE.Box3();
+function centerWheel(p) {
+  p.updateWorldMatrix(true, true);
+  _inv.copy(p.matrixWorld).invert(); _box.makeEmpty();
+  p.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    _bb.copy(o.geometry.boundingBox).applyMatrix4(_m.multiplyMatrices(_inv, o.matrixWorld)); _box.union(_bb);
+  });
+  if (_box.isEmpty()) return;
+  const c = _box.getCenter(new THREE.Vector3()); c.x = 0;          // l'asse resta dov'e'
+  if (c.length() < 0.004) return;
+  for (const ch of p.children) ch.position.sub(c);
+  p.position.add(c.multiply(p.scale).applyQuaternion(p.quaternion));
+}
+
 // vetri quasi pieni dove il tetto e' di vetro (Camaro IROC-Z con il tetto "T-top": da sopra sembrava aperta)
 const GLASS_OPACITY = { camaro: 0.88 };
 
@@ -183,7 +202,7 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
       if (m.transparent && m.opacity < 0.98) { m.depthWrite = false; o.renderOrder = 2; }
     });
     car.add(hero);
-    for (const n of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) { const p = hero.getObjectByName(n); if (p) wheelPivots.push(p); }
+    for (const n of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) { const p = hero.getObjectByName(n); if (p) { centerWheel(p); wheelPivots.push(p); } }
   } else {
     const G = R.geo.hi;
     const trimM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
