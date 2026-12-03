@@ -516,7 +516,7 @@ export class Multi {
     const key = mine ? 'me' : d.by;
     this.kills.set(key, (this.kills.get(key) || 0) + 1);
     const sn = mine ? 'Tu' : shooter ? shooter.name : 'Qualcuno', vn = victim ? victim.name : 'te';
-    this.chatLine('💥', sn + (mine ? ' hai steso ' : ' ha steso ') + vn, mine ? '#ffffff' : shooter ? shooter.color : '#ffffff');
+    this.chatLine('💥', victim ? sn + (mine ? ' hai steso ' : ' ha steso ') + vn : sn + ' ti ha steso', mine ? '#ffffff' : shooter ? shooter.color : '#ffffff');
     if (mine && victim) this.say('💥 Hai steso ' + victim.name + '!');
     this.refresh();
   }
