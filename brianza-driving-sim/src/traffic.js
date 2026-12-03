@@ -515,9 +515,19 @@ export class Traffic {
   refreshParked(px, pz) {
     if (this.parkFleet.setViewer) this.parkFleet.setViewer(px, pz);
     const byType = { car: [], wagon: [], van: [] };
+    // muri e recinzioni dei blocchi vicini arrivano anche dopo il calcolo dei posti: chi ci finisce
+    // dentro si toglie (si ricontrolla solo quando la griglia delle collisioni e' cambiata)
+    const col = this.world.collision, skip = (o) => !!o.park;
     for (const spots of this.parkSpots.values()) for (const s of spots) {
       if (s.taken) continue;
       const d = Math.hypot(s.x - px, s.z - pz);
+      if (d < 320 && s.colVer !== col.ver) {
+        s.colVer = col.ver;
+        const fx = Math.sin(s.h), fz = Math.cos(s.h), o = Math.max(0, s.box.halfL - s.box.halfW);
+        if ([1, 0, -1].some((k) => { const h = col.resolveCircle(s.x + fx * o * k, s.z + fz * o * k, s.box.halfW - 0.1, s.y + 0.3, skip); return h && h.depth > 0.15; })) {
+          s.taken = true; for (const q of s.objs) col.remove(q); continue;     // (non ha ancora un posto: lo libera il giro qui sotto)
+        }
+      }
       if (d < 520) { s._d = d; byType[s.type].push(s); }
     }
     nextNormal.x = 0; nextNormal.y = 1; nextNormal.z = 0;

@@ -94,6 +94,14 @@ const _cvn = THREE.BufferGeometry.prototype.computeVertexNormals;
 THREE.BufferGeometry.prototype.computeVertexNormals = function () { _cvn.call(this); fixNormals(this); };
 
 // numero pseudo-casuale deterministico da un intero
+// binario in galleria vera (oltre 600 m): sotto terra, niente treni e niente edifici svuotati sopra.
+// I tratti "in galleria" piu' corti sono di solito coperture (stazioni, pensiline, sottopassi) al suolo
+export function deepRail(r) {
+  if (!r.tunnel) return false;
+  if (r.len === undefined) { r.len = 0; for (let q = 1; q < r.p.length; q++) r.len += Math.hypot(r.p[q][0] - r.p[q - 1][0], r.p[q][1] - r.p[q - 1][1]); }
+  return r.len > 600;
+}
+
 export function hash(n) {
   n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15;
   return (n >>> 0) / 4294967296;

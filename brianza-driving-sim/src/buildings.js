@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GeoBuilder, hash } from './geo.js';
+import { GeoBuilder, hash, deepRail } from './geo.js';
 import { loadData } from './data.js';
 
 // Dettaglio fotografico delle facciate: foto CC0 di Poly Haven (polyhaven.com) ridotte a rilievo in
@@ -643,7 +643,10 @@ export class BuildingFactory {
     let hits = 0;
     for (const tk of keys) for (const packed of R.tileRails.get(tk) || []) {
       const r = R.rails[Math.floor(packed / 16384)], k = packed % 16384;
-      if (r.tunnel || r.bridge) continue;
+      if (r.bridge) continue;
+      // binari "in galleria" corti (fino a 600 m): coperti da un edificio (stazione, pensilina, sottopasso),
+      // e il gioco li disegna e ci fa passare i treni alla quota del suolo; le gallerie vere si saltano
+      if (deepRail(r)) continue;
       const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1];
       if (Math.max(ax, bx) < x0 - 2 || Math.min(ax, bx) > x1 + 2 || Math.max(az, bz) < z0 - 2 || Math.min(az, bz) > z1 + 2) continue;
       const L = Math.hypot(bx - ax, bz - az) || 1, m = Math.max(1, Math.ceil(L / 2)), ox = (bz - az) / L * 1.6, oz = -(bx - ax) / L * 1.6;

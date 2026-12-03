@@ -2,7 +2,7 @@
 const CELL = 24;
 
 export class Collision {
-  constructor() { this.grid = new Map(); this.byTile = new Map(); }
+  constructor() { this.grid = new Map(); this.byTile = new Map(); this.ver = 0; }   // ver: cresce a ogni ostacolo aggiunto
 
   _cells(minx, minz, maxx, maxz, cb) {
     const i0 = Math.floor(minx / CELL), i1 = Math.floor(maxx / CELL), j0 = Math.floor(minz / CELL), j1 = Math.floor(maxz / CELL);
@@ -10,6 +10,7 @@ export class Collision {
   }
 
   _add(tile, obj) {
+    this.ver++;
     this._cells(obj.minx, obj.minz, obj.maxx, obj.maxz, (k) => {
       let a = this.grid.get(k);
       if (!a) this.grid.set(k, a = []);

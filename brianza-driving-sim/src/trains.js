@@ -13,6 +13,7 @@
 // quando si e' lontani.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { deepRail } from './geo.js';
 
 const CAR_L = 22, GAP = 1.2, HALF_W = 1.45;      // carrozza: lunghezza, spazio tra le carrozze, mezza larghezza
 const STEP = 2;                                   // passo dei campioni del percorso (m)
@@ -155,7 +156,7 @@ export class Trains {
       let best = null, bestDot = 0.8;
       const kx = Math.round(ex / 4), kz = Math.round(ez / 4);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const c of E.get((kx + a) * 100003 + kz + b) || []) {
-        if (P.used.has(c.ri)) continue;
+        if (P.used.has(c.ri) || deepRail(rails[c.ri])) continue;      // gallerie vere: il treno si ferma all'imbocco
         const p = rails[c.ri].p, q = c.end ? p[p.length - 1] : p[0], nq = c.end ? p[p.length - 2] : p[1];
         if (Math.hypot(q[0] - ex, q[1] - ez) > ENDTOL) continue;
         let ox = nq[0] - q[0], oz = nq[1] - q[1]; const ol = Math.hypot(ox, oz) || 1;
@@ -174,7 +175,7 @@ export class Trains {
     // punto di binario piu' vicino al giocatore
     let best = null, bd = NEAR;
     rails.forEach((r, ri) => {
-      if (!r.p) return;
+      if (!r.p || deepRail(r)) return;
       const p = r.p;
       for (let k = 0; k < p.length - 1; k++) {
         const [ax, az] = p[k], [bx, bz] = p[k + 1], vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
