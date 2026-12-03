@@ -265,6 +265,7 @@ export class Trains {
   // guidate (giocatore, volanti, avversari) urtano le carrozze in vehicle.js come un ostacolo mobile
   hits(T, dt) {
     const G = this.G, f = G.foot;
+    T.clock = (T.clock || 0) + dt;
     if (T.speed < 1) return;
     const inBox = (B, x, z, pad) => {
       const fx = Math.sin(B.h), fz = Math.cos(B.h), dx = x - B.x, dz = z - B.z;
@@ -276,6 +277,21 @@ export class Trains {
         G.shake = Math.max(G.shake || 0, 0.8);
         if (G.copFire) { G.copFire.hp = 0; G.copFire.wasted(); }
         G.toast && G.toast('🚆 Investito dal treno! Ricoverato (−10% dei soldi)', 3500);
+      }
+      // auto guidate (giocatore, volanti, avversari): l'urto in vehicle.js le spinge e le danneggia; in
+      // piu' si sbalzano di lato, girando, invece di restare incastrate davanti al muso per centinaia di metri
+      const driven = [G.foot.on ? null : G.vehicle, ...(G.police ? G.police.cars.map((c) => c.v) : []), ...(G.career && G.career.mission && G.career.mission.rivals ? G.career.mission.rivals.map((r) => r.v) : [])];
+      for (const v of driven) {
+        if (!v || v.isPlane || (v.trainKick || 0) > T.clock) continue;
+        const q = inBox(B, v.x, v.z, (v.spec ? v.spec.W / 2 : 0.9) + 0.25);
+        if (!q || Math.abs(v.y - B.y) > 4) continue;
+        const fx = Math.sin(B.h), fz = Math.cos(B.h), side = Math.abs(q.l) > 0.2 ? Math.sign(q.l) : (Math.random() < 0.5 ? -1 : 1), sp = T.speed;
+        const wx = fx * sp * 0.75 + fz * side * sp * 0.5, wz = fz * sp * 0.75 - fx * side * sp * 0.5;
+        const vf = Math.sin(v.h), vfz = Math.cos(v.h), vl = Math.cos(v.h), vlz = -Math.sin(v.h);
+        v.u = wx * vf + wz * vfz; v.v = wx * vl + wz * vlz; v.w = side * 2.5;
+        v.x += fz * side * 0.6; v.z -= fx * side * 0.6;
+        v.trainKick = T.clock + 1.2;
+        if (v === G.vehicle) { G.shake = Math.max(G.shake || 0, 0.7); G.toast && G.toast('🚆 Preso dal treno!', 1800); }
       }
       const TR = G.traffic, CR = G.crash;
       for (const c of TR.cars.slice()) {
