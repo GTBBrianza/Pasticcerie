@@ -1185,7 +1185,9 @@ Giro libero insieme, gratis, senza server e senza account. Nuovo modulo `src/mul
     davanti a destra, dietro a sinistra o dietro a destra;
   - si scende da soli anche se il guidatore cambia veicolo o esce dalla stanza;
   - "📍 Raggiungi" fa scendere prima di partire;
-  - il traffico nasce attorno al passeggero, non attorno alla sua auto parcheggiata.
+  - il traffico nasce attorno al passeggero, non attorno alla sua auto parcheggiata;
+  - salendo da un amico la polizia ti perde di vista (stelle azzerate): a bordo non si puo' essere
+    arrestati ne' investiti dal treno come se si fosse a piedi.
 - **Spari tra amici** (sempre attivi):
   - con l'arma in mano si colpiscono gli amici a piedi e le auto con qualcuno a bordo;
   - decide chi spara: sul suo schermo vede il colpo andare a segno e manda il danno all'amico, che lo
