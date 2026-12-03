@@ -583,6 +583,9 @@ function enterCar() {
     if (d < dCop) { dCop = d; cop = c; }
   }
   const best = Math.min(dOwn, dCar, dSpot, dCop);
+  // auto di un amico (gioco con gli amici, src/multi.js): si sale come passeggero
+  const fr = G.multi && G.multi.on ? G.multi.nearCar(f) : null;
+  if (fr && fr.d <= 2.6 && fr.d < best) { G.multi.board(fr.P); return; }
   if (best > 2.6) { showToast('Nessun veicolo abbastanza vicino', 1200); return; }
   if (best === dCop && best !== dOwn) { stealPolice(cop); f.on = false; G.orbit.yaw = 0; G.camInit = true; return; }
   if (best !== dOwn) {
@@ -1051,7 +1054,7 @@ function updateHUD(dt) {
     $('gear').style.color = car.stall && !car.onGround ? 'var(--bad)' : '';
     $('rpmbar').style.width = Math.round(car.lever * 100) + '%';
   } else {
-    $('gear').textContent = G.foot.on ? 'A PIEDI' : car.gear < 0 ? 'R' : (Math.abs(car.u) < 0.3 && car.throttle < 0.05 ? 'D' : 'D' + car.gear);
+    $('gear').textContent = G.foot.on ? (G.multi && G.multi.ride ? 'A BORDO' : 'A PIEDI') : car.gear < 0 ? 'R' : (Math.abs(car.u) < 0.3 && car.throttle < 0.05 ? 'D' : 'D' + car.gear);
     $('gear').style.fontSize = G.foot.on ? '14px' : ''; $('gear').style.color = '';
     $('rpmbar').style.width = (G.foot.on ? 0 : Math.min(100, car.rpm / car.spec.rpmMax * 100)) + '%';
   }
@@ -1328,6 +1331,8 @@ const CAM_NAMES = ['Visuale esterna', 'Visuale abitacolo', 'Visuale cofano', 'Vi
 function updateCamera(dt, lookBack) {
   const v = G.vehicle, cam = G.camera, m = G.carModel, f = G.foot, o = G.orbit;
   const mode = f.on ? 0 : G.camMode;
+  // passeggero nell'auto di un amico: telecamera da inseguimento su quell'auto (src/multi.js)
+  const RC = f.on && G.multi && G.multi.ride ? G.multi.rideCar : null, fc = f.on && !RC;
   if (G.debugCam) { cam.position.set(...G.debugCam.pos); cam.lookAt(...G.debugCam.look); cam.near = 1; cam.updateProjectionMatrix(); m.interior.visible = false; for (const e of m.exterior) e.visible = true; return; }
   m.interior.visible = mode === 1;
   for (const e of m.exterior) e.visible = mode !== 1;
@@ -1336,7 +1341,7 @@ function updateCamera(dt, lookBack) {
   if (f.on && G.weapons && G.weapons.drawn) { G.weapons.camera(cam, dt); cam.updateProjectionMatrix(); G.camInit = true; return; }
   // inquadratura viva: si allarga con la velocita' (senso di velocita'), un po' anche scattando a piedi
   const CF = G.camFx || (G.camFx = { fov: 62, roll: 0, pull: 0, prevU: 0 });
-  const kmhAbs = f.on ? 0 : Math.abs(v.u) * 3.6;
+  const kmhAbs = RC ? Math.abs(RC.u) * 3.6 : f.on ? 0 : Math.abs(v.u) * 3.6;
   const speedK = v.isPlane && !f.on ? 0 : THREE.MathUtils.smoothstep(kmhAbs, 30, 210);
   CF.fov += ((62 + 13 * speedK + (f.on && f.sprint ? 4 : 0)) - CF.fov) * Math.min(1, dt * 2.5);
   if (Math.abs(cam.fov - CF.fov) > 0.01) cam.fov = CF.fov;
@@ -1348,8 +1353,8 @@ function updateCamera(dt, lookBack) {
     // accelerando la telecamera resta un po' indietro, frenando si avvicina (poi torna al suo posto)
     const accel = f.on || v.isPlane ? 0 : (v.u - CF.prevU) / Math.max(1e-3, dt); CF.prevU = f.on ? 0 : v.u;
     CF.pull += (Math.max(-0.9, Math.min(0.9, accel * 0.09)) - CF.pull) * Math.min(1, dt * 3);
-    const dist = (f.on ? 5.6 + (f.sprint ? 0.8 : 0) : (mode === 0 ? (v.isBike ? 3.4 : 4.2) : 8) + v.spec.L * (v.isPlane ? 1.1 : 0.75)) * (1 + 0.1 * speedK) + CF.pull;
-    const hgt = f.on ? 2.5 : mode === 0 ? 2.1 + v.spec.H * 0.4 : 4.2, lookY = f.on ? 1.3 : 1.2;
+    const dist = (fc ? 5.6 + (f.sprint ? 0.8 : 0) : RC ? 4.2 + RC.L * 0.75 : (mode === 0 ? (v.isBike ? 3.4 : 4.2) : 8) + v.spec.L * (v.isPlane ? 1.1 : 0.75)) * (1 + 0.1 * speedK) + CF.pull;
+    const hgt = fc ? 2.5 : RC ? 2.1 + RC.H * 0.4 : mode === 0 ? 2.1 + v.spec.H * 0.4 : 4.2, lookY = fc ? 1.3 : 1.2;
     const yaw = p.h + o.yaw + (lookBack ? Math.PI : 0);
     const cp = Math.cos(o.pitch), sp = Math.sin(o.pitch);
     // si smussa la posizione della telecamera RISPETTO al veicolo: a qualsiasi velocita' (anche il
@@ -1358,12 +1363,12 @@ function updateCamera(dt, lookBack) {
     if (G.camInit) { camOff.copy(off); G.camInit = false; }
     camOff.lerp(off, 1 - Math.exp(-dt * (lookBack || o.idle < 0.3 ? 30 : f.on ? 9 : 7)));
     // a piedi la telecamera segue i salti con un po' di ritardo (non sobbalza con il personaggio)
-    const py = f.on ? (G.footCamY = G.footCamY === undefined || Math.abs(G.footCamY - p.y) > 8 ? p.y : G.footCamY + (p.y - G.footCamY) * Math.min(1, dt * 5)) : p.y;
+    const py = fc ? (G.footCamY = G.footCamY === undefined || Math.abs(G.footCamY - p.y) > 8 ? p.y : G.footCamY + (p.y - G.footCamY) * Math.min(1, dt * 5)) : p.y;
     camPos.set(p.x, py, p.z).add(camOff);
     const gh = G.roads.surfaceAt(camPos.x, camPos.z, p.y + 3).h;
     camPos.y = Math.max(camPos.y, gh + 0.8);
     cam.position.copy(camPos);
-    const ahead = f.on ? 0.5 : 4;
+    const ahead = fc ? 0.5 : 4;
     camLook.set(p.x + Math.sin(yaw) * ahead, py + lookY, p.z + Math.cos(yaw) * ahead);
     cam.lookAt(camLook);
     // in curva l'inquadratura si inclina appena verso l'interno; ad alta velocita' un leggero tremolio
@@ -1532,7 +1537,7 @@ function loop(now) {
   if (inp.consume('Equal') || inp.consume('NumpadAdd')) G.sky.hours = (G.sky.hours + 1) % 24;
   if (inp.consume('Minus') || inp.consume('NumpadSubtract')) G.sky.hours = (G.sky.hours + 23) % 24;
 
-  if (inp.consume('KeyF') || inp.consume('Enter') || ctl.actions.has('exit')) { if (G.foot.on) enterCar(); else exitCar(); }
+  if (inp.consume('KeyF') || inp.consume('Enter') || ctl.actions.has('exit')) { if (G.multi && G.multi.ride) G.multi.getOff(); else if (G.foot.on) enterCar(); else exitCar(); }
   const hornBtn = !G.foot.on && (inp.keys.has('KeyE') || ctl.horn);
   // volante rubata: il tasto del clacson accende e spegne sirena e lampeggianti
   const copCar = !!(G.carModel && G.carModel.deco) && !G.foot.on;
@@ -1544,6 +1549,7 @@ function loop(now) {
   G.audio.horn(horn);
 
   const v = G.vehicle, f = G.foot, p = focus();
+  const ride = !!(G.multi && G.multi.ride);       // passeggero nell'auto di un amico (src/multi.js)
   // mondo
   // in volo veloce il mondo si carica davanti: centro spostato di qualche secondo di volo (al massimo
   // 1,2 km, cosi' le tessere sotto l'aereo restano nell'anello)
@@ -1560,7 +1566,7 @@ function loop(now) {
     } else { ctl.throttle = 0; ctl.brake = 1; }
   }
   if (!G.loadingWorld) {
-    if (f.on) { v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0, park: true }); G.weapons.update(dt, ctl); updateFoot(dt, ctl); }
+    if (f.on) { v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0, park: true }); if (!ride) { G.weapons.update(dt, ctl); updateFoot(dt, ctl); } }
     else if (G.weapons.drawn) G.weapons.holster();
     else if (G.autopilot) {
       // si riprende il volante toccando sterzo, gas o freno
@@ -1597,9 +1603,10 @@ function loop(now) {
   const threats = flying() ? [] : [{ x: v.x, z: v.z, h: v.h, vx: fx * v.u + lx * v.v, vz: fz * v.u + lz * v.v, halfL: v.spec.L / 2, halfW: v.spec.W / 2, player: true }];
   for (const c of G.traffic.cars) if (Math.abs(c.x - p.x) < 90 && Math.abs(c.z - p.z) < 90) threats.push({ x: c.x, z: c.z, h: c.h, vx: Math.sin(c.h) * c.speed, vz: Math.cos(c.h) * c.speed, halfL: c.box.halfL, halfW: c.box.halfW });
   const onRoad = G.loadingWorld ? [] : G.peds.update(dt, p.x, p.z, threats, horn);
-  if (f.on) onRoad.push([f.x, f.z]);
+  if (f.on && !ride) onRoad.push([f.x, f.z]);
   G.traffic.obstacles = onRoad;
-  G.traffic.update(dt, { x: v.x, z: v.z, h: v.h, u: v.u, wi: v.surface && v.surface.road ? v.surface.road.wi : -1, active: !flying() }, now / 1000);
+  // da passeggero il traffico nasce attorno a dove si e' (non attorno alla propria auto parcheggiata)
+  G.traffic.update(dt, ride ? { x: f.x, z: f.z, h: f.h, u: f.u, wi: -1, active: true } : { x: v.x, z: v.z, h: v.h, u: v.u, wi: v.surface && v.surface.road ? v.surface.road.wi : -1, active: !flying() }, now / 1000);
   if (!flying() && !G.loadingWorld) { G.police.update(dt, p, now); policeEvents(); }
   // sirena e lampeggianti della volante rubata (dopo la polizia, che regola la sua sirena a ogni fotogramma)
   if (G.carModel && G.carModel.deco) {
@@ -1619,16 +1626,16 @@ function loop(now) {
   if (G.trains && !G.loadingWorld) G.trains.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
-  const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;
+  const ih = (G.multi && G.multi.hint()) || G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;
   const movers = flying() ? [] : [{ x: v.x, z: v.z }];
   for (const c of G.traffic.cars) if (Math.abs(c.x - p.x) < 300 && Math.abs(c.z - p.z) < 300) movers.push(c);
   G.world.gates.update(dt, movers);
   const W = G.weapons, armed = W.drawn && f.on;
   const shot = W.shotFlag; W.shotFlag = false;
   const sp3 = Math.hypot(f.u, f.us || 0) * (f.u < -0.1 ? -1 : 1);
-  if (G.playerModel.update(dt, { on: f.on, x: f.x, y: f.y, z: f.z, h: f.h, speed: sp3, air: f.air, vy: f.vy || 0, land: f.land || 0, tired: f.tired > 0, armed, aimPitch: armed ? W.aimPitch : 0, reloading: armed && !!W.reload, shot, sneak: !!f.sneak, roll: f.roll > 0 ? f.roll : 0, rollSide: f.rollSide || 0 }))
+  if (G.playerModel.update(dt, { on: f.on && !ride, x: f.x, y: f.y, z: f.z, h: f.h, speed: sp3, air: f.air, vy: f.vy || 0, land: f.land || 0, tired: f.tired > 0, armed, aimPitch: armed ? W.aimPitch : 0, reloading: armed && !!W.reload, shot, sneak: !!f.sneak, roll: f.roll > 0 ? f.roll : 0, rollSide: f.rollSide || 0 }))
     G.peds.drawPlayer(false, f.x, f.y, f.z, f.h, f.gait, f.u, dt);     // figura semplice nascosta
-  else G.peds.drawPlayer(f.on, f.x, f.y, f.z, f.h, f.gait, f.u, dt, { air: f.air ? 1 : 0, vy: f.vy || 0, tired: f.tired > 0 ? 1 : 0, land: Math.min(1, f.land || 0), still: Math.abs(f.u) < 0.4,
+  else G.peds.drawPlayer(f.on && !ride, f.x, f.y, f.z, f.h, f.gait, f.u, dt, { air: f.air ? 1 : 0, vy: f.vy || 0, tired: f.tired > 0 ? 1 : 0, land: Math.min(1, f.land || 0), still: Math.abs(f.u) < 0.4,
     aim: armed ? (W.reload ? 0.35 : 0.75 + 0.25 * W.ads) : 0, aimPitch: armed ? W.aimPitch * 0.9 : 0, twoHands: armed && W.w.def.id !== 'pistol' });
   if (!f.on && $('stamina')) $('stamina').classList.add('hidden');
   // modello del giocatore

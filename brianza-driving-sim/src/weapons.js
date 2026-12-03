@@ -424,6 +424,12 @@ export class Weapons {
       for (const spots of T.parkSpots.values()) for (const s of spots) if (!s.taken && s.slot !== undefined) car(s.x, s.y, s.z, s.h, s.box, 'parked', s);
     }
     if (G.police) for (const c of G.police.cars) car(c.v.x, c.v.y, c.v.z, c.v.h, { halfW: c.v.spec.W / 2, halfL: c.v.spec.L / 2 }, c.mode === 'runner' ? 'car' : 'cop', c, c.v.spec.H);
+    // amici (gioco con gli amici, src/multi.js): il personaggio a piedi e il veicolo (con chi c'e' a bordo)
+    if (G.multi && G.multi.on) for (const P of G.multi.peers.values()) {
+      if (!P.vis) continue;
+      if (P.foot && !P.riding && P.py !== undefined) { const t = rayCyl(o, d, P.px, P.py, P.pz, 0.34, 1.8); if (t !== null) take(t, 'friend', P, { head: o.y + d.y * t - P.py > 1.5 }); }
+      if (P.kind !== 2 && P.spec) car(P.x, P.y, P.z, P.h, { halfW: P.spec.W / 2, halfL: P.spec.L / 2 }, 'friendCar', P, P.spec.H || 1.45);
+    }
     // il veicolo lasciato dal giocatore
     const pv = G.vehicle;
     if (pv && !pv.isPlane) car(pv.x, pv.y, pv.z, pv.h, { halfW: pv.spec.W / 2, halfL: pv.spec.L / 2 }, 'parked', pv, pv.spec.H);
@@ -459,6 +465,14 @@ export class Weapons {
       for (let k = 0; k < 6; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.3, 1.2) + rand(-0.4, 0.4), rand(0, 0.9), dir.z * rand(0.3, 1.2) + rand(-0.4, 0.4), 0.3, 0.015, 0.015, rand(0.25, 0.45));
       if (G.fauna) G.fauna.hit(h.obj, dir);
       return true;
+    }
+    // amici: il danno lo applica chi viene colpito (src/multi.js); a bordo i colpi fanno meno male
+    if (h.kind === 'friend' || h.kind === 'friendCar') {
+      const foot = h.kind === 'friend';
+      if (foot) for (let k = 0; k < 8; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.5, 2) + rand(-0.6, 0.6), rand(-0.2, 1.2), dir.z * rand(0.5, 2) + rand(-0.6, 0.6), 0.45, 0.02, 0.02, rand(0.3, 0.6));
+      else for (let k = 0; k < 7; k++) this.emit(S, p.x, p.y, p.z, -dir.x * rand(1, 4) + rand(-2, 2), rand(0.5, 3.5), -dir.z * rand(1, 4) + rand(-2, 2), 1, 0.75, 0.35, rand(0.15, 0.35));
+      if (G.multi) G.multi.shotFriend(h.obj, foot, dmg * (foot ? (h.head ? 0.8 : 0.5) : 0.2), dir);
+      return foot || !h.obj.foot || (h.obj.pax || []).some(Boolean);
     }
     if (h.kind === 'ped') {
       for (let k = 0; k < 8; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.5, 2) + rand(-0.6, 0.6), rand(-0.2, 1.2), dir.z * rand(0.5, 2) + rand(-0.6, 0.6), 0.45, 0.02, 0.02, rand(0.3, 0.6));

@@ -15,6 +15,13 @@
 // sono ostacoli in movimento per la fisica (src/traffic.js resolveCircle): ognuno calcola l'urto per
 // la propria auto, quindi l'urto e' simmetrico senza messaggi in piu'.
 //
+// Passaggi in auto: a piedi vicino all'auto di un amico, F chiede un posto. Il guidatore decide (i
+// posti sono suoi: 4 nelle auto grandi, 2 nelle piccole e sportive, nessuno su moto e aerei) e
+// risponde; la lista dei passeggeri viaggia nel suo profilo, cosi' tutti vedono chi e' a bordo (i nomi
+// impilati sopra l'auto: i vetri delle auto cartoon non sono trasparenti). Il passeggero segue l'auto
+// interpolata dell'amico con la telecamera da inseguimento; la sua auto resta parcheggiata dov'era.
+// F di nuovo per scendere (ad auto quasi ferma), accanto al proprio posto.
+//
 // Prova senza rete: ?rete=locale usa un BroadcastChannel tra schede dello stesso browser.
 import * as THREE from 'three';
 import { CARS, buildCarModel, stripLights } from './cars.js';
@@ -47,6 +54,7 @@ async function trysteroRoom(code) {
     onLeave: (fn) => room.onPeerLeave((c) => fn(c.peerId)),
     onError: (fn) => room.onError((e) => fn(e)),
     leave: () => room.leave().catch(() => {}),
+    get self() { return room.selfId || null; },
   };
 }
 // BroadcastChannel tra schede (solo per le prove)
@@ -62,11 +70,13 @@ function localRoom(code) {
     if (H[m.n]) H[m.n](m.d, m.from);
   };
   post({ n: 'hello' });
-  const tick = setInterval(() => { const now = performance.now(); for (const [id, t] of seen) if (now - t > 5000) { seen.delete(id); leave.forEach((f) => f(id)); } }, 1000);
+  // battito ogni secondo (anche se il gioco disegna pochi fotogrammi)
+  const tick = setInterval(() => { post({ n: 'ping' }); const now = performance.now(); for (const [id, t] of seen) if (now - t > 20000) { seen.delete(id); leave.forEach((f) => f(id)); } }, 1000);
   return {
     send: (n, d, to) => post({ n, d, to }), on: (n, fn) => { H[n] = fn; },
     onJoin: (fn) => join.push(fn), onLeave: (fn) => leave.push(fn), onError: () => {},
     leave: () => { post({ n: 'bye' }); clearInterval(tick); ch.close(); },
+    self: me,
   };
 }
 
@@ -84,6 +94,14 @@ function nameSprite(text, color) {
   return s;
 }
 
+// posti (guidatore compreso)
+const SMALL = new Set(['city', 'mini', 'sport', 'c8', 'miata', 'camaro', 'mustang']);
+export function seatsOf(spec) {
+  if (!spec || spec.kind === 'bike' || spec.kind === 'plane') return 1;
+  return SMALL.has(spec.id) || (spec.L || 4.5) < 4.0 ? 2 : 4;
+}
+const SEAT_NAME = ['', 'davanti', 'dietro a sinistra', 'dietro a destra'];
+
 const lerpAng = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 
 export class Multi {
@@ -91,6 +109,10 @@ export class Multi {
     this.G = G; this.net = null; this.code = ''; this.peers = new Map(); this.sendT = 0; this.profT = 0; this.t0 = performance.now();
     this.name = cleanName(localStorage.getItem('bds-name') || ('Pilota ' + Math.floor(10 + Math.random() * 89)));
     this.status = 'off'; this.lastProf = '';
+    this.pax = []; this.paxVeh = null;            // i miei passeggeri (id per posto 1..3, null = libero)
+    this.ride = null; this.rideCar = null;        // io passeggero: { id del guidatore, posto }
+    this.asking = null; this.rideOf = new Map();  // richiesta in corso; chi viaggia con chi (per il pannello)
+    this.kills = new Map(); this.lastBy = null; this.safeT = 0;   // chi ha steso quanti amici; chi mi ha colpito per ultimo
     this.ui();
   }
   get on() { return !!this.net; }
@@ -113,6 +135,10 @@ export class Multi {
     N.on('p', (d, id) => this.onProfile(id, d));
     N.on('s', (d, id) => this.onState(id, d));
     N.on('c', (d, id) => this.onChat(id, d));
+    N.on('r', (d, id) => this.onRide(id, d));
+    N.on('h', (d, id) => this.onHit(id, d));
+    N.on('k', (d, id) => this.onKill(id, d));
+    this.kills = new Map(); this.lastBy = null;
     this.status = 'on';
     try { history.replaceState(null, '', this.link()); } catch (e) { /* file:// */ }
     this.say('👥 Stanza ' + code + ': in attesa degli amici… (O per il pannello)');
@@ -120,6 +146,8 @@ export class Multi {
   }
   leave(quiet = false) {
     if (!this.net) return;
+    if (this.ride) this.getOff(true, quiet ? '' : null);
+    this.pax = []; this.asking = null;
     this.net.leave(); this.net = null;
     for (const id of [...this.peers.keys()]) this.drop(id, true);
     this.status = 'off'; this.code = '';
@@ -144,6 +172,10 @@ export class Multi {
   drop(id, quiet = false) {
     const P = this.peers.get(id);
     if (!P) return;
+    const k = this.pax.indexOf(id);
+    if (k >= 0) { this.pax[k] = null; this.lastProf = ''; }
+    if (this.asking && this.asking.id === id) this.asking = null;
+    if (this.ride && this.ride.id === id) this.getOff(true, quiet ? '' : '🚗 ' + P.name + ' è uscito: sei sceso dall\'auto');
     this.removeModel(P);
     if (P.person && P.person.root) this.G.scene.remove(P.person.root);
     if (P.label) this.G.scene.remove(P.label);
@@ -161,6 +193,7 @@ export class Multi {
     const spec = CARS.find((c) => c.id === d.car) || CARS[0];
     const key = spec.id + '|' + (d.color || '') + '|' + (d.body || '');
     if (key !== P.carKey) { P.carKey = key; this.removeModel(P); P.spec = spec; P.model = this.buildModel(spec, d.color || null, d.body || null); }
+    P.pax = Array.isArray(d.pax) ? d.pax.slice(0, 3).map((q) => (typeof q === 'string' ? q.slice(0, 80) : null)) : [];
     if (!P.person) P.person = new StylePlayer(this.G, COLORS.indexOf(P.color) + 1);
     if (first) { this.say('👥 ' + P.name + ' è entrato nella stanza'); if (this.G.audio && this.G.audio.gunMech) this.G.audio.gunMech('draw'); }
     this.refresh();
@@ -184,7 +217,7 @@ export class Multi {
   // ------------------------------------------------------------ messaggi in uscita
   profile() {
     const pc = this.G.playerCar || {}, v = this.G.vehicle;
-    return { name: this.name, car: pc.id || (v && v.spec && v.spec.id) || 'city', color: typeof pc.color === 'string' ? pc.color : null, body: typeof pc.body === 'string' ? pc.body : null, };
+    return { name: this.name, car: pc.id || (v && v.spec && v.spec.id) || 'city', color: typeof pc.color === 'string' ? pc.color : null, body: typeof pc.body === 'string' ? pc.body : null, pax: this.pax.map((q) => q || null) };
   }
   sendProfile(to) { if (this.net) this.net.send('p', this.profile(), to); }
   chat(text) {
@@ -193,13 +226,13 @@ export class Multi {
     this.net.send('c', text);
     this.chatLine(this.name + ' (tu)', text, '#ffffff');
   }
-  // [t, x,y,z, h,pitch,roll, u, steer, kind(0 auto,1 moto,2 aereo), lean, siren, lights, piedi, px,py,pz, ph, aria]
+  // [t, x,y,z, h,pitch,roll, u, steer, kind(0 auto,1 moto,2 aereo), lean, siren, lights, piedi, px,py,pz, ph, aria, passeggero]
   state() {
     const G = this.G, v = G.vehicle, f = G.foot;
     const kind = v.isPlane ? 2 : v.isBike ? 1 : 0;
     const r2 = (q) => Math.round(q * 100) / 100, r3 = (q) => Math.round(q * 1000) / 1000;
     return [r3(this.now()), r2(v.x), r2(v.y), r2(v.z), r3(v.h), r3(-(v.pitch + (v.dynPitch || 0))), r3((v.roll || 0) + (v.dynRoll || 0)), r2(v.u || 0), r3(v.steer || 0), kind, r3(v.lean || 0),
-      G.playerSiren ? 1 : 0, G.lightsOn ? 1 : 0, f.on ? 1 : 0, r2(f.x || 0), r2(f.y || 0), r2(f.z || 0), r3(f.h || 0), f.air ? 1 : 0];
+      G.playerSiren ? 1 : 0, G.lightsOn ? 1 : 0, f.on ? 1 : 0, r2(f.x || 0), r2(f.y || 0), r2(f.z || 0), r3(f.h || 0), f.air ? 1 : 0, this.ride ? 1 : 0];
   }
 
   // ------------------------------------------------------------ modelli
@@ -225,7 +258,7 @@ export class Multi {
       const k = Math.max(0, Math.min(1, (t - A[0]) / Math.max(1e-3, B[0] - A[0])));
       const o = A.map((q, j) => q + (B[j] - q) * k);
       for (const j of [4, 17]) o[j] = lerpAng(A[j], B[j], k);
-      for (const j of [9, 11, 12, 13, 18]) o[j] = B[j];
+      for (const j of [9, 11, 12, 13, 18, 19]) o[j] = B[j];
       return o;
     }
     // oltre l'ultimo pacchetto: si prosegue per poco con la velocita' (poi si resta fermi)
@@ -246,14 +279,23 @@ export class Multi {
     const pj = JSON.stringify(this.profile());
     if (pj !== this.lastProf || this.profT <= 0) { this.lastProf = pj; this.profT = 5; this.sendProfile(); }
     const now = this.now();
+    // i miei passeggeri scendono se cambio veicolo (o se il nuovo non ha posti)
+    if (this.pax.some(Boolean) && G.vehicle !== this.paxVeh) {
+      for (const id of this.pax) if (id) this.net.send('r', { op: 'kick' }, id);
+      this.pax = []; this.lastProf = ''; this.say('Hai cambiato veicolo: i passeggeri sono scesi'); this.refresh();
+    }
+    if (this.asking && now - this.asking.t > 6) { const A = this.peers.get(this.asking.id); this.asking = null; this.say('Nessuna risposta' + (A ? ' da ' + A.name : '')); }
+    // teletrasporti e cambi di partita (mappa, nuova partita, "Raggiungi"): il passaggio finisce
+    if (this.ride && !G.foot.on) this.endRide();
     for (const P of this.peers.values()) {
       const s = P.off === null ? null : this.sample(P, now - P.off - DELAY);
       const stale = !P.buf.length || now - P.off - P.buf[P.buf.length - 1][0] > 6;
-      if (P.model) P.model.root.visible = !!s && !stale;
-      if (P.label) P.label.visible = !!s && !stale;
+      P.vis = !!s && !stale;
+      if (P.model) P.model.root.visible = P.vis;
+      if (P.label) P.label.visible = P.vis;
       if (!s || stale) { if (P.person) P.person.update(dt, { on: false }); P.ob = null; continue; }
-      const [, x, y, z, h, pitch, roll, u, steer, kind, lean, , , foot, px, py, pz, ph, air] = s;
-      P.x = x; P.z = z; P.h = h; P.u = u; P.foot = !!foot; P.px = px; P.pz = pz; P.kind = kind;
+      const [, x, y, z, h, pitch, roll, u, steer, kind, lean, , , foot, px, py, pz, ph, air, riding] = s;
+      P.x = x; P.y = y; P.z = z; P.h = h; P.py = py; P.u = u; P.foot = !!foot; P.px = px; P.pz = pz; P.kind = kind; P.riding = riding === 1;
       const M = P.model;
       if (M) {
         M.root.position.set(x, y, z);
@@ -268,7 +310,7 @@ export class Multi {
         const sp = P.lpx === undefined ? 0 : Math.hypot(px - P.lpx, pz - P.lpz) / Math.max(1e-3, dt);
         P.fsp = (P.fsp || 0) + (Math.min(8, sp) - (P.fsp || 0)) * Math.min(1, dt * 6);
         P.lpx = px; P.lpz = pz;
-        P.person.update(dt, { on: !!foot, x: px, y: py, z: pz, h: ph, speed: P.fsp, air: !!air, armed: false });
+        P.person.update(dt, { on: !!foot && !P.riding, x: px, y: py, z: pz, h: ph, speed: P.fsp, air: !!air, armed: false });
       }
       if (P.label) {
         if (foot) P.label.position.set(px, py + 2.4, pz); else P.label.position.set(x, y + (kind === 2 ? 4.5 : 2.6), z);
@@ -279,6 +321,17 @@ export class Multi {
       // ostacolo per la fisica: l'auto (anche parcheggiata mentre l'amico e' a piedi; in volo no)
       const sp = P.spec || {}, L = sp.L || 4.2, W = sp.W || 1.8;
       P.ob = kind === 2 && y - G.terrain.height(x, z) > 3 ? null : { friend: P, x, z, h, speed: u, type: 'car', box: { halfL: L / 2, halfW: W / 2 } };
+    }
+    this.seatLabels();
+    // io passeggero: il personaggio (nascosto) segue l'auto dell'amico, la telecamera lo insegue
+    if (this.ride) {
+      const P = this.peers.get(this.ride.id), f = G.foot;
+      if (P && P.vis) {
+        const sp = P.spec || {}, C = this.rideCar;
+        if (C && Math.hypot(P.x - C.x, P.z - C.z) > 150) G.camInit = true;        // l'amico si e' teletrasportato
+        this.rideCar = { x: P.x, y: P.y, z: P.z, h: P.h, u: P.u, W: sp.W || 1.8, L: sp.L || 4.2, H: sp.H || 1.5 };
+        f.x = P.x; f.y = P.y; f.z = P.z; f.h = P.h; f.u = P.u; f.air = false; f.vy = 0; f.sprint = false;
+      }
     }
     this.syncObstacles();
     this.uiT = (this.uiT || 0) - dt;
@@ -301,6 +354,7 @@ export class Multi {
   goTo(id) {
     const G = this.G, P = this.peers.get(id), v = G.vehicle;
     if (!P || P.x === undefined) return;
+    if (this.ride) this.endRide();
     const tx = P.foot ? P.px : P.x, tz = P.foot ? P.pz : P.z, h = P.h || 0;
     let x = tx - Math.sin(h) * 12, z = tz - Math.cos(h) * 12, hh = h;
     const nr = G.roads.nearest(x, z, 120, (w) => w.drivable && !(w.flags & 12));
@@ -311,6 +365,160 @@ export class Multi {
     G.traffic.clear(); G.camInit = true; G.loadingWorld = true;
     this.say('📍 Da ' + P.name);
     this.toggle(false);
+  }
+
+  // ------------------------------------------------------------ passaggi in auto
+  // nomi dei passeggeri impilati sopra l'auto (di un amico o la mia); i loro personaggi restano nascosti
+  seatLabels() {
+    const G = this.G, rideOf = new Map();
+    const stack = (driverName, pax, x, y, z, base) => {
+      let j = 0;
+      for (const id of pax || []) {
+        const Q = id && this.peers.get(id);
+        if (!Q) continue;
+        rideOf.set(id, driverName);
+        if (Q.label) { Q.label.visible = true; Q.label.position.set(x, y + base + 0.95 * j, z); }
+        j++;
+      }
+    };
+    for (const P of this.peers.values()) if (P.vis && P.pax && P.pax.length) stack(P.name, P.pax, P.x, P.y, P.z, (P.kind === 2 ? 4.5 : 2.6) + 0.95);
+    const v = G.vehicle;
+    if (v && this.pax.some(Boolean)) stack('te', this.pax, v.x, v.y, v.z, 2.4);
+    if (this.ride) { const D = this.peers.get(this.ride.id); if (D) rideOf.set('me', D.name); }
+    this.rideOf = rideOf;
+  }
+  // l'auto di un amico piu' vicina al personaggio (solo auto con piu' di un posto)
+  nearCar(f) {
+    let best = null;
+    for (const P of this.peers.values()) {
+      if (!P.vis || P.kind !== 0 || !P.model || seatsOf(P.spec) < 2) continue;
+      const d = Math.hypot(P.x - f.x, P.z - f.z) - ((P.spec && P.spec.W) || 1.8) / 2;
+      if (!best || d < best.d) best = { P, d };
+    }
+    return best;
+  }
+  hint() {
+    const G = this.G;
+    if (!this.net) return '';
+    if (this.ride) { const D = this.peers.get(this.ride.id); return '🚗 A bordo con ' + (D ? D.name : 'un amico') + ' — F per scendere'; }
+    if (!G.foot.on) return '';
+    const c = this.nearCar(G.foot);
+    if (!c || c.d > 2.6) return '';
+    const free = seatsOf(c.P.spec) - 1 - (c.P.pax || []).filter(Boolean).length;
+    return free > 0 ? '🚗 F per salire sull\'auto di ' + c.P.name : 'L\'auto di ' + c.P.name + ' è piena';
+  }
+  board(P) {
+    const G = this.G;
+    if (!this.net || this.asking) return;
+    if (Math.abs(P.u || 0) > 2.5) { this.say('Aspetta che l\'auto di ' + P.name + ' si fermi'); return; }
+    if (G.weapons && G.weapons.drawn) G.weapons.holster();
+    this.asking = { id: P.id, t: this.now() };
+    this.net.send('r', { op: 'in' }, P.id);
+    this.say('🚗 Sali sull\'auto di ' + P.name + '…');
+  }
+  onRide(id, d) {
+    if (!d || typeof d !== 'object' || !this.net) return;
+    const G = this.G, P = this.peers.get(id), name = P ? P.name : 'Un amico';
+    if (d.op === 'in') {                             // un amico chiede un posto: decido io (guido io)
+      let k = this.pax.indexOf(id);
+      const v = G.vehicle, n = seatsOf(v && v.spec) - 1;
+      if (this.ride || !v || v.isPlane || v.isBike || n < 1) { this.net.send('r', { op: 'no', why: 'seats' }, id); return; }
+      if (k < 0) {
+        if (this.paxVeh !== v) { this.pax = []; this.paxVeh = v; }
+        for (let i = 0; i < n && k < 0; i++) if (!this.pax[i]) k = i;
+        if (k < 0) { this.net.send('r', { op: 'no', why: 'full' }, id); return; }
+        while (this.pax.length < k) this.pax.push(null);
+        this.pax[k] = id; this.lastProf = '';
+        this.say('🚗 ' + name + ' è salito in auto (' + (this.pax.filter(Boolean).length + 1) + '/' + (n + 1) + ')');
+      }
+      this.net.send('r', { op: 'ok', seat: k + 1 }, id);
+      this.sendProfile();
+      this.refresh();
+    } else if (d.op === 'out') {
+      const k = this.pax.indexOf(id);
+      if (k >= 0) { this.pax[k] = null; this.lastProf = ''; this.sendProfile(); this.say('🚗 ' + name + ' è sceso'); this.refresh(); }
+    } else if (d.op === 'ok') {
+      if (!this.asking || this.asking.id !== id || !P) return;
+      this.asking = null;
+      if (!G.foot.on) { this.net.send('r', { op: 'out' }, id); return; }   // nel frattempo e' salito altrove: il posto si libera
+      this.ride = { id, seat: Math.max(1, Math.min(3, d.seat | 0)) };
+      this.rideCar = null;
+      G.camInit = true; G.orbit.yaw = 0; G.orbit.pitch = 0;
+      this.say('🚗 A bordo con ' + name + ' (posto ' + SEAT_NAME[this.ride.seat] + ') — F per scendere');
+      this.refresh();
+    } else if (d.op === 'no') {
+      if (!this.asking || this.asking.id !== id) return;
+      this.asking = null;
+      this.say(d.why === 'full' ? 'L\'auto di ' + name + ' è piena' : name + ' non può portare passeggeri adesso');
+    } else if (d.op === 'kick') {
+      if (this.ride && this.ride.id === id) this.getOff(true, '🚗 ' + name + ' ha cambiato veicolo: sei sceso');
+    }
+  }
+  // scendere: accanto al proprio posto (ad auto quasi ferma, salvo force)
+  getOff(force = false, msg = null) {
+    const R = this.ride;
+    if (!R) return;
+    const C = this.rideCar, G = this.G, f = G.foot;
+    if (!force && C && Math.abs(C.u) > 3) { this.say('Aspetta che l\'auto rallenti per scendere'); return; }
+    this.endRide();
+    if (C) {
+      const side = R.seat === 2 ? 1 : -1, fwd = R.seat === 1 ? 0.3 : -0.8, off = C.W / 2 + 0.75;
+      const lx = Math.cos(C.h), lz = -Math.sin(C.h), fx = Math.sin(C.h), fz = Math.cos(C.h);
+      f.x = C.x + lx * side * off + fx * fwd; f.z = C.z + lz * side * off + fz * fwd; f.h = C.h;
+      f.y = G.roads.surfaceAt(f.x, f.z, C.y + 2).h;
+    }
+    f.on = true; f.u = 0; f.us = 0; f.air = false; f.vy = 0; f.land = 0; f.vault = 0;
+    G.camInit = true; G.orbit.yaw = 0; G.footCamY = undefined;
+    if (msg !== '') this.say(msg || '🚗 Sei sceso — F per salire su un veicolo');
+  }
+  endRide() {
+    const R = this.ride;
+    if (!R) return;
+    this.ride = null; this.rideCar = null;
+    if (this.net) this.net.send('r', { op: 'out' }, R.id);
+    this.refresh();
+  }
+
+  // ------------------------------------------------------------ spari tra amici
+  // chi spara decide se ha colpito (sul suo schermo) e manda il danno a chi e' stato colpito: a piedi
+  // l'amico, sul veicolo chi e' a bordo (guidatore e passeggeri)
+  shotFriend(P, foot, dmg, dir) {
+    if (!this.net || !(dmg > 0)) return;
+    const ids = foot ? [P.id] : (P.foot ? [] : [P.id]).concat((P.pax || []).filter((q) => q && this.peers.has(q)));
+    const r = (q) => Math.round(q * 100) / 100;
+    for (const id of ids) this.net.send('h', { dmg: r(dmg), dx: r(dir.x), dz: r(dir.z) }, id);
+  }
+  onHit(id, d) {
+    const G = this.G, C = G.copFire, P = this.peers.get(id);
+    if (!d || typeof d !== 'object' || !P || !C || !G.started || C.pending || this.now() < this.safeT) return;
+    const dmg = Math.max(0, Math.min(40, +d.dmg || 0));
+    if (!dmg) return;
+    const dx = Math.max(-1, Math.min(1, +d.dx || 0)), dz = Math.max(-1, Math.min(1, +d.dz || 0));
+    const f = G.foot, me = f.on ? f : G.vehicle;
+    this.lastBy = id;
+    C.hurtPlayer(dmg, new THREE.Vector3(dx, 0, dz), new THREE.Vector3(me.x, me.y + 1.2, me.z), P.name);
+  }
+  // io steso da un amico (da src/copfire.js): lo si dice a tutti e per qualche secondo dopo la
+  // ripartenza non si viene colpiti
+  killed() {
+    const by = this.lastBy;
+    if (this.ride) this.endRide();
+    this.safeT = this.now() + 5;
+    if (!this.net || !by) return;
+    this.net.send('k', { by });
+    this.onKill(null, { by });
+  }
+  onKill(id, d) {
+    if (!d || typeof d.by !== 'string') return;
+    const self = this.net && this.net.self, mine = d.by === self;
+    const shooter = mine ? null : this.peers.get(d.by), victim = id === null ? null : this.peers.get(id);
+    if (id !== null && !victim) return;
+    const key = mine ? 'me' : d.by;
+    this.kills.set(key, (this.kills.get(key) || 0) + 1);
+    const sn = mine ? 'Tu' : shooter ? shooter.name : 'Qualcuno', vn = victim ? victim.name : 'te';
+    this.chatLine('💥', victim ? sn + (mine ? ' hai steso ' : ' ha steso ') + vn : sn + ' ti ha steso', mine ? '#ffffff' : shooter ? shooter.color : '#ffffff');
+    if (mine && victim) this.say('💥 Hai steso ' + victim.name + '!');
+    this.refresh();
   }
 
   // ------------------------------------------------------------ interfaccia
@@ -355,7 +563,10 @@ export class Multi {
     if (on) { $('fr-room').textContent = this.code; $('fr-url').textContent = this.link(); }
     const n = [...this.peers.values()].filter((P) => P.seen).length;
     const hud = $('fr-hud');
-    if (hud) { hud.classList.toggle('hidden', !on); hud.textContent = '👥 ' + this.code + ' · ' + (n ? n + (n === 1 ? ' amico' : ' amici') : 'in attesa…'); }
+    let car = '';
+    if (this.ride) { const D = this.peers.get(this.ride.id); car = ' · 🚗 con ' + (D ? D.name : 'un amico'); }
+    else if (this.pax.some(Boolean)) car = ' · 🚗 ' + (this.pax.filter(Boolean).length + 1) + '/' + seatsOf(this.G.vehicle && this.G.vehicle.spec);
+    if (hud) { hud.classList.toggle('hidden', !on); hud.textContent = '👥 ' + this.code + ' · ' + (n ? n + (n === 1 ? ' amico' : ' amici') : 'in attesa…') + car; }
     this.refreshList();
   }
   refreshList() {
@@ -363,11 +574,14 @@ export class Multi {
     if (!el) return;
     const G = this.G, me = G.foot && G.foot.on ? G.foot : G.vehicle, L = [...this.peers.values()].filter((P) => P.seen);
     if (!L.length) { el.innerHTML = '<div class="fr-empty">Nessun amico collegato. Manda il link: chi lo apre entra qui.</div>'; return; }
-    el.innerHTML = L.map((P) => {
+    const mine = this.kills.get('me') || 0;
+    el.innerHTML = (mine ? `<div class="fr-empty">Hai steso ${mine} ${mine === 1 ? 'amico' : 'amici'} 💥</div>` : '') + L.map((P) => {
       const d = me && P.x !== undefined ? Math.hypot((P.foot ? P.px : P.x) - me.x, (P.foot ? P.pz : P.z) - me.z) : null;
       const dist = d === null ? '…' : d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
-      const what = P.foot ? 'a piedi' : P.spec ? P.spec.name : '';
-      return `<div class="fr-row"><span class="fr-dot" style="background:${P.color}"></span><b>${esc(P.name)}</b><span class="fr-what">${esc(what)} · ${dist}</span><button data-go="${esc(P.id)}">📍 Raggiungi</button></div>`;
+      const R = this.rideOf.get(P.id);
+      const what = R ? '🚗 con ' + R : P.foot ? 'a piedi' : P.spec ? P.spec.name + (P.pax && P.pax.some(Boolean) ? ' · ' + (P.pax.filter(Boolean).length + 1) + '/' + seatsOf(P.spec) : '') : '';
+      const k = this.kills.get(P.id) || 0;
+      return `<div class="fr-row"><span class="fr-dot" style="background:${P.color}"></span><b>${esc(P.name)}</b><span class="fr-what">${esc(what)} · ${dist}${k ? ' · 💥 ' + k : ''}</span><button data-go="${esc(P.id)}">📍 Raggiungi</button></div>`;
     }).join('');
   }
   chatLine(who, text, color) {
