@@ -1186,6 +1186,18 @@ Giro libero insieme, gratis, senza server e senza account. Nuovo modulo `src/mul
   - si scende da soli anche se il guidatore cambia veicolo o esce dalla stanza;
   - "📍 Raggiungi" fa scendere prima di partire;
   - il traffico nasce attorno al passeggero, non attorno alla sua auto parcheggiata.
+- **Spari tra amici** (sempre attivi):
+  - con l'arma in mano si colpiscono gli amici a piedi e le auto con qualcuno a bordo;
+  - decide chi spara: sul suo schermo vede il colpo andare a segno e manda il danno all'amico, che lo
+    applica alla propria salute (barra rossa, schermo che arrossa), come per i colpi della polizia;
+  - danno:
+    - a piedi: meta' del danno dell'arma (alla testa 0,8);
+    - in auto: un quinto, per guidatore e passeggeri;
+    - l'auto parcheggiata vuota prende solo i colpi;
+  - chi finisce la salute riparte dall'ospedale piu' vicino, come con la polizia, ma senza perdere soldi e
+    senza toccare le stelle; per 5 secondi dopo non puo' essere colpito;
+  - in chat compare "💥 Marco ha steso Luca"; nel pannello (O) ci sono i conti di chi ha steso chi;
+  - senza un server centrale, chi modifica il codice del gioco potrebbe barare: e' un gioco tra amici.
 - **Cosa resta di ciascuno**: traffico, pedoni, polizia, missioni, soldi, ora e meteo.
 - **Urti**: le auto degli amici sono ostacoli in movimento per la fisica (`traffic.friends`, usato da
   `resolveCircle`). Ognuno calcola l'urto per la propria auto, quindi si rimbalza tutti e due senza

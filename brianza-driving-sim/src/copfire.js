@@ -81,18 +81,26 @@ export class CopFire {
     if (hitPlayer) this.hurtPlayer(T.foot ? rand(5, 8) : rand(2, 4), d, end);
     else if (h) W.impact(h, d, 18);
   }
-  hurtPlayer(dmg, d, p) {
+  hurtPlayer(dmg, d, p, by = null) {
     const G = this.G, W = G.weapons;
     this.hp = Math.max(0, this.hp - dmg); this.lastHit = this.t;
     this.hurt.style.opacity = 1; this.hurtT = 0.35;
     G.shake = Math.max(G.shake || 0, 0.25);
     if (W && W.emit) for (let k = 0; k < 6; k++) W.emit(W.parts[1], p.x, p.y, p.z, d.x * rand(0.5, 2), rand(0, 1), d.z * rand(0.5, 2), 0.5, 0.02, 0.02, rand(0.3, 0.5));
     if (G.audio && G.audio.gunMech) G.audio.gunMech('hit');
-    if (this.hp <= 0) this.wasted();
+    if (this.hp <= 0) this.wasted(by);
   }
-  wasted() {
+  // by: nome dell'amico che ha sparato (gioco con gli amici): si riparte dall'ospedale come sempre,
+  // ma senza perdere soldi e senza toccare le stelle
+  wasted(by = null) {
     const G = this.G;
     if (this.pending) return;
+    if (by) {
+      G.toast && G.toast('💥 Ti ha steso ' + by + ' — si riparte dall\'ospedale', 3500);
+      if (G.multi) G.multi.killed();
+      this.after('hospital', 1.8); this.pending.friend = true;
+      return;
+    }
     G.toast && G.toast('🏥 Ricoverato! (−10% dei soldi, stelle azzerate)', 3500);
     if (G.career) { const lost = Math.round(Math.max(0, G.career.money) * 0.1); G.career.pay(lost); }
     if (G.police) { G.police.clear(); G.police.reset(10); G.police.events.push({ type: 'wasted' }); }
@@ -100,13 +108,13 @@ export class CopFire {
   }
   // fine del fermo o del ricovero: si riparte dalla caserma o dall'ospedale piu' vicini
   finish() {
-    const G = this.G, kind = this.pending.kind;
+    const G = this.G, kind = this.pending.kind, friend = this.pending.friend;
     this.pending = null; this.grab = null;
     this.clearOfficers();
     const where = G.respawnAt ? G.respawnAt(kind) : null;
     if (!where && G.respawnFar) G.respawnFar();
     this.hp = 100; this.lastHit = this.t;
-    if (G.police) { G.police.reset(6); G.police.freeze = 0; }
+    if (G.police && !friend) { G.police.reset(6); G.police.freeze = 0; }
     setTimeout(() => { this.fade.style.opacity = 0; }, 400);
     if (where) G.toast && G.toast(kind === 'hospital' ? `🏥 Dimesso: ${where}` : `🚔 Rilasciato: ${where}`, 4000);
   }

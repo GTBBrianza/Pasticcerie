@@ -54,6 +54,7 @@ async function trysteroRoom(code) {
     onLeave: (fn) => room.onPeerLeave((c) => fn(c.peerId)),
     onError: (fn) => room.onError((e) => fn(e)),
     leave: () => room.leave().catch(() => {}),
+    get self() { return room.selfId || null; },
   };
 }
 // BroadcastChannel tra schede (solo per le prove)
@@ -75,6 +76,7 @@ function localRoom(code) {
     send: (n, d, to) => post({ n, d, to }), on: (n, fn) => { H[n] = fn; },
     onJoin: (fn) => join.push(fn), onLeave: (fn) => leave.push(fn), onError: () => {},
     leave: () => { post({ n: 'bye' }); clearInterval(tick); ch.close(); },
+    self: me,
   };
 }
 
@@ -110,6 +112,7 @@ export class Multi {
     this.pax = []; this.paxVeh = null;            // i miei passeggeri (id per posto 1..3, null = libero)
     this.ride = null; this.rideCar = null;        // io passeggero: { id del guidatore, posto }
     this.asking = null; this.rideOf = new Map();  // richiesta in corso; chi viaggia con chi (per il pannello)
+    this.kills = new Map(); this.lastBy = null; this.safeT = 0;   // chi ha steso quanti amici; chi mi ha colpito per ultimo
     this.ui();
   }
   get on() { return !!this.net; }
@@ -133,6 +136,9 @@ export class Multi {
     N.on('s', (d, id) => this.onState(id, d));
     N.on('c', (d, id) => this.onChat(id, d));
     N.on('r', (d, id) => this.onRide(id, d));
+    N.on('h', (d, id) => this.onHit(id, d));
+    N.on('k', (d, id) => this.onKill(id, d));
+    this.kills = new Map(); this.lastBy = null;
     this.status = 'on';
     try { history.replaceState(null, '', this.link()); } catch (e) { /* file:// */ }
     this.say('👥 Stanza ' + code + ': in attesa degli amici… (O per il pannello)');
@@ -289,7 +295,7 @@ export class Multi {
       if (P.label) P.label.visible = P.vis;
       if (!s || stale) { if (P.person) P.person.update(dt, { on: false }); P.ob = null; continue; }
       const [, x, y, z, h, pitch, roll, u, steer, kind, lean, , , foot, px, py, pz, ph, air, riding] = s;
-      P.x = x; P.y = y; P.z = z; P.h = h; P.u = u; P.foot = !!foot; P.px = px; P.pz = pz; P.kind = kind; P.riding = riding === 1;
+      P.x = x; P.y = y; P.z = z; P.h = h; P.py = py; P.u = u; P.foot = !!foot; P.px = px; P.pz = pz; P.kind = kind; P.riding = riding === 1;
       const M = P.model;
       if (M) {
         M.root.position.set(x, y, z);
@@ -473,6 +479,48 @@ export class Multi {
     this.refresh();
   }
 
+  // ------------------------------------------------------------ spari tra amici
+  // chi spara decide se ha colpito (sul suo schermo) e manda il danno a chi e' stato colpito: a piedi
+  // l'amico, sul veicolo chi e' a bordo (guidatore e passeggeri)
+  shotFriend(P, foot, dmg, dir) {
+    if (!this.net || !(dmg > 0)) return;
+    const ids = foot ? [P.id] : (P.foot ? [] : [P.id]).concat((P.pax || []).filter((q) => q && this.peers.has(q)));
+    const r = (q) => Math.round(q * 100) / 100;
+    for (const id of ids) this.net.send('h', { dmg: r(dmg), dx: r(dir.x), dz: r(dir.z) }, id);
+  }
+  onHit(id, d) {
+    const G = this.G, C = G.copFire, P = this.peers.get(id);
+    if (!d || typeof d !== 'object' || !P || !C || !G.started || C.pending || this.now() < this.safeT) return;
+    const dmg = Math.max(0, Math.min(40, +d.dmg || 0));
+    if (!dmg) return;
+    const dx = Math.max(-1, Math.min(1, +d.dx || 0)), dz = Math.max(-1, Math.min(1, +d.dz || 0));
+    const f = G.foot, me = f.on ? f : G.vehicle;
+    this.lastBy = id;
+    C.hurtPlayer(dmg, new THREE.Vector3(dx, 0, dz), new THREE.Vector3(me.x, me.y + 1.2, me.z), P.name);
+  }
+  // io steso da un amico (da src/copfire.js): lo si dice a tutti e per qualche secondo dopo la
+  // ripartenza non si viene colpiti
+  killed() {
+    const by = this.lastBy;
+    if (this.ride) this.endRide();
+    this.safeT = this.now() + 5;
+    if (!this.net || !by) return;
+    this.net.send('k', { by });
+    this.onKill(null, { by });
+  }
+  onKill(id, d) {
+    if (!d || typeof d.by !== 'string') return;
+    const self = this.net && this.net.self, mine = d.by === self;
+    const shooter = mine ? null : this.peers.get(d.by), victim = id === null ? null : this.peers.get(id);
+    if (id !== null && !victim) return;
+    const key = mine ? 'me' : d.by;
+    this.kills.set(key, (this.kills.get(key) || 0) + 1);
+    const sn = mine ? 'Tu' : shooter ? shooter.name : 'Qualcuno', vn = victim ? victim.name : 'te';
+    this.chatLine('💥', sn + (mine ? ' hai steso ' : ' ha steso ') + vn, mine ? '#ffffff' : shooter ? shooter.color : '#ffffff');
+    if (mine && victim) this.say('💥 Hai steso ' + victim.name + '!');
+    this.refresh();
+  }
+
   // ------------------------------------------------------------ interfaccia
   say(msg) { if (this.G.toast) this.G.toast(msg, 2600); }
   ui() {
@@ -526,12 +574,14 @@ export class Multi {
     if (!el) return;
     const G = this.G, me = G.foot && G.foot.on ? G.foot : G.vehicle, L = [...this.peers.values()].filter((P) => P.seen);
     if (!L.length) { el.innerHTML = '<div class="fr-empty">Nessun amico collegato. Manda il link: chi lo apre entra qui.</div>'; return; }
-    el.innerHTML = L.map((P) => {
+    const mine = this.kills.get('me') || 0;
+    el.innerHTML = (mine ? `<div class="fr-empty">Hai steso ${mine} ${mine === 1 ? 'amico' : 'amici'} 💥</div>` : '') + L.map((P) => {
       const d = me && P.x !== undefined ? Math.hypot((P.foot ? P.px : P.x) - me.x, (P.foot ? P.pz : P.z) - me.z) : null;
       const dist = d === null ? '…' : d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km';
       const R = this.rideOf.get(P.id);
       const what = R ? '🚗 con ' + R : P.foot ? 'a piedi' : P.spec ? P.spec.name + (P.pax && P.pax.some(Boolean) ? ' · ' + (P.pax.filter(Boolean).length + 1) + '/' + seatsOf(P.spec) : '') : '';
-      return `<div class="fr-row"><span class="fr-dot" style="background:${P.color}"></span><b>${esc(P.name)}</b><span class="fr-what">${esc(what)} · ${dist}</span><button data-go="${esc(P.id)}">📍 Raggiungi</button></div>`;
+      const k = this.kills.get(P.id) || 0;
+      return `<div class="fr-row"><span class="fr-dot" style="background:${P.color}"></span><b>${esc(P.name)}</b><span class="fr-what">${esc(what)} · ${dist}${k ? ' · 💥 ' + k : ''}</span><button data-go="${esc(P.id)}">📍 Raggiungi</button></div>`;
     }).join('');
   }
   chatLine(who, text, color) {
