@@ -213,15 +213,36 @@ export class Race {
   gridPlace() {
     const G = this.C.G, R = G.roads, T = G.terrain;
     const slots = [[-6, 1.35], [-6, -1.35], [-13, -1.35], [-13, 1.35]];     // [metri prima della linea, a sinistra +]
+    // posto libero: nessun cerchio della scocca dentro edifici, muri, recinzioni, pali dell'arco o
+    // nelle auto gia' messe in griglia. Se il posto e' occupato si stringe verso il centro e poi si
+    // arretra lungo il percorso (prima nelle vie strette due auto finivano dentro le case)
+    const C = G.world.collision, placed = [];
+    const circles = (x, z, h, v) => { const r = v.spec.W / 2, o = v.spec.L / 2 - r, fx = Math.sin(h), fz = Math.cos(h); return [[x + fx * o, z + fz * o], [x, z], [x - fx * o, z - fz * o]].map(([cx, cz]) => ({ x: cx, z: cz, r })); };
+    const blocked = (x, z, h, v) => {
+      const y = R.surfaceAt(x, z, T.height(x, z) + 3).h;
+      for (const c of circles(x, z, h, v)) {
+        if (C.resolveCircle(c.x, c.z, c.r + 0.15, y + 0.3)) return true;
+        for (const q of placed) for (const d of q) if (Math.hypot(d.x - c.x, d.z - c.z) < d.r + c.r + 0.35) return true;
+      }
+      return false;
+    };
     const place = (v, [b, l]) => {
-      const p = this.at(b), lx = p.dz, lz = -p.dx, h = Math.atan2(p.dx, p.dz);
-      // nelle vie strette le file si stringono: le auto restano sulla carreggiata
-      const w = R.nearest(p.x, p.z, 12), half = w ? R.ways[w.wi].width / 2 : 3.5;
-      l = Math.sign(l) * Math.min(Math.abs(l), Math.max(0.5, half - 1.1));
-      const x = p.x + lx * l, z = p.z + lz * l;
-      v.place(x, z, h); v.u = v.v = v.w = 0;
-      v.y = R.surfaceAt(x, z, T.height(x, z) + 3).h;
-      return { x, z, h, l };
+      let best = null;
+      for (let db = 0; db <= 36 && !best; db += 3) {
+        const p = this.at(b - db), lx = p.dz, lz = -p.dx, h = Math.atan2(p.dx, p.dz);
+        // nelle vie strette le file si stringono: le auto restano sulla carreggiata
+        const w = R.nearest(p.x, p.z, 12), half = w ? R.ways[w.wi].width / 2 : 3.5;
+        const l0 = Math.sign(l) * Math.min(Math.abs(l), Math.max(0.5, half - 1.1));
+        for (const k of [1, 0.6, 0.25, 0]) {
+          const lk = l0 * k, x = p.x + lx * lk, z = p.z + lz * lk;
+          if (!blocked(x, z, h, v)) { best = { x, z, h, l: lk }; break; }
+        }
+      }
+      if (!best) { const p = this.at(b - 40); best = { x: p.x, z: p.z, h: Math.atan2(p.dx, p.dz), l: 0 }; }
+      placed.push(circles(best.x, best.z, best.h, v));
+      v.place(best.x, best.z, best.h); v.u = v.v = v.w = 0;
+      v.y = R.surfaceAt(best.x, best.z, T.height(best.x, best.z) + 3).h;
+      return best;
     };
     this.rivals.forEach((r, k) => { r.grid = place(r.v, slots[k]); r.off = r.grid.l; r.off0 = r.grid.l; r.delay = slots[k][0] < -10 ? 0.7 : 0; const pr = this.project(r.v.x, r.v.z); r.i = pr.i; if (this.kind === 'circuit' && pr.s > this.track.L / 2) r.lap = -1; });
     this.pGrid = place(G.vehicle, slots[3]);
