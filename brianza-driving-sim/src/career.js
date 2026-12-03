@@ -1,4 +1,5 @@
 import { CARS } from './cars.js';
+import { Race } from './race.js';
 
 // Carriera: soldi, carburante, danni, negozi reali (distributori, officine, concessionari) e
 // missioni (consegna, inseguimento, evasione) sui luoghi veri della mappa. I progressi restano nel
@@ -30,7 +31,7 @@ export class Career {
   defaults() {
     this.money = 1500; this.fuel = 1;
     this.owned = ['city', 'mini']; this.up = { engine: 0, tyres: 0, brakes: 0 };
-    this.stats = { deliveries: 0, chases: 0, escapes: 0, earned: 0 };
+    this.stats = { deliveries: 0, chases: 0, escapes: 0, races: 0, earned: 0 };
     this.mission = null; this.offers = null; this.panel = null; this.near = null;
     this.pos = null;
   }
@@ -204,6 +205,7 @@ export class Career {
       if (drop) offers.push(new Delivery(this, s, drop));
     }
     offers.push(new Chase(this));
+    { const diff = 1 + Math.floor(Math.random() * 3); offers.push(new Race(this, { diff, kind: Math.random() < 0.5 ? 'sprint' : 'circuit' })); }
     if (G.police.enabled) offers.push(new Evade(this));
     const items = offers.map((m) => ({ t: `${m.icon} ${m.title} — ${m.desc} — € ${fmt(m.reward)}`, ok: true, go: () => this.start(m) }));
     items.jobs = true;
@@ -281,6 +283,12 @@ export class Career {
     if (a) L.push({ x: a.px, z: a.pz, icon: '🚨', label: 'Pirata della strada', c: '#ff3b30', offer: 'chase' });
     const b = G.police && G.police.enabled ? spot(400, 1200) : null;
     if (b) L.push({ x: b.px, z: b.pz, icon: '🕶️', label: 'Il pacco che scotta', c: '#2f6bff', offer: 'evade' });
+    // sfida clandestina (src/race.js): difficolta' e formato a caso, premio 300-1000
+    const c = spot(300, 1000);
+    if (c) {
+      const diff = 1 + Math.floor(Math.random() * 3), kind = Math.random() < 0.5 ? 'sprint' : 'circuit';
+      L.push({ x: c.px, z: c.pz, icon: '🏁', label: `Sfida ${kind === 'circuit' ? 'circuito' : 'sprint'} ${'★'.repeat(diff)} · € ${[0, 300, 600, 1000][diff]}`, c: '#d4148a', offer: 'race', diff, kind });
+    }
     this.offerMarks = L;
   }
   startOffer(o) {
@@ -292,6 +300,7 @@ export class Career {
       m = new Delivery(this, o.shop, drop);
     } else if (o.offer === 'chase') m = new Chase(this);
     else if (o.offer === 'evade') m = new Evade(this);
+    else if (o.offer === 'race') m = new Race(this, o);
     if (!m) return;
     this.offerMarks = (this.offerMarks || []).filter((q) => q !== o);
     G.toast(`${m.icon} ${m.title} — € ${fmt(m.reward)}`, 2200);

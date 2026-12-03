@@ -51,6 +51,7 @@ export class Maps {
     this.drawWaters(ctx, car.x, car.z, radius, night);
     this.drawRoads(ctx, car.x, car.z, radius, scale, night, false, air);
     if (route) this.drawRoute(ctx, route, scale, car);
+    if (this.raceLine) this.drawRace(ctx, scale);
     // segnaposti (volanti, obiettivi delle missioni)
     for (const m of this.markers || []) {
       ctx.fillStyle = m.c; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / scale;
@@ -172,6 +173,16 @@ export class Maps {
   toScreen(x, z) { const s = this.zoom * devicePixelRatio; return [(x - this.cx) * s + this.big.width / 2, (z - this.cz) * s + this.big.height / 2]; }
   toWorld(sx, sy) { const s = this.zoom * devicePixelRatio; return [(sx * devicePixelRatio - this.big.width / 2) / s + this.cx, (sy * devicePixelRatio - this.big.height / 2) / s + this.cz]; }
 
+  // linea della gara clandestina (src/race.js): viola, con il bordo bianco
+  drawRace(ctx, scale) {
+    const P = this.raceLine;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const [w, c] of [[10, '#fff'], [6, '#d4148a']]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w / scale;
+      ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); if (this.raceLoop) ctx.closePath(); ctx.stroke();
+    }
+  }
+
   drawBig(car, route, dest) {
     const cv = this.big, ctx = this.bigCtx, W = cv.width, H = cv.height;
     const s = this.zoom * devicePixelRatio;
@@ -201,6 +212,7 @@ export class Maps {
     ctx.stroke(); ctx.setLineDash([]);
     this.drawRoads(ctx, this.cx, this.cz, radius, s, false, true);
     if (route) this.drawRoute(ctx, route, s, null);
+    if (this.raceLine) this.drawRace(ctx, s);
     ctx.restore();
     // etichette
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
