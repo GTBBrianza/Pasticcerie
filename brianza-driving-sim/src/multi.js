@@ -71,7 +71,7 @@ function localRoom(code) {
   };
   post({ n: 'hello' });
   // battito ogni secondo (anche se il gioco disegna pochi fotogrammi)
-  const tick = setInterval(() => { post({ n: 'ping' }); const now = performance.now(); for (const [id, t] of seen) if (now - t > 5000) { seen.delete(id); leave.forEach((f) => f(id)); } }, 1000);
+  const tick = setInterval(() => { post({ n: 'ping' }); const now = performance.now(); for (const [id, t] of seen) if (now - t > 20000) { seen.delete(id); leave.forEach((f) => f(id)); } }, 1000);
   return {
     send: (n, d, to) => post({ n, d, to }), on: (n, fn) => { H[n] = fn; },
     onJoin: (fn) => join.push(fn), onLeave: (fn) => leave.push(fn), onError: () => {},
