@@ -112,6 +112,9 @@ export async function loadRealFleet(onProgress) {
   }
 }
 
+// vetri quasi pieni dove il tetto e' di vetro (Camaro IROC-Z con il tetto "T-top": da sopra sembrava aperta)
+const GLASS_OPACITY = { camaro: 0.88 };
+
 export const heroReady = (id) => heroes.has(id);
 export function loadHero(id) {
   if (heroes.has(id)) return Promise.resolve(heroes.get(id));
@@ -136,8 +139,10 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
   const R = spec.real, M = R.meta, car = new THREE.Group();
   const toy = M.style === 'kenney' || CAR_SET.toon;      // auto cartoon: vernice da giocattolo, vetri azzurri
   // giocattolo: vernice laccata (lucido trasparente sopra il colore pieno), come un modellino
-  const paint = toy ? new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.05, roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.1 })
-    : new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
+  // vernice su entrambi i lati: in alcuni modelli (Camaro) tetto e cofano hanno le facce girate verso
+  // l'interno e da fuori sparivano, lasciando vedere abitacolo e motore (dicembre 2026)
+  const paint = toy ? new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.05, roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.1, side: THREE.DoubleSide })
+    : new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6, side: THREE.DoubleSide });
   const head = [], tail = [], rev = [];
   const full = heroes.get(R.id);
   const wheelPivots = [];
@@ -145,7 +150,7 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
     const hero = full.getObjectByName('hero').clone(true);
     // vetri azzurri solo sui giocattoli Kenney; le auto vere tengono i vetri scuri anche nel cartoon
     const glassM = M.style === 'kenney' ? new THREE.MeshStandardMaterial({ color: 0x8fc3e6, metalness: 0, roughness: 0.15, envMapIntensity: 1.2 })
-      : new THREE.MeshPhysicalMaterial({ color: 0x0d1318, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.42, depthWrite: false, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
+      : new THREE.MeshPhysicalMaterial({ color: 0x0d1318, metalness: 0.1, roughness: 0.03, transparent: true, opacity: GLASS_OPACITY[R.id] || 0.42, depthWrite: false, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
     const cache = new Map();
     hero.traverse((o) => {
       if (!o.isMesh) return;

@@ -55,7 +55,8 @@
 
   /* HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-  #speedo { position: absolute; right: 14px; bottom: 14px; width: 132px; padding: 6px 10px; text-align: right; }
+  #speedo { position: absolute; right: 14px; bottom: 14px; width: auto; min-width: 132px; max-width: 220px; padding: 6px 10px; text-align: right; }
+  #speedo .row { gap: 8px; white-space: nowrap; }
   #speedo .v { font-size: 34px; font-weight: 700; line-height: 1; }
   #speedo .u { color: var(--muted); font-size: 14px; }
   #speedo .row { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; font-size: 12px; color: var(--muted); }
@@ -195,7 +196,7 @@
   /* HUD compatto con i comandi touch: in basso ci sono levetta e pulsanti */
   body.touch #gps, body.touch #helpbar, body.touch #road { display: none !important; }
   body.touch #mini-wrap { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); bottom: auto; width: 128px; height: 128px; border-radius: 12px; border-width: 2px; }
-  body.touch #speedo { right: calc(8px + env(safe-area-inset-right)); left: auto; top: calc(42px + env(safe-area-inset-top)); bottom: auto; transform: none; width: 104px; padding: 3px 8px; text-align: right; }
+  body.touch #speedo { right: calc(8px + env(safe-area-inset-right)); left: auto; top: calc(42px + env(safe-area-inset-top)); bottom: auto; transform: none; width: auto; min-width: 104px; padding: 3px 8px; text-align: right; }
   body.touch #speedo .v { font-size: 24px; }
   body.touch #speedo .row { margin-top: 2px; font-size: 12px; }
   body.touch #speedo .gear { font-size: 16px; }

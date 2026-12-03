@@ -1102,6 +1102,15 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Camaro con il tetto, tachimetro in volo (dicembre 2026)
+
+- **Camaro**: tetto e cofano del modello hanno le facce girate verso l'interno. Con la vernice disegnata da
+  un solo lato sparivano, e si vedevano abitacolo e motore. Ora la vernice delle auto guidate e di quelle
+  ferme è disegnata da entrambi i lati (quella del traffico lo era già). I vetri della Camaro, che ha il
+  tetto "T-top" di vetro, sono quasi pieni: da sopra sembrava aperta (`GLASS_OPACITY` in `src/realcars.js`).
+- **Tachimetro**: in volo le scritte (manetta, salita, "IN VOLO") si accavallavano. Ora il riquadro si
+  allarga quando serve.
+
 ## Ragazze a bordo strada (dicembre 2026)
 
 Nuovo modulo `src/escort.js`, che riprende un'idea dei GTA in 3D.
