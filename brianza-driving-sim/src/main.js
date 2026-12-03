@@ -51,6 +51,7 @@ const WEATHER_ICON = () => (G.weather ? (G.weather.state === 'clear' && G.sky &&
 import { FireFX } from './fire.js';
 import { Escorts } from './escort.js';
 import { Trains } from './trains.js';
+import { Multi } from './multi.js';
 import { TouchControls, touchWanted } from './touch.js';
 import './geo.js';   // aggancio di computeVertexNormals (normali nulle) prima di costruire qualsiasi modello
 
@@ -207,6 +208,8 @@ function startOptions() {
 
 function setupMenu() {
   ensureTouch();
+  { const inv = new URLSearchParams(location.search).get('stanza'), el = $('invite');
+    if (inv) { el.classList.remove('hidden'); el.textContent = '👥 Sei invitato nella stanza ' + inv.toUpperCase().replace(/[^A-Z0-9]/g, '') + ': scegli il veicolo e premi ▶ Nuova partita (o carica la tua) per entrare.'; } }
   // distanza visiva: l'ultima scelta, altrimenti quella della qualita'; cambiando qualita' si riparte
   // dal suo valore tipico
   const vd = $('viewdist'), lbl = () => { $('viewdistv').textContent = vd.value + ' km'; };
@@ -362,6 +365,7 @@ function ensureGame() {
   G.fire = new FireFX(G);              // auto in fiamme, esplosioni, vegetazione (src/fire.js)
   G.escort = new Escorts(G);           // ragazze a bordo strada, di sera e di notte (src/escort.js)
   G.trains = new Trains(G);            // treni sui binari vicino al giocatore, ogni tanto (src/trains.js)
+  G.multi = new Multi(G);              // giro libero con gli amici (src/multi.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   // personaggi cartoon (giocatore e pedoni vicini) in tutti gli stili cartoon
   G.playerModel = G.cartoon ? new StylePlayer(G) : new PlayerModel(G);
@@ -801,7 +805,7 @@ function policeEvents() {
     el.innerHTML = '★'.repeat(st) + '<span style="opacity:.3">' + '★'.repeat(5 - st) + '</span>' +
       (P.bust > 0.2 ? `<small>🚔 Arresto in corso… ${Math.round(P.bust / 3 * 100)}%</small>` : !P.seen ? `<small>Ti cercano: fatti perdere di vista (${Math.max(0, Math.ceil(10 + st * 5 - P.unseen))} s)</small>` : '<small>Inseguimento</small>');
   } else el.classList.add('hidden');
-  G.maps.markers = P.blips();
+  G.maps.markers = G.multi ? P.blips().concat(G.multi.blips()) : P.blips();
   G.maps.mission = G.career ? G.career.marks() : [];
   G.maps.missionTitle = G.career && G.career.mission ? G.career.mission.title : '';
 }
@@ -858,6 +862,9 @@ function startGame(mode = 'new') {
   document.body.classList.add('playing');
   G.loadingWorld = true;
   showToast('Caricamento della zona…', 1500);
+  // invito di un amico (?stanza=CODICE nel link): si entra nella sua stanza appena partiti
+  const inv = new URLSearchParams(location.search).get('stanza');
+  if (inv && G.multi && !G.multi.on) setTimeout(() => G.multi.join(inv), 400);
   if (G.career && G.career.debtCleared) { G.career.debtCleared = false; setTimeout(() => showToast('💶 Debito delle vecchie multe cancellato: si riparte da € 1.500', 4500), 1600); }
   G.audio.start();
 }
@@ -1273,6 +1280,7 @@ function closePadCfg() {
 function setupPadUI() {
   G.input = G.input || new Input();
   $('padbtn').onclick = openPadCfg; $('padbtn2').onclick = openPadCfg;
+  $('frbtn').onclick = () => { togglePause(false); G.multi.toggle(true); };
   $('padclose').onclick = closePadCfg;
   $('padreset').onclick = () => { const gp = padConnected()[0]; if (gp) { G.input.setPadMap(gp.id, null); renderPadCfg(); } };
   $('padstart').onclick = () => {
@@ -1462,6 +1470,8 @@ function loop(now) {
   const frame = (now - last) / 1000;
   let dt = Math.min(0.05, frame); last = now;
   if (!G.renderer) return;
+  // multigiocatore: si mandano e si ricevono le posizioni anche in pausa e con la mappa aperta
+  if (G.multi && G.started) G.multi.update(dt);
   if (G.touch) G.touch.show(G.started && !G.paused && !G.mapOpen);
   if (G.mapOpen) {
     const mc = G.input.read(dt);
@@ -1516,6 +1526,7 @@ function loop(now) {
     else if (!G.route) showToast('Pilota automatico: prima scegli una destinazione sulla mappa (M)', 2200);
     else { G.autopilot = true; loadDriver(); showToast('🤖 Pilota automatico: guida la rete addestrata. Sterzo, gas o freno per riprendere i comandi', 3000); }
   }
+  if (inp.consume('KeyO')) G.multi.toggle();
   if (inp.consume('KeyK')) { G.world.labelsOn = !G.world.labelsOn; showToast(G.world.labelsOn ? 'Nomi dei luoghi visibili' : 'Nomi dei luoghi nascosti', 1000); }
   if (inp.consume('KeyT')) { const sp = [30, 300, 0, 1]; G.sky.speed = sp[(sp.indexOf(G.sky.speed) + 1) % sp.length]; showToast('Velocità del tempo: ' + (G.sky.speed ? G.sky.speed + '×' : 'ferma'), 1000); }
   if (inp.consume('Equal') || inp.consume('NumpadAdd')) G.sky.hours = (G.sky.hours + 1) % 24;

@@ -95,7 +95,7 @@ export class Traffic {
     this.beams.frustumCulled = false; this.beams.visible = false;
     this.group.add(this.beams);
     this.statics = [];       // auto ferme lasciate dal giocatore: {x, z, h, box}
-    this.trains = [];        // carrozze dei treni (src/trains.js): ostacoli mobili a massa infinita
+    this.trains = []; this.friends = [];        // carrozze dei treni (src/trains.js): ostacoli mobili a massa infinita
     this.obstacles = [];     // punti da non investire: [x, z] (pedoni in strada, giocatore a piedi)
     this.parkSpots = new Map();
     this.parkTimer = 0;
@@ -591,6 +591,7 @@ export class Traffic {
     };
     for (const c of this.cars) test(c, true);
     for (const c of this.trains) test(c, true);          // carrozze dei treni (src/trains.js)
+    for (const c of this.friends) test(c, true);         // auto degli amici (src/multi.js)
     for (const s of this.statics) test(s, false);
     return best;
   }
