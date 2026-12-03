@@ -521,7 +521,7 @@ export class Traffic {
     for (const spots of this.parkSpots.values()) for (const s of spots) {
       if (s.taken) continue;
       const d = Math.hypot(s.x - px, s.z - pz);
-      if (d < 320 && s.colVer !== col.ver) {
+      if (d < 520 && s.colVer !== col.ver) {
         s.colVer = col.ver;
         const fx = Math.sin(s.h), fz = Math.cos(s.h), o = Math.max(0, s.box.halfL - s.box.halfW);
         if ([1, 0, -1].some((k) => { const h = col.resolveCircle(s.x + fx * o * k, s.z + fz * o * k, s.box.halfW - 0.1, s.y + 0.3, skip); return h && h.depth > 0.15; })) {
