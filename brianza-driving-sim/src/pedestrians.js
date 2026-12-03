@@ -8,6 +8,8 @@ import { CLS, F, NT } from './roads.js';
 const COUNT = 90;
 const WALKABLE = (w) => w.cls >= CLS.PRIMARY && !(w.flags & (F.LINK | F.TUNNEL | F.PRIVATE)) && w.cls !== CLS.TRACK;
 
+const SKIP_PARK = (o) => !!o.park;
+
 export class Pedestrians {
   constructor(world) {
     this.world = world; this.R = world.roads; this.T = world.terrain;
@@ -76,6 +78,9 @@ export class Pedestrians {
     const kk = snap ? 1 : Math.min(1, dt * 5);
     const ox = p.x, oz = p.z;
     p.x += (tx - p.x) * kk; p.z += (tz - p.z) * kk;
+    // marciapiedi che nei dati passano dentro una casa, un muro o una recinzione: si gira attorno
+    const g = this.world.collision.resolveCircle(p.x, p.z, 0.3, p.y || null, SKIP_PARK);
+    if (g && g.depth < 4) { p.x += g.nx * g.depth; p.z += g.nz * g.depth; }
     const mvx = p.x - ox, mvz = p.z - oz;
     if (snap) p.h = Math.atan2(dx * p.dir, dz * p.dir);
     else if (mvx * mvx + mvz * mvz > 1e-7) {

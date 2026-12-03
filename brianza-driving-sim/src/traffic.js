@@ -50,6 +50,16 @@ const boxOf = (fleet, slot, type) => {
   return b && b.real ? { halfL: b.real.meta.length / 2, halfW: b.real.meta.width * 0.45 } : VEHICLE_BOX[type];
 };
 
+// alberi dei dati di un blocco in celle da 10 m: (x, z, r) => c'e' un tronco entro r?
+function treeIndex(tile) {
+  const trees = new Map(), tr = (tile && tile.tr) || [];
+  for (let i = 0; i < tr.length; i += 2) { const x = tr[i] / 10, z = tr[i + 1] / 10, k = Math.floor(x / 10) + ',' + Math.floor(z / 10); (trees.get(k) || trees.set(k, []).get(k)).push(x, z); }
+  return (x, z, r) => {
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const L = trees.get((Math.floor(x / 10) + a) + ',' + (Math.floor(z / 10) + c)); if (L) for (let i = 0; i < L.length; i += 2) if (Math.hypot(L[i] - x, L[i + 1] - z) < r) return true; }
+    return false;
+  };
+}
+
 export class Traffic {
   constructor(world) {
     this.world = world; this.R = world.roads;
@@ -354,6 +364,7 @@ export class Traffic {
     const T = this.world.terrain, col = this.world.collision;
     const pk = (tile && tile.pk) || [], spots = [];
     const hash = (a, b) => { let n = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+    const nearTree = treeIndex(tile);
     for (let i = 0; i < pk.length; i += 5) {
       let x = pk[i] / 10, z = pk[i + 1] / 10; const wd = pk[i + 3] / 10, ln = (pk[i + 4] >> 1) / 10, typ = pk[i + 4] & 1;
       // riempimento del parcheggio (blocchi di 70 m): dal 55% al 95%
@@ -369,6 +380,11 @@ export class Traffic {
       if (!fit) continue;
       const [x2, z2] = fit;
       if (x2 !== x || z2 !== z) { x = x2; z = z2; }
+      // niente auto dentro muri, recinzioni, edifici o alberi (controllo dei volumi, dicembre 2026):
+      // si scosta fino a 0,8 m dall'ostacolo, senza rientrare in carreggiata; altrimenti niente auto
+      const clr = this.clearSpot(x, z, h, box, nearTree);
+      if (!clr) continue;
+      x = clr[0]; z = clr[1];
       const fx = Math.sin(h), fz = Math.cos(h);
       // niente auto compenetrate: stalli dei dati piu' stretti dell'auto o doppi si scartano
       const cA = [[x + fx * 1.1, z + fz * 1.1], [x - fx * 1.1, z - fz * 1.1]];
@@ -382,7 +398,7 @@ export class Traffic {
       for (const o of objs) o.park = spot;     // un urto forte la sposta (src/crash.js)
       spots.push(spot);
     }
-    this.addPrivateSpots(tileKey, tile, spots, hash);
+    this.addPrivateSpots(tileKey, tile, spots, hash, nearTree);
     this.parkSpots.set(tileKey, spots);
     this.parkTimer = 0;
   }
@@ -391,17 +407,10 @@ export class Traffic {
   // piccole) un'auto nel cortile tra la facciata e la strada, perpendicolare alla strada, muso verso casa
   // (ogni tanto entrata in retromarcia). Si scarta se tocca carreggiata o marciapiede, edifici, muri,
   // recinzioni (gia' costruiti: World li fa prima), alberi (dai dati del blocco) o un'altra auto.
-  addPrivateSpots(tileKey, tile, spots, hash) {
+  addPrivateSpots(tileKey, tile, spots, hash, nearTree) {
     const B = (tile && tile.b) || [];
     if (!B.length) return;
     const R = this.R, T = this.world.terrain, col = this.world.collision;
-    // alberi del blocco in celle da 10 m
-    const trees = new Map(), tr = tile.tr || [];
-    for (let i = 0; i < tr.length; i += 2) { const x = tr[i] / 10, z = tr[i + 1] / 10, k = Math.floor(x / 10) + ',' + Math.floor(z / 10); (trees.get(k) || trees.set(k, []).get(k)).push(x, z); }
-    const nearTree = (x, z, r) => {
-      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const L = trees.get((Math.floor(x / 10) + a) + ',' + (Math.floor(z / 10) + c)); if (L) for (let i = 0; i < L.length; i += 2) if (Math.hypot(L[i] - x, L[i + 1] - z) < r) return true; }
-      return false;
-    };
     const box = VEHICLE_BOX.car;
     for (const rec of B) {
       const kind = rec[0];
@@ -469,6 +478,31 @@ export class Traffic {
     }
     if (moved > 0 && this.world.wallDist) { const d = this.world.wallDist(x, z, 1.5); if (d !== null && d < 1.0) return null; }
     return [x, z];
+  }
+
+  // Auto ferma in (x, z, h): tre cerchi lungo la scocca contro edifici, muri e recinzioni (gia' nella
+  // griglia delle collisioni) e contro gli alberi dei dati (la vegetazione si costruisce dopo).
+  // Se tocca, la si scosta lungo la normale del contatto, fino a 0,8 m in tutto, purche' non serva poi
+  // spostarla di nuovo fuori da una carreggiata. Restituisce [x, z] o null.
+  clearSpot(x, z, h, box, nearTree) {
+    const col = this.world.collision, T = this.world.terrain, fx = Math.sin(h), fz = Math.cos(h);
+    const o = Math.max(0, box.halfL - box.halfW), r = box.halfW - 0.05, skip = (q) => !!q.park;
+    let moved = 0;
+    for (let it = 0; it < 4; it++) {
+      const y = T.height(x, z) + 0.3;
+      let worst = null;
+      for (const k of [1, 0, -1]) {
+        const cx = x + fx * o * k, cz = z + fz * o * k, hit = col.resolveCircle(cx, cz, r, y, skip);
+        if (hit && hit.depth > 0.05 && (!worst || hit.depth > worst.depth)) worst = hit;
+      }
+      if (!worst) return nearTree && [1, 0, -1].some((k) => nearTree(x + fx * o * k, z + fz * o * k, box.halfW + 0.35)) ? null : [x, z];
+      const d = worst.depth + 0.05;
+      if (moved + d > 0.8) return null;
+      x += worst.nx * d; z += worst.nz * d; moved += d;
+      const f = this.fitSpot(x, z, h, box);
+      if (!f || Math.hypot(f[0] - x, f[1] - z) > 0.01) return null;
+    }
+    return null;
   }
 
   removeTile(tileKey) { this.parkSpots.delete(tileKey); this.parkTimer = 0; }

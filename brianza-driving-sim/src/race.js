@@ -228,7 +228,7 @@ export class Race {
     };
     const place = (v, [b, l]) => {
       let best = null;
-      for (let db = 0; db <= 36 && !best; db += 3) {
+      for (let db = 0; db <= 90 && !best; db += 3) {      // (fino a 90 m indietro: mai dentro una casa)
         const p = this.at(b - db), lx = p.dz, lz = -p.dx, h = Math.atan2(p.dx, p.dz);
         // nelle vie strette le file si stringono: le auto restano sulla carreggiata
         const w = R.nearest(p.x, p.z, 12), half = w ? R.ways[w.wi].width / 2 : 3.5;
@@ -238,7 +238,7 @@ export class Race {
           if (!blocked(x, z, h, v)) { best = { x, z, h, l: lk }; break; }
         }
       }
-      if (!best) { const p = this.at(b - 40); best = { x: p.x, z: p.z, h: Math.atan2(p.dx, p.dz), l: 0 }; }
+      if (!best) { const p = this.at(b - 93); best = { x: p.x, z: p.z, h: Math.atan2(p.dx, p.dz), l: 0 }; }
       placed.push(circles(best.x, best.z, best.h, v));
       v.place(best.x, best.z, best.h); v.u = v.v = v.w = 0;
       v.y = R.surfaceAt(best.x, best.z, T.height(best.x, best.z) + 3).h;
