@@ -27,12 +27,12 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+# Due lavori separati, come nello schema ufficiale di GitHub: prima si prepara e si carica il sito,
+# poi lo si pubblica. Tutto in un lavoro solo, la pubblicazione cercava l'archivio un secondo dopo il
+# caricamento e a volte GitHub non lo vedeva ancora ("No artifacts named github-pages", dicembre 2026).
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Scarica solo i file del gioco
         uses: actions/checkout@v4
@@ -58,6 +58,24 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    steps:
       - name: Pubblica
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      # se GitHub non vede ancora l'archivio: si aspetta un minuto e si riprova
+      - name: Attesa prima di riprovare
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+
+      - name: Pubblica (secondo tentativo)
+        id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
