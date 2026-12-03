@@ -1152,6 +1152,47 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
   cerchio, quindi girando la ruota usciva dal passaruota. Ora il perno viene riportato al centro del
   cerchio (`centerWheel` in `src/realcars.js`).
 
+## Gioco con gli amici (dicembre 2026)
+
+Giro libero insieme, gratis, senza server e senza account. Nuovo modulo `src/multi.js`.
+
+- **Come si gioca**:
+  - in partita premi **O**, oppure apri la pausa e scegli **👥 Gioca con gli amici**;
+  - scrivi il tuo nome e premi **Crea una stanza**: compare un codice di 6 caratteri e il link da mandare
+    (per esempio `…/Pasticcerie/?stanza=K7MQ2A`);
+  - chi apre il link vede l'invito nel menu, sceglie il veicolo e preme **▶ Nuova partita** (o carica la
+    sua): entra da solo nella stanza. Si può anche scrivere il codice a mano nel pannello;
+  - massimo 8 giocatori.
+- **Cosa vedi degli amici**:
+  - il loro veicolo (stesso modello e colore: auto, moto, aereo o caccia) e il personaggio quando vanno a
+    piedi, con il nome sopra;
+  - un punto colorato sulla minimappa e, nel pannello, la distanza e il pulsante **📍 Raggiungi**, che ti
+    porta dietro di loro sulla strada più vicina;
+  - la chat (pannello, campo in basso): i messaggi compaiono sopra la minimappa per qualche secondo.
+- **Cosa resta di ciascuno**: traffico, pedoni, polizia, missioni, soldi, ora e meteo.
+- **Urti**: le auto degli amici sono ostacoli in movimento per la fisica (`traffic.friends`, usato da
+  `resolveCircle`). Ognuno calcola l'urto per la propria auto, quindi si rimbalza tutti e due senza
+  messaggi in più.
+- **Come funziona**:
+  - collegamento WebRTC diretto tra i browser;
+  - per trovarsi la prima volta si usano relay Nostr pubblici, tramite la libreria
+    [Trystero](https://github.com/dmotz/trystero) di Dan Motzenbecker (MIT, dipendenza npm `trystero@0.27.0`);
+  - il codice della stanza fa anche da password: i messaggi di aggancio sono cifrati e senza codice non si
+    entra;
+  - 15 volte al secondo ognuno manda posizione, assetto e velocità del veicolo e del personaggio; gli altri li
+    mostrano con 120 ms di ritardo, interpolati tra due pacchetti, così il movimento resta fluido;
+  - il profilo (nome, veicolo, colore) si manda quando cambia e comunque ogni 5 secondi.
+- **Limiti**:
+  - serve la pagina https (GitHub Pages);
+  - da alcune reti (certi operatori mobili, reti aziendali) il collegamento diretto può non riuscire, perché
+    non c'è un server di inoltro (TURN);
+  - come in ogni collegamento diretto, gli amici nella stanza vedono il tuo indirizzo IP.
+- **Prove**: con `?rete=locale` due schede dello stesso browser si parlano senza rete (BroadcastChannel).
+  Due giocatori in prova automatica, in locale e via relay veri:
+  - si vedono, la chat arriva e il punto compare sulla minimappa;
+  - l'auto dell'amico è un ostacolo;
+  - "Raggiungi" porta da 425 a 13 m dall'amico.
+
 ## Controllo dei volumi: niente più oggetti dentro muri ed edifici (dicembre 2026)
 
 Uno script di prova (Playwright) carica 8 zone (Giussano, Milano, Monza, Seregno, Como, Lecco, Bellagio,

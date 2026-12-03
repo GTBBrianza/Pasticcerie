@@ -159,6 +159,26 @@
   #pause .panel { padding: 22px 26px; width: min(560px, 92vw); max-height: 90vh; overflow: auto; }
   #pause h2 { margin-top: 0; }
   #pause .btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  #friends { position: fixed; right: 16px; top: 16px; z-index: 34; width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 16px 18px; }
+  #friends h2 { margin: 0 0 8px; font-size: 18px; }
+  #friends .fr-r { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  #friends input { background: rgba(255,255,255,0.08); color: inherit; border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 7px 10px; font-size: 15px; min-width: 0; flex: 1; }
+  #friends .fr-note { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  #fr-room { font: bold 26px/1 monospace; letter-spacing: 4px; color: #3ddc84; }
+  #fr-url { font-size: 12px; color: var(--muted); word-break: break-all; }
+  #fr-list { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+  .fr-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .fr-row .fr-what { color: var(--muted); font-size: 12.5px; flex: 1; }
+  .fr-row button { padding: 4px 8px; font-size: 13px; }
+  .fr-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .fr-empty { color: var(--muted); font-size: 13px; }
+  #fr-hud { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); padding: 4px 12px; font-size: 13px; color: #cfe; pointer-events: none; }
+  #chatlog { position: absolute; left: 18px; bottom: 372px; width: min(420px, 60vw); display: flex; flex-direction: column; gap: 4px; pointer-events: none; font-size: 15px; }
+  #chatlog div { background: rgba(10,14,18,0.6); padding: 4px 10px; border-radius: 8px; transition: opacity .8s; text-shadow: 0 1px 2px #000; }
+  #chatlog div.old { opacity: 0; }
+  body.touch #fr-hud { top: calc(40px + env(safe-area-inset-top)); }
+  @media (max-width: 760px) { #chatlog { bottom: 300px; } }
+  body.touch #chatlog { bottom: 46%; font-size: 13px; }
   #wheelcal { font-size: 13px; color: #c9d6df; margin-top: 10px; }
   #padcfg { position: fixed; inset: 0; z-index: 45; background: rgba(5,8,10,0.7); display: flex; align-items: center; justify-content: center; }
   #padcfg .panel { padding: 22px 26px; width: min(600px, 92vw); max-height: 90vh; overflow: auto; }
@@ -271,6 +291,7 @@
       <button id="padbtn">🎮 Gamepad</button>
       <span id="pickinfo" style="color:var(--muted);font-size:14px"></span>
     </div>
+    <div id="invite" class="hidden" style="margin-top:10px;color:#3ddc84;font-size:15px"></div>
     <h2>Comandi</h2>
     <div class="keys k-touch">
       <div>👈 <b>Metà sinistra</b>: levetta (sterzo, a piedi cammina, in aereo inclina e cabra)</div>
@@ -289,11 +310,11 @@
       <div><kbd>F</kbd> scendi dall'auto / sali su un veicolo vicino</div><div><kbd>E</kbd> clacson · mouse: ruota la telecamera</div>
       <div>A piedi: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, <kbd>Shift</kbd> corsa</div>
       <div><kbd>R</kbd> rimetti in strada</div><div><kbd>T</kbd> velocità del tempo · <kbd>+</kbd>/<kbd>-</kbd> ora</div>
-      <div><kbd>K</kbd> nomi dei luoghi</div><div><kbd>Esc</kbd> pausa / opzioni / volante</div>
+      <div><kbd>K</kbd> nomi dei luoghi</div><div><kbd>O</kbd> gioca con gli amici (stanza, chat)</div><div><kbd>Esc</kbd> pausa / opzioni / volante</div>
       <div>✈ Aereo: <kbd>W</kbd><kbd>S</kbd> manetta · <kbd>↑</kbd><kbd>↓</kbd> cabra/picchia · <kbd>A</kbd><kbd>D</kbd> vira</div>
       <div>🎮 Gamepad: stick sinistro sterzo, RT/LT gas/freno, A freno a mano, B scendi, Y visuale, Start pausa — configurabile</div><div>Volante: configurabile in pausa</div>
     </div>
-    <div class="credits">Cartografia © OpenStreetMap contributors (ODbL) — strade, edifici, boschi, laghi e confini comunali reali. Altimetria: Terrarium (Mapzen / AWS Open Data, da SRTM/EU-DEM). Limiti di velocità: da OSM quando presenti, altrimenti indicativi secondo il Codice della Strada. Fuoco: tecnica dei Toon Fire Shaders di Emma Prats e particelle sul modello di threejs-vfx (MIT), riscritti. Edifici, alberi, recinzioni e quote di dettaglio: DBGT © Regione Lombardia – Geoportale della Lombardia, licenza <a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>; dati semplificati e rielaborati per il gioco. Auto: modelli OSDS (CC BY 4.0); personaggi, alberi e auto giocattolo: Quaternius e Kenney (CC0); animali: Vuena (CC0); texture: Poly Haven (CC0).</div>
+    <div class="credits">Cartografia © OpenStreetMap contributors (ODbL) — strade, edifici, boschi, laghi e confini comunali reali. Altimetria: Terrarium (Mapzen / AWS Open Data, da SRTM/EU-DEM). Limiti di velocità: da OSM quando presenti, altrimenti indicativi secondo il Codice della Strada. Fuoco: tecnica dei Toon Fire Shaders di Emma Prats e particelle sul modello di threejs-vfx (MIT), riscritti. Edifici, alberi, recinzioni e quote di dettaglio: DBGT © Regione Lombardia – Geoportale della Lombardia, licenza <a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>; dati semplificati e rielaborati per il gioco. Auto: modelli OSDS (CC BY 4.0); personaggi, alberi e auto giocattolo: Quaternius e Kenney (CC0); animali: Vuena (CC0); texture: Poly Haven (CC0). Gioco con gli amici: libreria Trystero di Dan Motzenbecker (MIT), aggancio tramite relay Nostr pubblici.</div>
   </div>
 </div>
 
@@ -313,6 +334,8 @@
   <div id="limit"><span id="limitv">50</span><span class="est" id="limitest"></span></div>
   <div id="speedo" class="panel"><div class="v" id="spd">0</div><div class="u">km/h</div><div id="rpm"><div id="rpmbar"></div></div><div class="row"><span id="alt"></span><span class="gear" id="gear">1</span></div></div>
   <div id="toast" class="panel"></div>
+  <div id="fr-hud" class="panel hidden"></div>
+  <div id="chatlog"></div>
   <div id="xhair" class="hidden"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="hitmark" class="hidden"></div>
   <div id="ammo" class="panel hidden"></div>
@@ -356,6 +379,23 @@
 </div>
 
 <div id="rotate"><b>📱</b>Ruota il telefono in orizzontale per giocare</div>
+<div id="friends" class="panel hidden">
+  <h2>👥 Gioca con gli amici</h2>
+  <div class="fr-r"><label style="display:flex;gap:8px;align-items:center;flex:1">Il tuo nome <input id="fr-name" maxlength="18"></label></div>
+  <div id="fr-off">
+    <div class="fr-r"><button class="primary" id="fr-create">➕ Crea una stanza</button></div>
+    <div class="fr-r"><input id="fr-code" placeholder="Codice della stanza" maxlength="12" autocomplete="off" style="text-transform:uppercase"><button id="fr-join">Entra</button></div>
+    <div class="fr-note">Gratis e senza account: crea una stanza e manda il link agli amici, oppure scrivi il codice che ti hanno dato. Vi vedete sulla mappa con le vostre auto; traffico, polizia e missioni restano di ciascuno. Il collegamento è diretto tra i vostri computer (WebRTC); per trovarvi il gioco usa server pubblici gratuiti (Nostr). Massimo 8 giocatori.</div>
+  </div>
+  <div id="fr-on" class="hidden">
+    <div class="fr-r">Stanza <span id="fr-room"></span><button id="fr-copy">📋 Copia il link</button></div>
+    <div id="fr-url"></div>
+    <div id="fr-list"></div>
+    <div class="fr-r"><input id="fr-msg" placeholder="Scrivi agli amici…" maxlength="120" autocomplete="off"><button id="fr-send">Invia</button></div>
+    <div class="fr-r"><button id="fr-leave">Esci dalla stanza</button></div>
+  </div>
+  <div class="fr-r" style="justify-content:space-between"><span class="fr-note">Tasto <b>O</b> per aprire e chiudere</span><button id="fr-close">Chiudi</button></div>
+</div>
 <div id="pause" class="hidden">
   <div class="panel">
     <h2>Pausa</h2>
@@ -381,6 +421,7 @@
       <button class="primary" id="resume">Riprendi</button>
       <button id="tomenu">Cambia auto / partenza</button>
       <button id="padbtn2">🎮 Gamepad</button>
+      <button id="frbtn">👥 Gioca con gli amici</button>
     </div>
   </div>
 </div>
