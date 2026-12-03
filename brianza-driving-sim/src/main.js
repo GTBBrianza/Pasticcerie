@@ -901,10 +901,22 @@ G.respawnFar = () => {
     const w = R.ways[nr.wi], A = w.nodes[nr.k], B = w.nodes[nr.k + 1], h = Math.atan2(R.nx[B] - R.nx[A], R.nz[B] - R.nz[A]);
     if (f.on) { const lx = Math.cos(h), lz = -Math.sin(h), o = w.width / 2 + 1.5; f.x = nr.px + lx * o; f.z = nr.pz + lz * o; f.y = R.surfaceAt(f.x, f.z, G.terrain.height(f.x, f.z) + 2).h; f.u = 0; }
     else { v.place(nr.px, nr.pz, h); if (G.crash) G.crash.repair(v); }
-    G.camInit = true;
+    resetView();
     return;
   }
 };
+
+// dopo una ripartenza (ospedale, caserma, lontano): telecamera di nuovo dietro, dritta e alla quota
+// giusta, arma rinfoderata (la visuale sopra la spalla aveva ancora la mira e la posizione di prima)
+function resetView() {
+  const o = G.orbit;
+  o.yaw = 0; o.pitch = 0; o.idle = 0;
+  G.camInit = true; G.footCamY = undefined;
+  if (G.camFx) { G.camFx.pull = 0; G.camFx.roll = 0; }
+  if (G.weapons && G.weapons.drawn) G.weapons.holster();
+  if (G.weapons) G.weapons.camInit = true;
+  G.shake = 0;
+}
 
 // ripartenza dopo l'arresto (caserma) o il ricovero (ospedale): il posto piu' vicino tra quelli di
 // OpenStreetMap (src/emergency-data.js); l'auto parcheggiata sulla strada davanti, tu a piedi accanto.
@@ -949,7 +961,7 @@ G.respawnAt = (kind) => {
       f.x = fx; f.z = fz;
       f.y = R.surfaceAt(f.x, f.z, G.terrain.height(f.x, f.z) + 2).h; f.u = 0; f.h = h + side * Math.PI / 2;
     }
-    G.orbit.yaw = 0; G.camInit = true;
+    resetView();
     if (kind === 'hospital') return e.n || 'ospedale';
     const label = KIND_NAME[e.k] || 'Caserma';
     return e.n && !e.n.toLowerCase().includes(label.toLowerCase().split(' ').pop()) ? `${label} (${e.n})` : (e.n || label);
