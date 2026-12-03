@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GeoBuilder, hash } from './geo.js';
+import { GeoBuilder, hash, deepRail } from './geo.js';
 import { loadData } from './data.js';
 
 // Dettaglio fotografico delle facciate: foto CC0 di Poly Haven (polyhaven.com) ridotte a rilievo in
@@ -485,6 +485,11 @@ export class BuildingFactory {
         minH = H > 7 ? 4.2 : Math.max(2.6, H - 0.6);
         if (H - minH < 0.4) H = minH + 0.6;
       }
+      // binari sotto l'edificio (pensiline delle stazioni, coperture dei binari): il volume parte da 5,6 m,
+      // sopra il pantografo dei treni, e sotto non c'e' ostacolo (controllo dei volumi, dicembre 2026)
+      if (!(minH > 5) && kind !== 5 && kind !== 8 && this.roads && this.roads.rails && this.railUnder(ring, n, minT)) {
+        passage = true; minH = 5.6; if (H < minH + 0.8) H = minH + 0.8;
+      }
       const base = minH > 0 ? minT + minH : minT - 0.6;
       const eave = (minT + maxT) / 2 + H;
       // piani interi: l'altezza di interpiano si adatta (2,7-3,4 m) e le finestre restano allineate
@@ -619,6 +624,41 @@ export class BuildingFactory {
       }
     });
     return inside || edge ? [inside, edge] : null;
+  }
+
+  // un binario (non in galleria, alla quota del suolo) passa dentro la pianta, o a meno di 1,6 m dal bordo?
+  railUnder(ring, n, gy) {
+    const R = this.roads, T = this.terrain || (R && R.terrain);
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < n; i++) { x0 = Math.min(x0, ring[i * 2]); x1 = Math.max(x1, ring[i * 2]); z0 = Math.min(z0, ring[i * 2 + 1]); z1 = Math.max(z1, ring[i * 2 + 1]); }
+    const inRing = (x, z) => {
+      let ins = false;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const xi = ring[i * 2], zi = ring[i * 2 + 1], xj = ring[j * 2], zj = ring[j * 2 + 1];
+        if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins;
+      }
+      return ins;
+    };
+    const keys = new Set([R.tileKey(x0, z0), R.tileKey(x1, z0), R.tileKey(x0, z1), R.tileKey(x1, z1)]);
+    let hits = 0;
+    for (const tk of keys) for (const packed of R.tileRails.get(tk) || []) {
+      const r = R.rails[Math.floor(packed / 16384)], k = packed % 16384;
+      if (r.bridge) continue;
+      // binari "in galleria" corti (fino a 600 m): coperti da un edificio (stazione, pensilina, sottopasso),
+      // e il gioco li disegna e ci fa passare i treni alla quota del suolo; le gallerie vere si saltano
+      if (deepRail(r)) continue;
+      const [ax, az] = r.p[k], [bx, bz] = r.p[k + 1];
+      if (Math.max(ax, bx) < x0 - 2 || Math.min(ax, bx) > x1 + 2 || Math.max(az, bz) < z0 - 2 || Math.min(az, bz) > z1 + 2) continue;
+      const L = Math.hypot(bx - ax, bz - az) || 1, m = Math.max(1, Math.ceil(L / 2)), ox = (bz - az) / L * 1.6, oz = -(bx - ax) / L * 1.6;
+      for (let s = 0; s <= m; s++) {
+        const x = ax + (bx - ax) * s / m, z = az + (bz - az) * s / m;
+        if (x < x0 - 2 || x > x1 + 2 || z < z0 - 2 || z > z1 + 2) continue;
+        if (!(inRing(x, z) || inRing(x + ox, z + oz) || inRing(x - ox, z - oz))) continue;
+        if (T && Math.abs(T.height(x, z) - gy) > 3) continue;
+        if (++hits >= 2) return true;
+      }
+    }
+    return false;
   }
 
   // soffitto di un volume sospeso, visto dal basso

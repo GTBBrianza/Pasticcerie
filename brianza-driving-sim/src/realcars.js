@@ -112,6 +112,28 @@ export async function loadRealFleet(onProgress) {
   }
 }
 
+// In alcuni modelli completi (SUV Patrol, Grand Cherokee) il perno della ruota non sta al centro del
+// cerchio: girando, la ruota "ballava" e usciva dal passaruota. Si porta il perno al centro del
+// cerchio (centro del riquadro della ruota nel piano verticale), lasciando la ruota dov'era.
+const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4(), _bb = new THREE.Box3(), _box = new THREE.Box3();
+function centerWheel(p) {
+  p.updateWorldMatrix(true, true);
+  _inv.copy(p.matrixWorld).invert(); _box.makeEmpty();
+  p.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    _bb.copy(o.geometry.boundingBox).applyMatrix4(_m.multiplyMatrices(_inv, o.matrixWorld)); _box.union(_bb);
+  });
+  if (_box.isEmpty()) return;
+  const c = _box.getCenter(new THREE.Vector3()); c.x = 0;          // l'asse resta dov'e'
+  if (c.length() < 0.004) return;
+  for (const ch of p.children) ch.position.sub(c);
+  p.position.add(c.multiply(p.scale).applyQuaternion(p.quaternion));
+}
+
+// vetri quasi pieni dove il tetto e' di vetro (Camaro IROC-Z con il tetto "T-top": da sopra sembrava aperta)
+const GLASS_OPACITY = { camaro: 0.88 };
+
 export const heroReady = (id) => heroes.has(id);
 export function loadHero(id) {
   if (heroes.has(id)) return Promise.resolve(heroes.get(id));
@@ -136,8 +158,10 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
   const R = spec.real, M = R.meta, car = new THREE.Group();
   const toy = M.style === 'kenney' || CAR_SET.toon;      // auto cartoon: vernice da giocattolo, vetri azzurri
   // giocattolo: vernice laccata (lucido trasparente sopra il colore pieno), come un modellino
-  const paint = toy ? new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.05, roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.1 })
-    : new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
+  // vernice su entrambi i lati: in alcuni modelli (Camaro) tetto e cofano hanno le facce girate verso
+  // l'interno e da fuori sparivano, lasciando vedere abitacolo e motore (dicembre 2026)
+  const paint = toy ? new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.05, roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 1.1, side: THREE.DoubleSide })
+    : new THREE.MeshPhysicalMaterial({ color: colour, metalness: 0.45, roughness: 0.34, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.6, side: THREE.DoubleSide });
   const head = [], tail = [], rev = [];
   const full = heroes.get(R.id);
   const wheelPivots = [];
@@ -145,7 +169,7 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
     const hero = full.getObjectByName('hero').clone(true);
     // vetri azzurri solo sui giocattoli Kenney; le auto vere tengono i vetri scuri anche nel cartoon
     const glassM = M.style === 'kenney' ? new THREE.MeshStandardMaterial({ color: 0x8fc3e6, metalness: 0, roughness: 0.15, envMapIntensity: 1.2 })
-      : new THREE.MeshPhysicalMaterial({ color: 0x0d1318, metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.42, depthWrite: false, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
+      : new THREE.MeshPhysicalMaterial({ color: 0x0d1318, metalness: 0.1, roughness: 0.03, transparent: true, opacity: GLASS_OPACITY[R.id] || 0.42, depthWrite: false, clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide });
     const cache = new Map();
     hero.traverse((o) => {
       if (!o.isMesh) return;
@@ -178,7 +202,7 @@ export function buildRealCar(spec, colour, { police = false } = {}) {
       if (m.transparent && m.opacity < 0.98) { m.depthWrite = false; o.renderOrder = 2; }
     });
     car.add(hero);
-    for (const n of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) { const p = hero.getObjectByName(n); if (p) wheelPivots.push(p); }
+    for (const n of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) { const p = hero.getObjectByName(n); if (p) { centerWheel(p); wheelPivots.push(p); } }
   } else {
     const G = R.geo.hi;
     const trimM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });

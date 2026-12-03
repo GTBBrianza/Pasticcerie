@@ -86,6 +86,8 @@ export class Pickups {
         }
       }
       for (const [key, it] of this.active) if (!want.has(key)) { if (it) G.scene.remove(it.g); this.active.delete(key); }
+      // muri e recinzioni arrivano dopo, a blocco caricato: un'arma finita dentro si toglie
+      for (const [key, it] of this.active) if (it && G.world.collision.resolveCircle(it.x, it.z, 0.5, it.y + 0.1, (o) => !!o.park)) { G.scene.remove(it.g); this.active.set(key, null); }
     }
     // animazione e raccolta
     for (const [key, it] of this.active) {

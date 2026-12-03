@@ -1102,6 +1102,90 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Camaro con il tetto, tachimetro in volo (dicembre 2026)
+
+- **Camaro**: tetto e cofano del modello hanno le facce girate verso l'interno. Con la vernice disegnata da
+  un solo lato sparivano, e si vedevano abitacolo e motore. Ora la vernice delle auto guidate e di quelle
+  ferme è disegnata da entrambi i lati (quella del traffico lo era già). I vetri della Camaro, che ha il
+  tetto "T-top" di vetro, sono quasi pieni: da sopra sembrava aperta (`GLASS_OPACITY` in `src/realcars.js`).
+- **Tachimetro**: in volo le scritte (manetta, salita, "IN VOLO") si accavallavano. Ora il riquadro si
+  allarga quando serve.
+
+## Treni, griglia delle gare, auto lasciate in pendenza, polizia dopo l'arresto, ruote (dicembre 2026)
+
+- **Treni** (nuovo modulo `src/trains.js`):
+  - **Dove e quando**: ogni 25-55 secondi si tira a sorte (una volta su due) se far passare un treno sui
+    binari entro 450 m da te. Così non ce ne sono sempre. Si usano solo i binari già caricati attorno a te,
+    quelli disegnati da `buildRails` in `src/roads.js`, e mai mentre voli.
+  - **Il treno**: un regionale cartoon di 3-5 carrozze da 22 m, con livrea generica (bianco, verde e
+    blu, porte gialle), cabine alle due estremità, fari e pantografi. Va a 65-110 km/h.
+  - **Percorso**: il treno parte fuori vista, circa 650 m prima lungo il binario, e il percorso si allunga
+    man mano che si caricano le tessere davanti. Agli scambi prende la linea più dritta. Dove i binari
+    finiscono frena e si ferma. Sparisce quando è lontano.
+  - **Solido**: le carrozze sono ostacoli mobili con massa infinita (`traffic.trains`, usato da
+    `resolveCircle`). Auto, volanti, avversari delle gare e giocatore a piedi non le attraversano.
+  - **Urti**:
+    - un treno che prende un'auto guidata la spinge e la danneggia, con l'urto a due corpi già usato tra
+      le auto;
+    - le auto del traffico prese in pieno diventano relitti spinti via;
+    - chi è a piedi e viene investito muore, con il ricovero come quando si muore in una sparatoria.
+- **Gare: griglia e partenza**:
+  - **Retromarcia in griglia**: gli avversari in griglia tenevano il freno a fondo, e da fermi il freno
+    inserisce la retromarcia. Ora c'è un comando "fermo" (`park` in `src/vehicle.js`) che frena senza mai
+    cambiare marcia e tiene l'auto immobile anche in salita.
+  - **Corsie**: le due auto della prima fila puntavano ciascuna alla corsia dell'altra e si incrociavano
+    al via. Ora ognuno tiene la corsia in cui parte.
+  - **Partenza**: la seconda fila parte 0,7 secondi dopo la prima.
+  - **Distanza di sicurezza**: chi ha un concorrente più lento poco davanti, nella stessa traiettoria,
+    resta dietro alla sua velocità.
+  - **Traffico**: dalla partenza fino a 8 secondi dopo il via, nessun'auto del traffico entro 75 m dalla
+    linea (`traffic.keepOut`).
+- **Freno a mano quando scendi**: l'auto lasciata scivolava avanti o indietro, perché lo stesso freno da
+  fermi inseriva la retromarcia e poi la faceva partire. Ora resta ferma con il freno di stazionamento.
+- **Polizia dopo arresto o ricovero**:
+  - Con `reset()` in `src/police.js` si azzerano le stelle, il "Ti cercano" e l'ultimo avvistamento.
+  - Le volanti tornano di pattuglia, con sirena e lampeggiante spenti. La sirena restava accesa perché, a
+    piedi e senza stelle, l'aggiornamento della polizia usciva prima di spegnerla.
+  - Per qualche secondo dopo il fermo non si viene segnalati, così l'auto ancora in movimento non
+    rialza subito il livello.
+- **Ruote del SUV Patrol e del 4x4**: nei modelli completi il perno della ruota non stava al centro del
+  cerchio, quindi girando la ruota usciva dal passaruota. Ora il perno viene riportato al centro del
+  cerchio (`centerWheel` in `src/realcars.js`).
+
+## Controllo dei volumi: niente più oggetti dentro muri ed edifici (dicembre 2026)
+
+Uno script di prova (Playwright) carica 8 zone (Giussano, Milano, Monza, Seregno, Como, Lecco, Bellagio,
+Meda) e controlla tutto ciò che il gioco piazza da solo contro gli ostacoli solidi (edifici, muri,
+recinzioni, alberi, parapetti). Sono quasi 5.000 oggetti: auto parcheggiate, traffico, pedoni, armi a terra,
+animali, ragazze, volanti, griglie delle gare, treni e posti di ripartenza dopo arresto o ricovero.
+
+- **Auto parcheggiate lungo strada** (la maggior parte dei casi, oltre 300 su 3.100):
+  - i posti calcolati dai dati finivano spesso dentro un muro di cinta o una recinzione;
+  - ora ogni posto viene controllato con tre cerchi lungo la scocca (`clearSpot` in `src/traffic.js`);
+  - se tocca un ostacolo, l'auto si scosta fino a 0,8 m senza entrare in carreggiata, altrimenti il posto
+    si scarta;
+  - si scartano anche i posti sopra gli alberi presi dai dati;
+  - muri e recinzioni dei blocchi vicini arrivano dopo: i posti già calcolati si ricontrollano quando la
+    griglia delle collisioni cambia (`collision.ver`).
+- **Griglia delle gare**: un'auto finiva dentro una casa gialla (foto 23). Ora ogni auto si cerca un posto
+  libero fino a 90 m indietro lungo il percorso.
+- **Treni e pensiline**:
+  - a Monza i binari passavano dentro le pensiline della stazione;
+  - un edificio con un binario sotto, al livello del suolo, ora è un volume sospeso da 5,6 m, quindi il treno
+    passa sotto (`railUnder` in `src/buildings.js`);
+  - i binari "in galleria" fino a 600 m sono considerati coperture; nelle gallerie vere il treno non entra
+    (`deepRail` in `src/geo.js`).
+- **Ragazze a bordo strada**: non compaiono più dentro un muro o una casa.
+- **Ripartenza dopo arresto o ricovero** (per esempio a Bellagio):
+  - l'auto e il personaggio finivano dentro un edificio che nei dati sporge sulla via;
+  - ora si cerca un posto libero lungo la strada e verso il centro della carreggiata.
+- **Pedoni**: dove il marciapiede passa dentro una casa o un muro, girano attorno all'ostacolo.
+- **Armi a terra**: si tolgono se un muro o una recinzione caricati dopo le coprono.
+
+Risultato su 8 zone. Prima: 377 oggetti dentro un ostacolo. Dopo: 2 su circa 3.900, cioè un'auto in un
+cortile a 450 m dal giocatore (ora il ricontrollo arriva fino a 520 m) e un treno che sfiora di 37 cm il
+parapetto di un ponte.
+
 ## Ragazze a bordo strada (dicembre 2026)
 
 Nuovo modulo `src/escort.js`, che riprende un'idea dei GTA in 3D.

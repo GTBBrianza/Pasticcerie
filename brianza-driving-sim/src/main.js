@@ -50,6 +50,7 @@ import { Dialogue } from './dialogue.js';
 const WEATHER_ICON = () => (G.weather ? (G.weather.state === 'clear' && G.sky && G.sky.night > 0.5 ? '🌙' : WEATHER[G.weather.state].icon) : '');
 import { FireFX } from './fire.js';
 import { Escorts } from './escort.js';
+import { Trains } from './trains.js';
 import { TouchControls, touchWanted } from './touch.js';
 import './geo.js';   // aggancio di computeVertexNormals (normali nulle) prima di costruire qualsiasi modello
 
@@ -360,6 +361,7 @@ function ensureGame() {
   G.fauna = new Fauna(G);              // uccelli, gatti e cani (src/fauna.js)
   G.fire = new FireFX(G);              // auto in fiamme, esplosioni, vegetazione (src/fire.js)
   G.escort = new Escorts(G);           // ragazze a bordo strada, di sera e di notte (src/escort.js)
+  G.trains = new Trains(G);            // treni sui binari vicino al giocatore, ogni tanto (src/trains.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   // personaggi cartoon (giocatore e pedoni vicini) in tutti gli stili cartoon
   G.playerModel = G.cartoon ? new StylePlayer(G) : new PlayerModel(G);
@@ -913,12 +915,28 @@ G.respawnAt = (kind) => {
     const h = Math.atan2(R.nx[B] - R.nx[A], R.nz[B] - R.nz[A]), lx = Math.cos(h), lz = -Math.sin(h);
     // lato della strada verso l'edificio: l'auto accostata a destra o a sinistra, tu sul marciapiede
     const side = (e.x - nr.px) * lx + (e.z - nr.pz) * lz > 0 ? 1 : -1, off = Math.max(0, w.width / 2 - 1.3);
-    const cx = nr.px + lx * side * off, cz = nr.pz + lz * side * off;
+    // controllo dei volumi (dicembre 2026): auto e persona mai dentro una casa, un muro o una recinzione
+    // (edifici che nei dati sporgono sulla via): si cerca un posto libero lungo la strada e verso il centro
+    const C = G.world.collision, Tn = G.terrain, sx = Math.sin(h), sz = Math.cos(h);
+    const free = (x, z, r, y) => !C.resolveCircle(x, z, r, y, (o) => !!o.park);
+    const carFree = (x, z) => { const y = R.surfaceAt(x, z, Tn.height(x, z) + 2).h + 0.3; return [1.3, 0, -1.3].every((k) => free(x + sx * k, z + sz * k, 0.85, y)); };
+    let cx = nr.px + lx * side * off, cz = nr.pz + lz * side * off;
+    search: for (const along of [0, 5, -5, 10, -10, 16, -16]) for (const o of [off, off * 0.5, 0]) {
+      const x = nr.px + lx * side * o + sx * along, z = nr.pz + lz * side * o + sz * along;
+      if (carFree(x, z)) { cx = x; cz = z; break search; }
+    }
     if (v.isPlane || v.isJet) { /* l'aereo resta dov'e' */ } else { v.place(cx, cz, h); v.u = v.v = v.w = 0; if (G.crash) G.crash.repair(v); }
     if (!f.on && !v.isPlane) { f.on = true; f.air = false; f.vy = 0; f.land = 0; f.vault = 0; if (G.camMode === 1 || G.camMode === 2) G.camMode = 0; }
     if (f.on) {
-      const fo = w.width / 2 + 1.4;
-      f.x = nr.px + lx * side * fo + Math.sin(h) * 3; f.z = nr.pz + lz * side * fo + Math.cos(h) * 3;
+      // sul marciapiede accanto all'auto; se li' c'e' un muro, sul bordo della strada (o dall'altra parte dell'auto)
+      const ca = (cx - nr.px) * sx + (cz - nr.pz) * sz;
+      let fx = null, fz = 0;
+      for (const fo of [w.width / 2 + 1.4, w.width / 2 + 0.7, w.width / 2 - 0.2, off - 1.9]) for (const along of [3, -3, 6, 0]) {
+        const x = nr.px + lx * side * fo + sx * (ca + along), z = nr.pz + lz * side * fo + sz * (ca + along);
+        if (free(x, z, 0.4, R.surfaceAt(x, z, Tn.height(x, z) + 2).h + 0.1) && Math.hypot(x - cx, z - cz) > 1.6) { fx = x; fz = z; break; }
+      }
+      if (fx === null) { fx = cx - lx * side * 2; fz = cz - lz * side * 2; }
+      f.x = fx; f.z = fz;
       f.y = R.surfaceAt(f.x, f.z, G.terrain.height(f.x, f.z) + 2).h; f.u = 0; f.h = h + side * Math.PI / 2;
     }
     G.orbit.yaw = 0; G.camInit = true;
@@ -1531,7 +1549,7 @@ function loop(now) {
     } else { ctl.throttle = 0; ctl.brake = 1; }
   }
   if (!G.loadingWorld) {
-    if (f.on) { v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0 }); G.weapons.update(dt, ctl); updateFoot(dt, ctl); }
+    if (f.on) { v.update(dt, { throttle: 0, brake: 1, steer: 0, handbrake: 1, pitch: 0, park: true }); G.weapons.update(dt, ctl); updateFoot(dt, ctl); }
     else if (G.weapons.drawn) G.weapons.holster();
     else if (G.autopilot) {
       // si riprende il volante toccando sterzo, gas o freno
@@ -1543,7 +1561,7 @@ function loop(now) {
         if (D.v !== v) { D.v = v; D.env.car = v; D.env.spec = v.spec; D.route = null; }
         if (D.route !== G.route) D.setRoute(G.route);
         const c = D.control(dt);
-        v.update(dt, c || { throttle: 0, brake: 1, steer: 0, handbrake: 0, pitch: 0 });
+        v.update(dt, c || { throttle: 0, brake: 1, steer: 0, handbrake: 0, pitch: 0, park: true });
       }
     }
     else v.update(dt, v.isPlane ? planeInput(ctl) : ctl);
@@ -1587,6 +1605,7 @@ function loop(now) {
   if (G.fauna) G.fauna.update(dt);
   if (G.fire) G.fire.update(dt);
   if (G.escort && !G.loadingWorld) G.escort.update(dt);
+  if (G.trains && !G.loadingWorld) G.trains.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;

@@ -41,6 +41,7 @@ export class Escorts {
       if (lm.some((q) => (q[0] === 1 || q[0] === 11) && Math.hypot(q[1] - x, q[2] - z) < 160)) continue;   // chiese e scuole
       if (this.list.some((q) => Math.hypot(q.x - x, q.z - z) < 120)) continue;
       const y = R.surfaceAt(x, z, T.height(x, z) + 2).h;
+      if (G.world.collision.resolveCircle(x, z, 0.45, y + 0.1, (o) => !!o.park)) continue;   // dentro un muro, una recinzione, una casa
       return { x, z, y, h: Math.atan2(-nx * sd, -nz * sd) };       // guarda la strada
     }
     return null;

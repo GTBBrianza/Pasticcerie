@@ -53,7 +53,7 @@ export class Police {
     this.light = new THREE.PointLight(0x3060ff, 0, 30, 1.6);   // lampeggiante (sempre in scena: niente ricompilazioni)
     G.scene.add(this.light);
     this.maxStars = 0;
-    this.freeze = 0; this.bustHold = 0;
+    this.freeze = 0; this.bustHold = 0; this.grace = 0;
     this.chasePower = 1; this.chaseKmh = 240;   // fermo dopo l'arresto; tolleranza dell'arresto in corso
   }
 
@@ -76,7 +76,7 @@ export class Police {
 
   // reato: con quanta forza alza il livello. witnessed: serve una volante vicina che veda
   crime(kind, x, z) {
-    if (!this.enabled) return;
+    if (!this.enabled || this.grace > 0) return;
     const now = performance.now() / 1000;
     if (this.cool[kind] && now - this.cool[kind] < 4) return;
     const add = { red: 1, speed: 1, ped: 2, ram: 1, crash: 0.6, evade: 1, shots: 1, shootPed: 2, shootCop: 3 }[kind] || 0.5;
@@ -95,7 +95,7 @@ export class Police {
 
   // furti (dicembre 2026): almeno n stelle subito, senza bisogno di testimoni
   wanted(n, x, z, kind) {
-    if (!this.enabled) return;
+    if (!this.enabled || this.grace > 0) return;
     const before = this.stars;
     this.heat = Math.min(5.99, Math.max(this.heat, n + 0.2));
     this.lastSeen = [x, z]; this.unseen = 0;
@@ -182,6 +182,19 @@ export class Police {
   }
 
   clear() { for (const c of [...this.cars]) this.remove(c); this.heat = 0; this.bust = 0; this.lastSeen = null; }
+  // fine della ricerca dopo un arresto o un ricovero: niente stelle, niente "ti cercano", sirene e
+  // lampeggianti spenti, volanti di nuovo di pattuglia; per qualche secondo non si viene segnalati
+  // (l'auto ancora in movimento o un urto durante il fermo rialzavano subito il livello)
+  reset(grace = 8) {
+    this.heat = 0; this.bust = 0; this.bustHold = 0; this.maxStars = 0; this.lastSeen = null; this.unseen = 0; this.seen = false;
+    this.cool = {}; this.grace = grace;
+    for (const c of this.cars) if (c.mode === 'pursuit' || c.mode === 'block') { c.mode = 'patrol'; c.route = null; c.goal = null; c.calmT = 6; c.siren = false; }
+    this.light.intensity = 0;
+    const G = this.G;
+    G.playerSiren = false;
+    if (G.audio && G.audio.siren) G.audio.siren(0);
+    for (const c of this.cars) this.place(c, performance.now());
+  }
 
   // punto su una strada a distanza d dal giocatore (preferibilmente alle sue spalle e fuori vista)
   spawnPoint(p, d, behind = true, byRoad = false) {
@@ -425,7 +438,8 @@ export class Police {
   update(dt, p, now) {
     const G = this.G;
     const hasRunner = this.cars.some((c) => c.mode === 'runner' || c.mode === 'caught');
-    if (!hasRunner && (!this.enabled || G.foot.on && !this.heat)) { for (const c of this.cars) this.place(c, now); if (!this.enabled && G.audio && G.audio.siren) G.audio.siren(0); return; }
+    if (this.grace > 0) this.grace -= dt;
+    if (!hasRunner && (!this.enabled || G.foot.on && !this.heat)) { for (const c of this.cars) this.place(c, now); this.light.intensity = 0; if (G.audio && G.audio.siren && !G.playerSiren) G.audio.siren(0); return; }
     const pv = G.vehicle, px = p.x, pz = p.z;
     const pursuit = this.enabled && this.heat >= 1;
     this.matchPlayer(pv);
@@ -622,9 +636,8 @@ export class Police {
       } else if ((this.bustHold -= dt) <= 0) this.bust = Math.max(0, this.bust - dt * 0.8);
       if (this.bust > 3) {
         this.events.push({ type: 'arrest', stars: this.stars });
-        this.heat = 0; this.bust = 0; this.maxStars = 0; this.lastSeen = null;
+        this.reset(10);
         this.freeze = 3.5;                                     // comandi bloccati durante il fermo
-        for (const c of this.cars) if (c.mode === 'pursuit' || c.mode === 'block') { c.mode = 'patrol'; c.route = null; c.goal = null; c.calmT = 6; }
       }
     } else this.bust = 0;
     if (this.freeze > 0) this.freeze -= dt;
@@ -636,7 +649,7 @@ export class Police {
       this.light.color.setHex(flash ? 0x2050ff : 0x4070ff);
       this.light.intensity = (G.sky.night > 0.3 ? 40 : 0) * (flash ? 1 : 0.2);
     }
-    if (G.audio && G.audio.siren) G.audio.siren(pursuit ? Math.max(0, 1 - nearest / 450) : 0);
+    if (G.audio && G.audio.siren && !G.playerSiren) G.audio.siren(pursuit ? Math.max(0, 1 - nearest / 450) : 0);
     this.nearest = nearest;
   }
 

@@ -466,6 +466,7 @@ export class CrashSystem {
   // l'impulso (jx, jz) applicato all'altro corpo nel punto (px, pz): un'auto del traffico rallenta o,
   // se il colpo e' forte, diventa un relitto anche lei; un'auto parcheggiata si sposta
   pushOther(hit, jx, jz, px, pz) {
+    if (hit.car && hit.car.train) return null;             // il treno non si sposta
     if (hit.car) {
       const c = hit.car, m2 = MASS[c.type] || 1300;
       const vx = Math.sin(c.h) * c.speed + jx / m2, vz = Math.cos(c.h) * c.speed + jz / m2;
