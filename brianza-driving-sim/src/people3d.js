@@ -82,6 +82,26 @@ function dress(P, suit) {
     }
   });
 }
+// ragazza a bordo strada (src/escort.js): un modello femminile vestito, abiti in un colore acceso
+export function makeWoman(seed = 1, color = 0xd4148a) {
+  if (!lib) return null;
+  const fem = lib.models.map((m, i) => (/female/i.test(m.name) && !/doctor|suit|old/i.test(m.name) ? i : -1)).filter((i) => i >= 0);
+  if (!fem.length) return null;
+  const P = makePerson(fem[seed % fem.length], 17 + seed * 13);
+  const tint = new THREE.Color(color);
+  P.root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (/skin|hair|eye|shoe/i.test(m.name)) continue;
+      const l = (m.color.r + m.color.g + m.color.b) / 3;
+      m.color.copy(tint).multiplyScalar(0.55 + l * 0.6);
+    }
+  });
+  for (const a of Object.values(P.act)) a.setEffectiveWeight(0);
+  P.act.Idle.setEffectiveWeight(1);
+  return P;
+}
+
 export function makeOfficer(k = 1, suit = false) {
   if (!lib) return null;
   const P = makePerson(k, 31 + k * 7);

@@ -106,6 +106,9 @@ export class Career {
       const d = Math.hypot(o.x - p.x, o.z - p.z);
       if (d < 25 && d < best) { best = d; this.near = { kind: 'job', name: o.label, offer: o }; }
     }
+    // ragazza a bordo strada accanto all'auto ferma (src/escort.js)
+    const esc = G.escort && G.escort.nearPlayer();
+    if (esc) { this.near = { kind: 'escort', name: 'Ragazza', esc }; return; }
     for (const q of this.pois(p.x, p.z, 35)) {
       if (q[0] === 0) continue;
       const d = Math.hypot(q[1] - p.x, q[2] - p.z);
@@ -126,6 +129,7 @@ export class Career {
 
   hint() {
     if (this.panel) return '';
+    if (this.near && this.near.kind === 'escort') return 'G / croce → / clacson — 💋 falla salire (€ 20 ogni 2 secondi)';
     if (this.near && this.near.kind === 'job') return `G / croce → — ${this.near.offer.icon} ${this.near.name}: inizia il lavoro`;
     if (this.near) return { fuel: `G / croce → — ⛽ ${this.near.name}: pieno e munizioni`, garage: `G / croce → — 🔧 ${this.near.name}: elaborazioni`, dealer: `G / croce → — 🚗 ${this.near.name}: compra un'auto` }[this.near.kind];
     return '';
@@ -135,6 +139,7 @@ export class Career {
   interact() {
     if (this.panel) { this.close(); return; }
     if (!this.near) return;
+    if (this.near.kind === 'escort') { const e = this.near.esc; this.near = null; this.G.escort.pickup(e); return; }
     if (this.near.kind === 'job') { const o = this.near.offer; this.near = null; this.startOffer(o); return; }
     const G = this.G, items = [];
     if (this.near.kind === 'fuel') {

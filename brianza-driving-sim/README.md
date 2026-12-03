@@ -1102,6 +1102,25 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Ragazze a bordo strada (dicembre 2026)
+
+Nuovo modulo `src/escort.js`, che riprende un'idea dei GTA in 3D.
+
+- **Dove e quando**: di sera e di notte (dalle 19 alle 6), fino a 3 ragazze sul bordo di strade
+  secondarie e di periferia, a 90-230 m da te. Mai su ponti, in galleria o a meno di 160 m da scuole e
+  chiese. Sono i personaggi femminili del pacchetto Quaternius (CC0) già usati per i pedoni, con gli abiti
+  in un colore acceso (`makeWoman` in `src/people3d.js`).
+- **Salire in auto**: quando rallenti vicino a lei si gira verso l'auto e ti saluta con una battuta. Fermo
+  accanto a lei, premi G, la croce destra del gamepad, il clacson o "💋 Fai salire" sul telefono, e lei
+  raggiunge la portiera del passeggero e sale. Non vale in moto o in aereo.
+- **La sosta**:
+  - appena ti fermi, l'auto accosta da sola al bordo della carreggiata;
+  - per 10 secondi ondeggia sulle sospensioni (un effetto solo grafico; i comandi restano fermi);
+  - si pagano € 20 ogni 2 secondi, al massimo € 100; se finiscono i soldi si smette prima;
+  - poi lei scende sul lato del marciapiede e se ne va.
+  Se scendi dall'auto prima, scende anche lei.
+- Niente di esplicito: si vede solo l'auto che dondola, con qualche battuta.
+
 ## Gare clandestine (dicembre 2026)
 
 Nuovo modulo `src/race.js`. Le sfide sono un tipo di lavoro sulla mappa (🏁 viola, a 300-1.000 m) e si

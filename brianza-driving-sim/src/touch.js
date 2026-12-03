@@ -137,7 +137,7 @@ export class TouchControls {
     // "Entra" solo vicino a distributori, officine e concessionari
     const near = G.career && G.career.near && !G.career.panel;
     this.topEl.querySelector('.t-near').classList.toggle('hidden', !near);
-    if (near) this.topEl.querySelector('.t-near').innerHTML = { fuel: '⛽ Entra', garage: '🔧 Entra', dealer: '🚗 Entra', job: '▶ Inizia ' + (G.career.near.offer ? G.career.near.offer.icon : '') }[G.career.near.kind] || '🛒 Entra';
+    if (near) this.topEl.querySelector('.t-near').innerHTML = { fuel: '⛽ Entra', garage: '🔧 Entra', dealer: '🚗 Entra', job: '▶ Inizia ' + (G.career.near.offer ? G.career.near.offer.icon : ''), escort: '💋 Fai salire' }[G.career.near.kind] || '🛒 Entra';
   }
 
   // valori del gamepad virtuale dentro l'uscita di Input.read()
