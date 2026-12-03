@@ -350,7 +350,7 @@ export class Race {
     // urti tra giocatore e avversari e tra avversari
     if (G.police && G.police.bump) {
       for (const r of this.rivals) G.police.bump({ v: r.v }, v, true);
-      for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) G.police.bump({ v: this.rivals[a].v }, this.rivals[b].v, true);
+      const n = this.rivals.length; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) G.police.bump({ v: this.rivals[a].v }, this.rivals[b].v, true);
     }
     this.updateGates();
     if (this.state !== 'race') { this.panel(); return; }

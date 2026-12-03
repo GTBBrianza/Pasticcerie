@@ -273,15 +273,17 @@ export class Trains {
       const a = dx * fx + dz * fz, l = dx * fz - dz * fx;
       return Math.abs(a) < B.box.halfL + pad && Math.abs(l) < B.box.halfW + pad ? { a, l } : null;
     };
+    // auto guidate (giocatore, volanti, avversari) e traffico: le liste si fanno una volta sola
+    const driven = [G.foot.on ? null : G.vehicle, ...(G.police ? G.police.cars.map((c) => c.v) : []), ...(G.career && G.career.mission && G.career.mission.rivals ? G.career.mission.rivals.map((r) => r.v) : [])];
+    const TR = G.traffic, CR = G.crash, riding = !!(G.multi && G.multi.ride);   // passeggero di un amico: e' in auto, non a piedi
     for (const B of T.bodies) {
-      if (f.on && !(G.copFire && G.copFire.pending) && Math.abs(f.y - B.y) < 4 && inBox(B, f.x, f.z, 0.45)) {
+      if (f.on && !riding && !(G.copFire && G.copFire.pending) && Math.abs(f.y - B.y) < 4 && inBox(B, f.x, f.z, 0.45)) {
         G.shake = Math.max(G.shake || 0, 0.8);
         if (G.copFire) { G.copFire.hp = 0; G.copFire.wasted(); }
         G.toast && G.toast('🚆 Investito dal treno! Ricoverato (−10% dei soldi)', 3500);
       }
-      // auto guidate (giocatore, volanti, avversari): l'urto in vehicle.js le spinge e le danneggia; in
-      // piu' si sbalzano di lato, girando, invece di restare incastrate davanti al muso per centinaia di metri
-      const driven = [G.foot.on ? null : G.vehicle, ...(G.police ? G.police.cars.map((c) => c.v) : []), ...(G.career && G.career.mission && G.career.mission.rivals ? G.career.mission.rivals.map((r) => r.v) : [])];
+      // auto guidate: l'urto in vehicle.js le spinge e le danneggia; in piu' si sbalzano di lato, girando,
+      // invece di restare incastrate davanti al muso per centinaia di metri
       for (const v of driven) {
         if (!v || v.isPlane || (v.trainKick || 0) > T.clock) continue;
         const q = inBox(B, v.x, v.z, (v.spec ? v.spec.W / 2 : 0.9) + 0.25);
@@ -294,16 +296,16 @@ export class Trains {
         v.trainKick = T.clock + 1.2;
         if (v === G.vehicle) { G.shake = Math.max(G.shake || 0, 0.7); G.toast && G.toast('🚆 Preso dal treno!', 1800); }
       }
-      const TR = G.traffic, CR = G.crash;
-      for (const c of TR.cars.slice()) {
-        if (c.ext) continue;
+      for (let i = TR.cars.length - 1; i >= 0; i--) {
+        const c = TR.cars[i];
+        if (c.ext || Math.abs(c.x - B.x) > 30 || Math.abs(c.z - B.z) > 30) continue;
         const q = inBox(B, c.x, c.z, c.box.halfW);
         if (!q) continue;
         // via di lato, nel verso della marcia del treno
         const fx = Math.sin(B.h), fz = Math.cos(B.h), side = q.l >= 0 ? 1 : -1, sp = T.speed;
         const vx = fx * sp * 0.8 + fz * side * sp * 0.35, vz = fz * sp * 0.8 - fx * side * sp * 0.35;
         if (CR && CR.wreckTraffic) CR.wreckTraffic(c, vx, vz, side * 1.5);
-        else { TR.release(c); TR.cars.splice(TR.cars.indexOf(c), 1); }
+        else { TR.release(c); TR.cars.splice(i, 1); }
       }
     }
   }

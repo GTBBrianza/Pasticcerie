@@ -178,7 +178,7 @@ export class Multi {
     if (this.ride && this.ride.id === id) this.getOff(true, quiet ? '' : '🚗 ' + P.name + ' è uscito: sei sceso dall\'auto');
     this.removeModel(P);
     if (P.person && P.person.root) this.G.scene.remove(P.person.root);
-    if (P.label) this.G.scene.remove(P.label);
+    this.dropLabel(P);
     this.peers.delete(id);
     this.syncObstacles();
     if (!quiet && P.seen) this.say('👋 ' + P.name + ' è uscito');
@@ -189,7 +189,7 @@ export class Multi {
     const P = this.peer(id), first = !P.seen;
     P.seen = true;
     const name = cleanName(d.name);
-    if (name !== P.name || !P.label) { P.name = name; if (P.label) this.G.scene.remove(P.label); P.label = nameSprite(name, P.color); this.G.scene.add(P.label); }
+    if (name !== P.name || !P.label) { P.name = name; this.dropLabel(P); P.label = nameSprite(name, P.color); this.G.scene.add(P.label); }
     const spec = CARS.find((c) => c.id === d.car) || CARS[0];
     const key = spec.id + '|' + (d.color || '') + '|' + (d.body || '');
     if (key !== P.carKey) { P.carKey = key; this.removeModel(P); P.spec = spec; P.model = this.buildModel(spec, d.color || null, d.body || null); }
@@ -245,6 +245,12 @@ export class Multi {
     this.G.scene.add(M.root);
     return M;
   }
+  dropLabel(P) {
+    if (!P.label) return;
+    this.G.scene.remove(P.label);
+    P.label.material.map.dispose(); P.label.material.dispose();
+    P.label = null;
+  }
   removeModel(P) { if (P.model) { this.G.scene.remove(P.model.root); P.model = null; } }
 
   // stato interpolato all'istante (tempo dell'altro) t
@@ -273,11 +279,15 @@ export class Multi {
     const G = this.G;
     if (!G.started || !G.vehicle) return;
     this.sendT -= dt;
-    if (this.sendT <= 0) { this.sendT = 1 / SEND_HZ; this.net.send('s', this.state()); }
-    // profilo: quando cambia (auto nuova, nome) e comunque ogni 5 s (chi si perde il primo lo riceve)
-    this.profT -= dt;
-    const pj = JSON.stringify(this.profile());
-    if (pj !== this.lastProf || this.profT <= 0) { this.lastProf = pj; this.profT = 5; this.sendProfile(); }
+    if (this.sendT <= 0) { this.sendT = 1 / SEND_HZ; if (this.peers.size) this.net.send('s', this.state()); }
+    // profilo: quando cambia (auto nuova, nome; controllato 4 volte al secondo) e comunque ogni 5 s
+    // (chi si perde il primo lo riceve)
+    this.profT -= dt; this.profCheck = (this.profCheck || 0) - dt;
+    if (this.profCheck <= 0 || this.lastProf === '' || this.profT <= 0) {
+      this.profCheck = 0.25;
+      const pj = JSON.stringify(this.profile());
+      if (pj !== this.lastProf || this.profT <= 0) { this.lastProf = pj; this.profT = 5; this.sendProfile(); }
+    }
     const now = this.now();
     // i miei passeggeri scendono se cambio veicolo (o se il nuovo non ha posti)
     if (this.pax.some(Boolean) && G.vehicle !== this.paxVeh) {
@@ -443,6 +453,8 @@ export class Multi {
       if (!G.foot.on) { this.net.send('r', { op: 'out' }, id); return; }   // nel frattempo e' salito altrove: il posto si libera
       this.ride = { id, seat: Math.max(1, Math.min(3, d.seat | 0)) };
       this.rideCar = null;
+      // a bordo di un amico la polizia ti perde di vista (il passeggero non e' un bersaglio a piedi)
+      if (G.police && (G.police.heat > 0 || G.police.stars > 0)) { G.police.reset(6); if (G.copFire && G.copFire.clearOfficers) G.copFire.clearOfficers(); }
       G.camInit = true; G.orbit.yaw = 0; G.orbit.pitch = 0;
       this.say('🚗 A bordo con ' + name + ' (posto ' + SEAT_NAME[this.ride.seat] + ') — F per scendere');
       this.refresh();
@@ -544,7 +556,9 @@ export class Multi {
     const send = () => { const i = $('fr-msg'); this.chat(i.value); i.value = ''; };
     $('fr-send').onclick = send;
     $('fr-msg').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); if (e.key === 'Escape') this.toggle(false); });
-    $('fr-list').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) this.goTo(b.dataset.go); });
+    // la lista si ridisegna due volte al secondo: il pulsante risponde al primo tocco (un "click"
+    // andrebbe perso se la riga viene rifatta tra la pressione e il rilascio)
+    $('fr-list').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); this.goTo(b.dataset.go); } });
     this.refresh();
   }
   toggle(open = !this.panelOpen) {
