@@ -250,6 +250,19 @@
   #rotate b { font-size: 54px; animation: rot 1.6s ease-in-out infinite; }
   @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
   @media (orientation: portrait) { body.touch.playing #rotate { display: flex; } }
+  /* (dicembre 2026) visuale centrale pulita: dialoghi, avvisi, suggerimenti e pannelli di testo sono
+     velati (si vede la strada sotto) e stanno ai bordi, non in mezzo allo schermo */
+  #subs, #toast, #ihint, #helpbar, #mission, #fr-hud, #shop { background: rgba(14,20,26,0.36); border-color: rgba(255,255,255,0.07); backdrop-filter: none; -webkit-backdrop-filter: none; text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.8); }
+  #subs { bottom: 72px; font-size: 15px; padding: 6px 14px; }
+  #toast { top: 150px; font-size: 16px; padding: 8px 18px; max-width: min(640px, 80vw); text-align: center; }
+  #helpbar { opacity: 0.7; }
+  #ihint { background: rgba(14,20,26,0.3); }
+  /* pannello delle scelte (G: negozi, lavori, missioni): a sinistra, a meta' altezza, invece che al centro */
+  #shop { left: 18px; top: 50%; transform: translateY(-50%); width: min(380px, 42vw); max-height: 70vh; overflow: auto; padding: 12px 14px; background: rgba(14,20,26,0.5); }
+  #shop button { background: rgba(255,255,255,.05); padding: 6px 10px; font-size: 13px; }
+  body.touch #subs { top: calc(92px + env(safe-area-inset-top)); bottom: auto; }
+  body.touch #toast { top: calc(130px + env(safe-area-inset-top)); }
+  body.touch #shop { left: 50%; top: calc(54px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(420px, 62vw); max-height: 58vh; }
 </style>
 </head>
 <body>
