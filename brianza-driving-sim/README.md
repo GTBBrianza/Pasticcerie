@@ -1182,7 +1182,7 @@ animali, ragazze, volanti, griglie delle gare, treni e posti di ripartenza dopo 
 - **Pedoni**: dove il marciapiede passa dentro una casa o un muro, girano attorno all'ostacolo.
 - **Armi a terra**: si tolgono se un muro o una recinzione caricati dopo le coprono.
 
-Risultato su 8 zone. Prima: 376 oggetti dentro un ostacolo. Dopo: 2 su circa 3.900, cioè un'auto in un
+Risultato su 8 zone. Prima: 377 oggetti dentro un ostacolo. Dopo: 2 su circa 3.900, cioè un'auto in un
 cortile a 450 m dal giocatore (ora il ricontrollo arriva fino a 520 m) e un treno che sfiora di 37 cm il
 parapetto di un ponte.
 
