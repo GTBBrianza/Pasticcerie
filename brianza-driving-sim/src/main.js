@@ -49,6 +49,7 @@ import { EnvMap } from './envmap.js';
 import { Dialogue } from './dialogue.js';
 const WEATHER_ICON = () => (G.weather ? (G.weather.state === 'clear' && G.sky && G.sky.night > 0.5 ? '🌙' : WEATHER[G.weather.state].icon) : '');
 import { FireFX } from './fire.js';
+import { Escorts } from './escort.js';
 import { TouchControls, touchWanted } from './touch.js';
 import './geo.js';   // aggancio di computeVertexNormals (normali nulle) prima di costruire qualsiasi modello
 
@@ -358,6 +359,7 @@ function ensureGame() {
   G.copFire = new CopFire(G);          // la polizia spara da 3 stelle, salute del giocatore (src/copfire.js)
   G.fauna = new Fauna(G);              // uccelli, gatti e cani (src/fauna.js)
   G.fire = new FireFX(G);              // auto in fiamme, esplosioni, vegetazione (src/fire.js)
+  G.escort = new Escorts(G);           // ragazze a bordo strada, di sera e di notte (src/escort.js)
   // personaggio: stilizzato (persone vestite di Quaternius, src/people3d.js) o manichino animato
   // personaggi cartoon (giocatore e pedoni vicini) in tutti gli stili cartoon
   G.playerModel = G.cartoon ? new StylePlayer(G) : new PlayerModel(G);
@@ -1463,7 +1465,7 @@ function loop(now) {
   }
   const ctl = inp.read(dt);
   // fermati dalla polizia: per qualche secondo il veicolo resta fermo
-  if (G.police && G.police.freeze > 0 && !G.foot.on) { ctl.throttle = 0; ctl.brake = 0; ctl.steer = 0; ctl.handbrake = 1; }
+  if (((G.police && G.police.freeze > 0) || (G.escort && G.escort.hold)) && !G.foot.on) { ctl.throttle = 0; ctl.brake = 0; ctl.steer = 0; ctl.handbrake = 1; }
   if (ctl.actions.has('pause')) { togglePause(true); return; }
   if (inp.consume('KeyC') || ctl.actions.has('camera')) { G.camMode = (G.camMode + 1) % 4; showToast(CAM_NAMES[G.camMode], 1000); }
   if (inp.consume('KeyM') || (ctl.actions.has('map') && !G.career.panel)) { openMap('dest'); return; }
@@ -1507,6 +1509,7 @@ function loop(now) {
   const copCar = !!(G.carModel && G.carModel.deco) && !G.foot.on;
   if (copCar && hornBtn && !G.hornPrev) { G.playerSiren = !G.playerSiren; showToast(G.playerSiren ? '🚨 Sirena accesa' : 'Sirena spenta', 900); if (!G.playerSiren) G.audio.siren(0); }
   if (G.playerSiren && !copCar) { G.playerSiren = false; G.audio.siren(0); }
+  if (hornBtn && !G.hornPrev && G.escort && G.escort.nearPlayer()) G.escort.pickup();
   G.hornPrev = hornBtn;
   const horn = hornBtn && !copCar;
   G.audio.horn(horn);
@@ -1583,6 +1586,7 @@ function loop(now) {
   if (G.copFire) G.copFire.update(dt);
   if (G.fauna) G.fauna.update(dt);
   if (G.fire) G.fire.update(dt);
+  if (G.escort && !G.loadingWorld) G.escort.update(dt);
   if (!G.loadingWorld) G.career.update(dt, v, f.on);
   G.dlg.update();
   const ih = G.career.hint(); $('ihint').classList.toggle('hidden', !ih); if (ih) $('ihint').textContent = ih;
@@ -1717,6 +1721,7 @@ function loop(now) {
   v.impact = 0;
   // esposizione (adattamento dell'occhio) e colore, poi il disegno: con la post-produzione
   // (qualita' media e alta) o direttamente sullo schermo (bassa)
+  if (G.escort) G.escort.late(dt);           // auto che dondola (src/escort.js)
   const look = sceneLook(dt); G.look = look;
   if (G.post) G.post.render(dt, G.sky, look);
   else { G.renderer.toneMappingExposure = look.exposure; G.renderer.render(G.scene, G.camera); }

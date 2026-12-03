@@ -55,19 +55,22 @@
 
   /* HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-  #speedo { position: absolute; right: 18px; bottom: 18px; width: 210px; padding: 12px 16px; text-align: right; }
-  #speedo .v { font-size: 56px; font-weight: 700; line-height: 1; }
+  #speedo { position: absolute; right: 14px; bottom: 14px; width: 132px; padding: 6px 10px; text-align: right; }
+  #speedo .v { font-size: 34px; font-weight: 700; line-height: 1; }
   #speedo .u { color: var(--muted); font-size: 14px; }
-  #speedo .row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 14px; color: var(--muted); }
-  #speedo .gear { font-size: 22px; color: var(--warn); font-weight: 700; }
+  #speedo .row { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; font-size: 12px; color: var(--muted); }
+  #speedo .gear { font-size: 16px; color: var(--warn); font-weight: 700; }
+  #speedo .u { font-size: 11px; }
+  #rpm { margin-top: 3px; height: 4px; }
   #rpm { height: 6px; background: #22303b; border-radius: 3px; overflow: hidden; margin-top: 6px; }
   #rpm div { height: 100%; width: 0; background: linear-gradient(90deg, #2f8cff, #35d0ff 70%, #ff4a3a); }
-  #limit { position: absolute; right: 240px; bottom: 26px; width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 9px solid #d0121b; color: #111; display: flex; align-items: center; justify-content: center; font: 700 26px Arial; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+  #limit { position: absolute; right: 156px; bottom: 18px; width: 52px; height: 52px; border-radius: 50%; background: #fff; border: 6px solid #d0121b; color: #111; display: flex; align-items: center; justify-content: center; font: 700 26px Arial; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
   #limit.over { animation: blink .6s infinite; }
   #limit .est { position: absolute; bottom: -22px; font: 11px Arial; color: #ddd; white-space: nowrap; text-shadow: 0 1px 2px #000; }
   @keyframes blink { 50% { box-shadow: 0 0 0 6px rgba(255,60,40,0.8); } }
-  #road { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 22px; text-align: center; min-width: 280px; max-width: 46vw; }
-  #road .n { font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* nome della via in basso a destra, accanto a limite e tachimetro: il centro dello schermo resta libero */
+  #road { position: absolute; right: 220px; bottom: 14px; padding: 5px 14px; text-align: right; max-width: 32vw; }
+  #road .n { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #road .c { font-size: 13px; color: var(--muted); }
   #gps { position: absolute; left: 18px; bottom: 18px; padding: 8px 12px; font: 12px/1.5 Consolas, monospace; color: #cfe1ee; }
   #mini-wrap { position: absolute; left: 18px; bottom: 96px; width: 260px; height: 260px; border-radius: 16px; overflow: hidden; border: 3px solid rgba(255,255,255,0.15); box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
@@ -125,8 +128,12 @@
   #ihint { position: absolute; right: 18px; bottom: 150px; padding: 6px 12px; font-size: 14px; color: #ffd34e; }
   #toast { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); padding: 12px 22px; font-size: 18px; transition: opacity .4s; opacity: 0; }
   #toast.show { opacity: 1; }
+  /* gare clandestine (src/race.js): conto alla rovescia */
+  #racecount { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%) scale(.6); font: 900 120px/1 Arial, sans-serif; color: #fff; text-shadow: 0 0 18px rgba(0,0,0,.7), 0 4px 0 #d4148a; opacity: 0; transition: transform .25s, opacity .25s; pointer-events: none; }
+  #racecount.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #racecount.go { color: #3dff8a; }
   /* dall'abitacolo il nome della via sale in alto: in basso ci sono volante e quadro strumenti */
-  body.cockpit #road { bottom: auto; top: 96px; padding: 5px 16px; }
+  body.cockpit #road { bottom: auto; top: 70px; right: 14px; padding: 5px 16px; }
   body.cockpit #road .n { font-size: 17px; }
   #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   #flash.go { animation: flash .5s ease-out; }
@@ -188,11 +195,11 @@
   /* HUD compatto con i comandi touch: in basso ci sono levetta e pulsanti */
   body.touch #gps, body.touch #helpbar, body.touch #road { display: none !important; }
   body.touch #mini-wrap { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); bottom: auto; width: 128px; height: 128px; border-radius: 12px; border-width: 2px; }
-  body.touch #speedo { right: auto; left: 50%; bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: 132px; padding: 4px 10px; text-align: center; }
-  body.touch #speedo .v { font-size: 30px; }
+  body.touch #speedo { right: calc(8px + env(safe-area-inset-right)); left: auto; top: calc(42px + env(safe-area-inset-top)); bottom: auto; transform: none; width: 104px; padding: 3px 8px; text-align: right; }
+  body.touch #speedo .v { font-size: 24px; }
   body.touch #speedo .row { margin-top: 2px; font-size: 12px; }
   body.touch #speedo .gear { font-size: 16px; }
-  body.touch #limit { right: auto; left: calc(50% + 74px); bottom: calc(10px + env(safe-area-inset-bottom)); width: 44px; height: 44px; border-width: 5px; font-size: 16px; }
+  body.touch #limit { right: calc(120px + env(safe-area-inset-right)); left: auto; top: calc(46px + env(safe-area-inset-top)); bottom: auto; width: 38px; height: 38px; border-width: 4px; font-size: 14px; }
   body.touch #limit .est { display: none; }
   body.touch #topright { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); font-size: 12px; padding: 4px 10px; gap: 8px; white-space: nowrap; }
   body.touch #topright #fps, body.touch #topright #tspeed { display: none; }
@@ -202,7 +209,7 @@
   body.touch #mission { left: calc(8px + env(safe-area-inset-left)); top: calc(142px + env(safe-area-inset-top)); width: 230px; padding: 6px 10px; font-size: 12px; }
   body.touch #mission .timer { font-size: 15px; }
   body.touch #wanted { top: calc(54px + env(safe-area-inset-top)); font-size: 18px; }
-  body.touch #ammo { right: calc(12px + env(safe-area-inset-right)); bottom: auto; top: calc(46px + env(safe-area-inset-top)); min-width: 0; padding: 4px 10px; }
+  body.touch #ammo { right: calc(12px + env(safe-area-inset-right)); bottom: auto; top: calc(112px + env(safe-area-inset-top)); min-width: 0; padding: 4px 10px; }
   body.touch #ammo span { font-size: 20px; }
   body.touch #ihint { display: none; }
   body.touch #stamina { bottom: calc(96px + env(safe-area-inset-bottom)); }

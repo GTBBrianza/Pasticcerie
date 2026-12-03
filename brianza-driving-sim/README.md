@@ -1102,6 +1102,67 @@ Per togliere l'effetto "statico" (`src/life.js`, `src/vegetation.js`, `src/main.
     Ora la differenza è di circa 40 cm.
   - Raccordate 794 rampe in tutta la mappa; rigenerate 192 tessere di terreno su 1.736.
 
+## Ragazze a bordo strada (dicembre 2026)
+
+Nuovo modulo `src/escort.js`, che riprende un'idea dei GTA in 3D.
+
+- **Dove e quando**: di sera e di notte (dalle 19 alle 6), fino a 3 ragazze sul bordo di strade
+  secondarie e di periferia, a 90-230 m da te. Mai su ponti, in galleria o a meno di 160 m da scuole e
+  chiese. Sono i personaggi femminili del pacchetto Quaternius (CC0) già usati per i pedoni, con gli abiti
+  in un colore acceso (`makeWoman` in `src/people3d.js`).
+- **Salire in auto**: quando rallenti vicino a lei si gira verso l'auto e ti saluta con una battuta. Fermo
+  accanto a lei, premi G, la croce destra del gamepad, il clacson o "💋 Fai salire" sul telefono, e lei
+  raggiunge la portiera del passeggero e sale. Non vale in moto o in aereo.
+- **La sosta**:
+  - appena ti fermi, l'auto accosta da sola al bordo della carreggiata;
+  - per 10 secondi ondeggia sulle sospensioni (un effetto solo grafico; i comandi restano fermi);
+  - si pagano € 20 ogni 2 secondi, al massimo € 100; se finiscono i soldi si smette prima;
+  - poi lei scende sul lato del marciapiede e se ne va.
+  Se scendi dall'auto prima, scende anche lei.
+- Niente di esplicito: si vede solo l'auto che dondola, con qualche battuta.
+
+## Gare clandestine (dicembre 2026)
+
+Nuovo modulo `src/race.js`. Le sfide sono un tipo di lavoro sulla mappa (🏁 viola, a 300-1.000 m) e si
+trovano anche nel pannello J. Si accettano arrivando sul segnaposto e premendo G, la croce destra del
+gamepad o "▶ Inizia" sul telefono. Si corre in **auto o in moto**, e gli avversari sono della stessa categoria.
+
+- **Formati**, sempre al massimo 2 km in tutto:
+  - **Sprint**: dalla linea di partenza a un traguardo a 1-2 km di strada. Il percorso consigliato è
+    sul GPS, ma le scorciatoie sono ammesse: conta l'arco d'arrivo.
+  - **Circuito**: un anello di vie attorno al ritrovo (450 m - 1 km), 2 o 3 giri, con le porte di
+    controllo da attraversare in ordine. Se nella zona non c'è un anello adatto diventa uno sprint.
+- **Percorso**: viene dal navigatore, con tappe intorno al ritrovo per l'anello. Gli anelli che ripassano
+  sulla stessa strada in senso opposto vengono scartati. Si vede in viola su minimappa e mappa grande.
+- **Archi ben visibili**:
+  - PARTENZA (verde, a scacchi);
+  - porte di controllo numerate ogni ~170 m (arancioni; la prossima ha i pali azzurri e pulsa);
+  - ARRIVO (rosso, a scacchi).
+  Partenza e arrivo hanno anche la linea a scacchi sull'asfalto, e la scritta si legge da tutti e due i lati.
+- **Partenza**: griglia 2×2 dietro la linea, con le file che si stringono nelle vie strette, e conto alla
+  rovescia 3-2-1-VIA. Fino al via tutti restano fermi.
+- **Avversari** (3):
+  - un pilota segue la linea di gara, decide la velocità dalle curve davanti tenendo conto dello
+    spazio di frenata, e ha un "elastico" leggero;
+  - per la difficoltà: ★ fisica realistica, ★★ +12% di tenuta, ★★★ la stessa fisica arcade del giocatore;
+  - se restano fermi o lontani dalla linea per 3 s vengono rimessi in strada poco più avanti;
+  - si urtano con il giocatore e tra loro.
+- **Regole**:
+  - niente iscrizione;
+  - premio al primo di € 300, 600 o 1.000 secondo la difficoltà; al secondo un quarto del premio;
+  - si perde se l'auto esplode, se ci si allontana più di 300 m dal percorso, se si resta a piedi più di
+    20 s o se finisce il tempo.
+  - Polizia: se una volante vi vede correre arriva una stella. Il traffico resta normale.
+- **Prove** a Giussano (tempo simulato a passi fissi):
+  - circuito di 659 m × 3 giri = 1.976 m, 4 porte per giro: gli avversari girano a 40-95 km/h, e
+    attraversando le porte in ordine si vince € 600 (★★);
+  - sprint di 1.633 m: due avversari arrivano in 77 e 87 s.
+
+**Tachimetro** più piccolo e in un angolo:
+- su computer in basso a destra, con il limite di velocità e il nome della via accanto;
+- sul telefono in alto a destra, sotto ora e soldi.
+Il centro dello schermo resta libero in tutte le visuali.
+
 ## Guida arcade, danni solo estetici, consegne fallite, parapetti solidi (dicembre 2026)
 
 - **Guida più arcade, solo per l'auto del giocatore** (`src/vehicle.js`). Traffico e volanti restano
