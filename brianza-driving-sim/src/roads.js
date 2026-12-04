@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GeoBuilder, canvasTexture, hash } from './geo.js';
+import { GeoBuilder, canvasTexture, hash, sweepPath, wallStrip, joinPolylines } from './geo.js';
 import { buildFence, fenceMaterials } from './gates.js';
 import { loadData } from './data.js';
 
@@ -920,8 +920,10 @@ export class RoadNetwork {
             const e0 = edges[s], e1 = edges[s + 1];
             const sg = side ? 1 : -1, off = 0.4 * sg;
             if (this.coveredBy(wi, (e0[side * 3] + e1[side * 3]) / 2 + rx * off, (e0[side * 3 + 2] + e1[side * 3 + 2]) / 2 + rz * off, 0.8)) continue;
-            const x0 = e0[side * 3] + rx * off, z0 = e0[side * 3 + 2] + rz * off, y0 = e0[side * 3 + 1];
-            const x1 = e1[side * 3] + rx * off, z1 = e1[side * 3 + 2] + rz * off, y1 = e1[side * 3 + 1];
+            // scostato lungo la direzione a mitra dei bordi (come la carreggiata): nelle curve i tratti
+            // di due segmenti vicini finiscono nello stesso punto, senza fessure ne' sovrapposizioni
+            const x0 = e0[side * 3] + e0[6] * off, z0 = e0[side * 3 + 2] + e0[7] * off, y0 = e0[side * 3 + 1];
+            const x1 = e1[side * 3] + e1[6] * off, z1 = e1[side * 3 + 2] + e1[7] * off, y1 = e1[side * 3 + 1];
             const gv0 = guard.n;
             const i0 = guard.v(x0, y0 + 0.85, z0), i1 = guard.v(x1, y1 + 0.85, z1), i2 = guard.v(x1, y1 + 0.5, z1), i3 = guard.v(x0, y0 + 0.5, z0);
             guard.quad(i0, i1, i2, i3);
@@ -1444,6 +1446,7 @@ export class RoadNetwork {
     const FC = 250, fchunks = new Map();
     const fenceB = (x, z) => { const k = Math.floor(x / FC) + ',' + Math.floor(z / FC); let c = fchunks.get(k); if (!c) fchunks.set(k, c = { gs: new GeoBuilder(true, false), gg: new GeoBuilder(true, true) }); return c; };
     const grSegs = [];      // tratti di guardrail mappati: vertici e collisioni (per sfondarli)
+    const joinable = [];    // muri, siepi e recinzioni: si disegnano alla fine, uniti dove si toccano
     const STY = [{ c: [0.72, 0.68, 0.6], th: 0.3 }, { c: [0.2, 0.36, 0.14], th: 0.9 }, { c: [0.56, 0.54, 0.5], th: 0.5 }, { c: [0.75, 0.77, 0.8], th: 0.08 }];
     for (const rec of tile.ba) {
       if ((++yc % 20) === 0) yield;
@@ -1454,8 +1457,7 @@ export class RoadNetwork {
       // muretti, siepi e recinzioni basse attorno alle isole delle rotatorie: via (ci si sale sopra)
       if (H <= 1.2 && rec[0] !== 2 && rec[0] !== 3 && this.barrierOnIsland(pts)) continue;
       if (rec[0] >= 4) {   // recinzioni: cancellata, rete, staccionata, ringhiera
-        const fb = fenceB(pts[0][0], pts[0][1]);
-        buildFence(fb.gs, fb.gg, pts, rec[0], H, T, rec[2] + rec[3] * 31);
+        joinable.push({ pts, key: rec[0] + '|' + rec[1], data: { kind: rec[0], H, seed: rec[2] + rec[3] * 31 } });
         if (collision && rec[0] !== 7) for (let i = 0; i < pts.length - 1; i++) {
           const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az);
           if (L < 1.5) continue;
@@ -1497,38 +1499,10 @@ export class RoadNetwork {
         }
         continue;
       }
+      joinable.push({ pts: pts.map(([x, z]) => [x, z, H]), key: rec[0], data: { kind: rec[0] } });
       for (let i = 0; i < pts.length - 1; i++) {
         const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
         const L = Math.hypot(bx - ax, bz - az);
-        if (L < 0.2) continue;
-        const rx = -(bz - az) / L * st.th / 2, rz = (bx - ax) / L * st.th / 2;
-        const n = Math.max(1, Math.ceil(L / 8));
-        for (let s = 0; s < n; s++) {
-          const t0 = s / n, t1 = (s + 1) / n;
-          const x0 = ax + (bx - ax) * t0, z0 = az + (bz - az) * t0, x1 = ax + (bx - ax) * t1, z1 = az + (bz - az) * t1;
-          const y0 = T.height(x0, z0), y1 = T.height(x1, z1);
-          const base = -0.3;
-          const c = st.c, d = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
-          if (rec[0] === 1) {
-            // siepe potata: fianchi dritti e dorso arrotondato (sezione con 7 punti)
-            const hw = Math.max(0.3, st.th / 2), r = Math.min(hw * 0.9, H * 0.45), ux = rx / (st.th / 2), uz = rz / (st.th / 2);
-            const sec = [[-hw, base, 0.75], [-hw, H - r, 0.9]];
-            for (const a of [150, 120, 90, 60, 30]) { const t = a * Math.PI / 180; sec.push([Math.cos(t) * hw, H - r + Math.sin(t) * r, 1]); }
-            sec.push([hw, H - r, 0.9], [hw, base, 0.75]);
-            const ringAt = (px, pz, py) => sec.map(([o, yy, k]) => g.v(px + ux * o, py + yy, pz + uz * o, c[0] * k, c[1] * k, c[2] * k));
-            const R0 = ringAt(x0, z0, y0), R1 = ringAt(x1, z1, y1);
-            for (let q = 0; q < sec.length - 1; q++) g.quad(R0[q], R1[q], R1[q + 1], R0[q + 1]);   // materiale a doppia faccia
-            continue;
-          }
-          const corners = [[x0 - rx, z0 - rz, y0], [x1 - rx, z1 - rz, y1], [x1 + rx, z1 + rz, y1], [x0 + rx, z0 + rz, y0]];
-          const top = corners.map(([px, pz, py]) => g.v(px, py + H, pz, c[0], c[1], c[2]));
-          g.quad(top[0], top[1], top[2], top[3]);
-          for (const [i0, i1] of [[0, 1], [2, 3]]) {
-            const A = corners[i0], B = corners[i1];
-            const q0 = g.v(A[0], A[2] + H, A[1], d[0], d[1], d[2]), q1 = g.v(B[0], B[2] + H, B[1], d[0], d[1], d[2]), q2 = g.v(B[0], B[2] + base, B[1], d[0], d[1], d[2]), q3 = g.v(A[0], A[2] + base, A[1], d[0], d[1], d[2]);
-            g.quad(q0, q1, q2, q3);
-          }
-        }
         if (collision && L > 1.5) {
           const e = Math.max(0.4, st.th / 2), ex = -(bz - az) / L * e, ez = (bx - ax) / L * e;
           const co = collision.addPolygon(tileKey, Float32Array.from([ax - ex, az - ez, bx - ex, bz - ez, bx + ex, bz + ez, ax + ex, az + ez]), Math.max(T.height(ax, az), T.height(bx, bz)) + H, false, Math.min(T.height(ax, az), T.height(bx, bz)) - (rec[0] === 2 ? 1.5 : 0.3));
@@ -1536,6 +1510,36 @@ export class RoadNetwork {
         }
       }
       }
+    }
+    // muri, siepi e recinzioni che si toccano diventano un pezzo solo (stesso tipo; i muri anche con
+    // altezze diverse, raccordate), poi ognuno e' un nastro continuo che segue il terreno
+    const yAt = (x, z) => T.height(x, z);
+    for (const ch of joinPolylines(joinable)) {
+      if ((++yc % 20) === 0) yield;
+      const d = ch.data;
+      if (d.kind >= 4) {
+        const fb = fenceB(ch.pts[0][0], ch.pts[0][1]);
+        buildFence(fb.gs, fb.gg, ch.pts, d.kind, d.H, T, d.seed);
+        continue;
+      }
+      const st = STY[d.kind], c = st.c, path = sweepPath(ch.pts, 6);
+      if (!path) continue;
+      if (d.kind === 1) {
+        // siepe potata: fianchi dritti e dorso arrotondato (sezione con 9 punti), un anello per punto
+        const hw = Math.max(0.3, st.th / 2);
+        const rings = path.v.map(([x, z, nx, nz, H]) => {
+          const y = T.height(x, z), r = Math.min(hw * 0.9, H * 0.45);
+          const sec = [[-hw, -0.3, 0.75], [-hw, H - r, 0.9]];
+          for (const a of [150, 120, 90, 60, 30]) { const t = a * Math.PI / 180; sec.push([Math.cos(t) * hw, H - r + Math.sin(t) * r, 1]); }
+          sec.push([hw, H - r, 0.9], [hw, -0.3, 0.75]);
+          return sec.map(([o, yy, k]) => g.v(x + nx * o, y + yy, z + nz * o, c[0] * k, c[1] * k, c[2] * k));
+        });
+        const N = rings.length, M = path.closed ? N : N - 1;
+        for (let i = 0; i < M; i++) { const A = rings[i], B = rings[(i + 1) % N]; for (let q = 0; q < A.length - 1; q++) g.quad(A[q], B[q], B[q + 1], A[q + 1]); }
+        if (!path.closed) for (const R of [rings[0], rings[N - 1]]) for (let q = 1; q < R.length - 1; q++) g.tri(R[0], R[q], R[q + 1]);   // teste piene
+        continue;
+      }
+      wallStrip(g, path, st.th / 2, yAt, 0, -0.3, c, c);
     }
     const grp = new THREE.Group();
     if (!g.empty) grp.add(g.mesh(this.materials().barrier, true));

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GeoBuilder, canvasTexture, hash } from './geo.js';
+import { GeoBuilder, canvasTexture, hash, sweepPath, wallStrip } from './geo.js';
 
 // Cancelli, sbarre e recinzioni reali (OSM barrier=gate/lift_gate/fence...).
 // Record dei cancelli nella tessera (campo gt, 6 numeri per cancello):
@@ -95,6 +95,9 @@ export function buildFence(gs, gg, pts, kind, H, T, seed) {
   const wall = PLASTER[Math.floor(hash(seed + 7) * PLASTER.length)];
   const base = kind === 4 ? Math.min(0.6, H * 0.35) : 0;
   let u = 0;
+  // muretto intonacato con copertina: un nastro unico lungo tutta la recinzione (non piu' blocchi
+  // da 6 m a gradini sui pendii), con le teste solo alle estremita'
+  if (kind === 4) wallStrip(gs, sweepPath(pts, 6), 0.15, (x, z) => T.height(x, z), base, -0.3, [0.74, 0.73, 0.7], wall);
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
     const L = Math.hypot(bx - ax, bz - az);
@@ -104,11 +107,6 @@ export function buildFence(gs, gg, pts, kind, H, T, seed) {
     for (let s = 0; s < n; s++) {
       const x0 = ax + (bx - ax) * s / n, z0 = az + (bz - az) * s / n, x1 = ax + (bx - ax) * (s + 1) / n, z1 = az + (bz - az) * (s + 1) / n;
       const y0 = T.height(x0, z0), y1 = T.height(x1, z1);
-      if (kind === 4) {   // muretto intonacato con copertina
-        const l = L / n, my = Math.min(y0, y1);
-        box(gs, (x0 + x1) / 2, my - 0.3, (z0 + z1) / 2, l + 0.02, base + 0.3 + Math.abs(y1 - y0) * 0.5, 0.3, dx, dz, wall, [0.74, 0.73, 0.7],
-          (i === 0 && s === 0 ? 1 : 0) | (i === pts.length - 2 && s === n - 1 ? 2 : 0));
-      }
       const band = kind === 5 ? 1 : kind === 6 ? 2 : 0;
       const col = kind === 6 ? WOOD : kind === 5 ? ZINC : iron;
       u = panel(gg, x0, z0, y0, x1, z1, y1, base, H, band, kind === 6 ? 5 : kind === 5 ? 1.2 : 1.2, col, u);
