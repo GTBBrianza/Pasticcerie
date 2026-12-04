@@ -245,7 +245,7 @@ export class FireFX {
       if (c.hp <= 0) this.ignite(c, 'police');
     }
     const pl = G.foot.on ? G.foot : G.vehicle, kp = hurt(pl.x, pl.z, pl.y);
-    if (kp > 0 && G.copFire && pl !== skip) G.copFire.hurtPlayer((G.foot.on ? 70 : 30) * kp, new THREE.Vector3(pl.x - x, 0.5, pl.z - z).normalize(), new THREE.Vector3(pl.x, (pl.y || y) + 1, pl.z));
+    if (kp > 0 && G.copFire) G.copFire.hurtPlayer((G.foot.on ? 70 : 30) * kp, new THREE.Vector3(pl.x - x, 0.5, pl.z - z).normalize(), new THREE.Vector3(pl.x, (pl.y || y) + 1, pl.z));
     // amici (gioco con gli amici): il danno lo applica chi viene preso (src/multi.js)
     if (friends && G.multi && G.multi.on) for (const P of G.multi.peers.values()) {
       if (!P.vis || P.x === undefined) continue;
