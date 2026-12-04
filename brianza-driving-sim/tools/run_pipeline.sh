@@ -16,4 +16,6 @@ rm -rf "$DATA/tiles"
 BDS_STAGE="$STAGE" python3 "$HERE/build_data.py" "$WORK/area.osm.pbf" "$WORK/area.osm.pbf.bbox.json" "$WORK/terrarium" "$DATA"
 # taglio a tessere: terreno, colori, strade, edifici lontani, rete del navigatore
 node "$HERE/bake.mjs" "$STAGE" "$DATA"
+# gallerie sotto le strade che le attraversano (profili, trincee, aperture nel terreno)
+node --max-old-space-size=8000 "$HERE/fix-tunnels.mjs" "$DATA"
 echo "Dati aggiornati in $DATA"

@@ -69,7 +69,9 @@ function segSegDist(ax, az, bx, bz, cx, cz, dx, dz) {
   return Math.min(ps(ax, az, cx, cz, dx, dz), ps(bx, bz, cx, cz, dx, dz), ps(cx, cz, ax, az, bx, bz), ps(dx, dz, ax, az, bx, bz));
 }
 export const CLS = { MOTORWAY: 0, TRUNK: 1, PRIMARY: 2, SECONDARY: 3, TERTIARY: 4, UNCLASSIFIED: 5, RESIDENTIAL: 6, LIVING: 7, SERVICE: 8, TRACK: 9, PEDESTRIAN: 10 };
-export const F = { ONEWAY: 1, ROUNDABOUT: 2, BRIDGE: 4, TUNNEL: 8, LINK: 16, PRIVATE: 32, UNPAVED: 64, NOCAR: 128, OVERPASS: 256, AISLE: 512 };
+// CUT: strada abbassata in trincea davanti a una galleria; LOW: sottopasso corto con la volta bassa
+// (entrambi da tools/fix-tunnels.mjs)
+export const F = { ONEWAY: 1, ROUNDABOUT: 2, BRIDGE: 4, TUNNEL: 8, LINK: 16, PRIVATE: 32, UNPAVED: 64, NOCAR: 128, OVERPASS: 256, AISLE: 512, CUT: 1024, LOW: 2048 };
 export const NT = { GATE: 14, SIGNALS: 1, STOP: 2, GIVE_WAY: 3, CROSSING: 4, MINI_RB: 5, LEVEL_CROSSING: 6, BUMP: 7, CROSSING_SIGNALS: 10, TABLE: 11, TURNING: 12, JUNCTION: 13 };
 export const CLASS_NAMES = ['Autostrada', 'Superstrada', 'Strada principale', 'Strada secondaria', 'Strada terziaria', 'Strada locale', 'Strada residenziale', 'Zona residenziale', 'Strada di servizio', 'Strada sterrata', 'Area pedonale'];
 
@@ -210,8 +212,10 @@ export class RoadNetwork {
         const wi = this.ways.length;
         this.ways.push(w); this.wayId.set(hd[o], wi);
         this.linkWay(wi);
-        if (w.abs) { w.h0 = hd[o + 25] / 100; w.h1 = hd[o + 26] / 100; }
-        else {
+        if (w.abs) w.h0 = hd[o + 25] / 100, w.h1 = hd[o + 26] / 100;
+        // gallerie con un profilo proprio (tools/fix-tunnels.mjs: scendono sotto le strade che le
+        // attraversano); le altre opere restano una retta tra gli estremi
+        if (!w.abs || nP > 1) {
           const P = new Float32Array(Math.max(1, nP));
           for (let k = 0, acc = 0; k < nP; k++) { acc += d.wp[op + k]; P[k] = acc / 100; }
           w.prof = P; w.pstep = nP > 1 ? w.len / (nP - 1) || 1 : 1;
@@ -373,7 +377,7 @@ export class RoadNetwork {
   // quota della carreggiata in un punto di un segmento
   heightOn(wi, k, t, x, z) {
     const w = this.ways[wi];
-    if (w.abs) {
+    if (w.abs && !w.prof) {
       const s = w.cum[k] + t * (w.cum[k + 1] - w.cum[k]);
       return w.h0 + (w.h1 - w.h0) * (w.len > 0 ? s / w.len : 0) + LIFT;
     }
@@ -785,7 +789,8 @@ export class RoadNetwork {
       if (tunnel) {
         const hx = hw + 0.7;
         // sezione: [scostamento laterale, altezza, luminosita'] da sinistra a destra
-        const SEC = [[-hx, 0, 0.3], [-hx, 1.2, 0.3], [-hx, 3.4, 0.17], [-hx * 0.5, 5.2, 0.13], [0, 5.8, 0.12], [hx * 0.5, 5.2, 0.13], [hx, 3.4, 0.17], [hx, 1.2, 0.3], [hx, 0, 0.3]];
+        const vk = w.flags & F.LOW ? 4.5 / 5.8 : 1;      // sottopasso corto: volta a 4,5 m
+        const SEC = [[-hx, 0, 0.3], [-hx, 1.2, 0.3], [-hx, 3.4 * vk, 0.17], [-hx * 0.5, 5.2 * vk, 0.13], [0, 5.8 * vk, 0.12], [hx * 0.5, 5.2 * vk, 0.13], [hx, 3.4 * vk, 0.17], [hx, 1.2, 0.3], [hx, 0, 0.3]];
         const ringAt = (e, grow = 0) => {
           const cx = (e[0] + e[3]) / 2, cy = (e[1] + e[4]) / 2, cz = (e[2] + e[5]) / 2;
           return SEC.map(([o, y]) => [cx + e[6] * (o + Math.sign(o) * grow), cy + y + (y > 0 ? grow : 0) - 0.05, cz + e[7] * (o + Math.sign(o) * grow)]);
@@ -827,7 +832,7 @@ export class RoadNetwork {
           const A = ringAt(e, 0.02), cx = (e[0] + e[3]) / 2, cy = (e[1] + e[4]) / 2, cz = (e[2] + e[5]) / 2;
           const P = (o, y) => wall.v(cx + e[6] * o, cy + y, cz + e[7] * o);
           const a = A.map((q) => wall.v(q[0], q[1], q[2]));
-          const BL = P(-hx - 4.5, -0.6), TL = P(-hx - 4.5, 7.6), TR = P(hx + 4.5, 7.6), BR = P(hx + 4.5, -0.6);
+          const BL = P(-hx - 4.5, -0.6), TL = P(-hx - 4.5, 7.6 * vk), TR = P(hx + 4.5, 7.6 * vk), BR = P(hx + 4.5, -0.6);
           for (const tri of [[BL, a[0], a[2]], [BL, a[2], TL], [TL, a[2], a[3]], [TL, a[3], a[4]], [TL, a[4], TR], [TR, a[4], a[5]], [TR, a[5], a[6]], [TR, a[6], BR], [BR, a[6], a[8]]]) wall.tri(tri[0], tri[1], tri[2]);
         }
       }
@@ -879,6 +884,29 @@ export class RoadNetwork {
               const i0 = wall.v(x0 + ux, y0 - 0.5, z0 + uz), i1 = wall.v(x0 + vx, y0 - 0.5, z0 + vz), i2 = wall.v(x0 + vx, gh - 1, z0 + vz), i3 = wall.v(x0 + ux, gh - 1, z0 + uz);
               wall.quad(i0, i1, i2, i3);
             }
+          }
+        }
+      }
+      // trincea davanti a una galleria abbassata (F.CUT): il terreno sopra e' aperto (colore riservato)
+      // per un corridoio di meta' larghezza + 2,2 m; qui il fondo a quota strada fino al muro, il muro
+      // fino al terreno e un cordolo in cima che copre il bordo a quadretti dell'apertura
+      if (w.flags & F.CUT) {
+        for (let side = 0; side < 2; side++) {
+          const sg = side ? 1 : -1;
+          for (let s = 0; s < edges.length - 1; s++) {
+            const e0 = edges[s], e1 = edges[s + 1];
+            const n0x = e0[6] * sg, n0z = e0[7] * sg, n1x = e1[6] * sg, n1z = e1[7] * sg;
+            const x0 = e0[side * 3], y0 = e0[side * 3 + 1], z0 = e0[side * 3 + 2];
+            const x1 = e1[side * 3], y1 = e1[side * 3 + 1], z1 = e1[side * 3 + 2];
+            const OFF = 2.0, CAP = 4.5;
+            const wx0 = x0 + n0x * OFF, wz0 = z0 + n0z * OFF, wx1 = x1 + n1x * OFF, wz1 = z1 + n1z * OFF;
+            const t0 = T.height(wx0 + n0x * 3, wz0 + n0z * 3) + 0.12, t1 = T.height(wx1 + n1x * 3, wz1 + n1z * 3) + 0.12;
+            if (t0 - y0 < 0.4 && t1 - y1 < 0.4) continue;
+            const top0 = Math.max(t0, y0 + 0.5), top1 = Math.max(t1, y1 + 0.5);
+            // fondo tra il bordo della carreggiata e il muro (sotto il marciapiede, se c'e')
+            wall.quad(wall.v(x0, y0 - 0.03, z0), wall.v(x1, y1 - 0.03, z1), wall.v(wx1, y1 - 0.03, wz1), wall.v(wx0, y0 - 0.03, wz0));
+            wall.quad(wall.v(wx0, top0, wz0), wall.v(wx1, top1, wz1), wall.v(wx1, y1 - 0.3, wz1), wall.v(wx0, y0 - 0.3, wz0));
+            wall.quad(wall.v(wx0, top0, wz0), wall.v(wx1, top1, wz1), wall.v(wx1 + n1x * CAP, top1, wz1 + n1z * CAP), wall.v(wx0 + n0x * CAP, top0, wz0 + n0z * CAP));
           }
         }
       }
