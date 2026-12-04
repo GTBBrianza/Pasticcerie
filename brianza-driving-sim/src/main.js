@@ -22,6 +22,7 @@ import { buildBikeModel } from './bike.js';
 import { Vehicle } from './vehicle.js';
 import { Plane, buildPlaneModel, drawPlaneCluster } from './plane.js';
 import { buildJetModel } from './jet.js';
+import { Rockets } from './rockets.js';
 import { Input, PadWizard, PAD_ACTIONS, ignorePad } from './input.js';
 import { Traffic, BODY_SPEC } from './traffic.js';
 import { Router, routeProgress } from './router.js';
@@ -363,6 +364,7 @@ function ensureGame() {
   G.copFire = new CopFire(G);          // la polizia spara da 3 stelle, salute del giocatore (src/copfire.js)
   G.fauna = new Fauna(G);              // uccelli, gatti e cani (src/fauna.js)
   G.fire = new FireFX(G);              // auto in fiamme, esplosioni, vegetazione (src/fire.js)
+  G.rockets = new Rockets(G);          // razzi del caccia (src/rockets.js)
   G.escort = new Escorts(G);           // ragazze a bordo strada, di sera e di notte (src/escort.js)
   G.trains = new Trains(G);            // treni sui binari vicino al giocatore, ogni tanto (src/trains.js)
   G.multi = new Multi(G);              // giro libero con gli amici (src/multi.js)
@@ -512,7 +514,8 @@ function makePlayer(spec = CARS[G.carIdx], color = null, body = null) {
   G.lightsOn = false;
   if (G.audio) G.audio.setVoice(spec);
   $('helpbar').textContent = spec.kind === 'plane'
-    ? 'W/S manetta · ↑/↓ cabra/picchia · A/D vira · Spazio freni a terra · R riparti in volo · C visuale · F scendi (a terra)'
+    ? (spec.jet ? 'W/S manetta · ↑/↓ cabra/picchia · A/D vira · Spazio razzi (in volo) / freni (a terra) · R riparti in volo · C visuale · F scendi (a terra)'
+      : 'W/S manetta · ↑/↓ cabra/picchia · A/D vira · Spazio freni a terra · R riparti in volo · C visuale · F scendi (a terra)')
     : 'F scendi/sali · E clacson · M mappa · J lavori · G negozi (fermo) · C visuale · Esc pausa';
   flashHelp(spec.kind === 'plane' ? 20000 : 12000);
 }
@@ -1135,7 +1138,7 @@ function updateHUD(dt) {
   const hd = ((-v.h * 180 / Math.PI) % 360 + 360 + 180) % 360;
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   $('gps').innerHTML = `GPS ${lat.toFixed(6)}° N, ${lon.toFixed(6)}° E<br>Quota ${Math.round(v.y)} m s.l.m. · Rotta ${Math.round(hd)}° ${dirs[Math.round(hd / 45) % 8]}`;
-  $('alt').textContent = !G.foot.on && car.isPlane ? `manetta ${Math.round(car.lever * 100)}% · ${car.vy >= 0 ? '↑' : '↓'} ${Math.abs(car.vy).toFixed(1)} m/s` : '';
+  $('alt').textContent = !G.foot.on && car.isPlane ? `manetta ${Math.round(car.lever * 100)}% · ${car.vy >= 0 ? '↑' : '↓'} ${Math.abs(car.vy).toFixed(1)} m/s` + (car.spec.jet && G.rockets ? ` · 🚀 ${G.rockets.ammo}` : '') : '';
   $('clock').textContent = '🕒 ' + G.sky.clock() + '  ' + WEATHER_ICON();
   $('tspeed').textContent = G.sky.speed === 0 ? '⏸' : G.sky.speed === 1 ? '1×' : G.sky.speed + '×';
   if (!G.foot.on && car.isPlane && G.camMode === 1) drawPlaneCluster(G.carModel.dashCanvas, G.carModel.dashTex, kmh, car.agl, car.vy, car.lever, car.stall && !car.onGround);
@@ -1630,6 +1633,8 @@ function loop(now) {
     }
     else v.update(dt, v.isPlane ? planeInput(ctl) : ctl);
   }
+  // razzi del caccia: Spazio, A/croce, tasto 🚀 (in volo; a terra lo Spazio frena)
+  if (G.rockets) G.rockets.update(dt, !f.on && v.isPlane && (G.input.keys.has('Space') || !!ctl.jump));
   // in acqua (laghi e fiumi hanno un fondale, src/terrain.js carveWater): l'acqua frena; oltre ~90 cm
   // sopra il fondo il motore si spegne (R per tornare in strada)
   if (!G.loadingWorld && !f.on && !v.isPlane) {

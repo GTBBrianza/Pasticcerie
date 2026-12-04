@@ -120,6 +120,9 @@
   #hitmark.head { background: linear-gradient(#ff4a3a,#ff4a3a) center/2px 100% no-repeat, linear-gradient(#ff4a3a,#ff4a3a) center/100% 2px no-repeat; }
   #hitmark.kill { width: 34px; height: 34px; background: linear-gradient(#ff3a2a,#ff3a2a) center/3px 100% no-repeat, linear-gradient(#ff3a2a,#ff3a2a) center/100% 3px no-repeat;
     -webkit-mask: radial-gradient(circle, transparent 7px, #000 8px); mask: radial-gradient(circle, transparent 7px, #000 8px); filter: drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+  #jetaim { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; pointer-events: none; box-shadow: 0 0 3px rgba(0,0,0,.7), inset 0 0 3px rgba(0,0,0,.5); }
+  #jetaim b { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ff5a3c; }
+  #jetaim.empty { border-color: rgba(255,90,60,.6); }
   #hitmark.pop { animation: hmpop .13s ease-out; }
   @keyframes hmpop { from { transform: translate(-50%,-50%) rotate(45deg) scale(1.45); } to { transform: translate(-50%,-50%) rotate(45deg) scale(1); } }
   #ammo { position: absolute; right: 22px; bottom: 150px; padding: 8px 14px; text-align: right; min-width: 150px; }
@@ -356,6 +359,7 @@
   <div id="chatlog"></div>
   <div id="xhair" class="hidden"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="hitmark" class="hidden"></div>
+  <div id="jetaim" class="hidden"><b></b></div>
   <div id="ammo" class="panel hidden"></div>
   <div id="wwheel" class="hidden"></div>
   <div id="flash"></div>

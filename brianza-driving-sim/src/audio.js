@@ -131,6 +131,17 @@ export class EngineAudio {
     og.gain.setValueAtTime(0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.16 + tail * 0.1);
     o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.35);
   }
+  // razzo del caccia (src/rockets.js): soffio che sale di tono
+  rocket() {
+    if (!this.ctx || this.muted) return;
+    const C = this.ctx, t = C.currentTime;
+    if (!this.noiseBuf) { const n = C.sampleRate * 2, b = C.createBuffer(1, n, C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.noiseBuf = b; }
+    const s = C.createBufferSource(); s.buffer = this.noiseBuf;
+    const f = C.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.45);
+    const g = C.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    s.connect(f); f.connect(g); g.connect(C.destination); s.start(t, Math.random()); s.stop(t + 1);
+  }
   // urto tra veicoli o contro un ostacolo: botta sorda, lamiera che si piega, vetri (k 0..1, glass 0..1,
   // dist in metri: piu' lontano piu' piano e piu' cupo)
   crash(k, glass = 0, dist = 0) {
