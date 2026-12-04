@@ -566,7 +566,8 @@ export class BuildingFactory {
       const tower = kind === 8 || (kind === 5 && H > 22 && area < 260 && H > 2 * Math.sqrt(area));
       const church = kind === 5 && !tower;
       let style = (kind === 3 || kind === 4) ? 'ind' : church ? 'church' : (kind === 5 || kind === 6 || kind === 8 || kind === 9 || kind === 10) ? 'plain' : 'res';
-      const goth = church && name ? GOTHIC[name] : null;
+      // anche i volumi alti e stretti di un duomo gotico (torri di scala, tiburio) restano gotici
+      const goth = (church || tower) && name ? GOTHIC[name] : null;
       if (goth) style = goth.bands ? 'gothicS' : 'gothic';
       const sacred = style === 'church' || !!goth;
       // grattacieli: facciata continua in vetro (Porta Nuova, CityLife, torri per uffici)
@@ -656,7 +657,7 @@ export class BuildingFactory {
       if (!rc) rc = new THREE.Color(church && (area > 1200 || H > 30) ? '#cfc9bd' : pitched ? pal(ROOF_TILE, 'roofTile')[Math.floor(rnd * ROOF_TILE.length)] : pal(ROOF_FLAT, 'roofFlat')[Math.floor(rnd * ROOF_FLAT.length)]);   // cattedrali: terrazze in marmo
       rc.convertSRGBToLinear();
       this.roof(roof, ring, n, eave, pitched, rc, area, kind, col, rnd2);
-      if (tower) this.towerTop(roof, ring, n, eave, col, area, rnd);
+      if (tower) this.towerTop(roof, ring, n, eave, col, area, rnd, goth ? col.clone().multiplyScalar(0.92) : null);
       if (goth ? area > 100 && H > 8 : church && area > 350 && H > 12) this.pinnacles(roof, ring, n, eave, col, !!goth || area > 1500 || H > 30, goth && goth.spires || 1);
       if ((style === 'res' || style === 'condo' || style === 'modern' || style === 'pal') && floors >= 3) this.cornice(trim, ring, n, eave, col);
       if (minH > 2.2 || passage) {
@@ -984,7 +985,7 @@ export class BuildingFactory {
   }
 
   // campanile: cella campanaria (aperture scure ad arco su ogni lato) e cuspide a piramide
-  towerTop(g, ring, n, eave, col, area, rnd) {
+  towerTop(g, ring, n, eave, col, area, rnd, cap = null) {
     let cx = 0, cz = 0;
     for (let i = 0; i < n; i++) { cx += ring[i * 2]; cz += ring[i * 2 + 1]; }
     cx /= n; cz /= n;
@@ -1003,7 +1004,8 @@ export class BuildingFactory {
       g.tri(p[3], p[2], t); g.tri(p[3], t, p[2]);
     }
     // cuspide: rame verde oppure coppi
-    const rc = new THREE.Color(rnd < 0.4 ? '#6f9a83' : rnd < 0.75 ? '#a9603f' : '#8d8a84').convertSRGBToLinear();
+    // (torri dei duomi gotici: guglia nel colore della pietra)
+    const rc = cap || new THREE.Color(rnd < 0.4 ? '#6f9a83' : rnd < 0.75 ? '#a9603f' : '#8d8a84').convertSRGBToLinear();
     const top = eave + Math.max(3.5, Math.sqrt(area) * 1.1);
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, s = i % 2 ? 1 : 0.82;

@@ -133,6 +133,7 @@ async function boot() {
   if (!meta.stream) throw new Error('dati nel vecchio formato: rigenerali con tools/run_pipeline.sh');
   G.meta = meta;
   G.proj = new Projection(meta.proj);
+  addCredits();
   setLoad(0.6, 'Panoramica del terreno'); await pause();
   G.terrain = new Terrain(meta, overview);
   await G.terrain.init();
@@ -165,10 +166,22 @@ async function boot() {
     CAR_SET.extra = KENNEY_EXTRA; FLEET_STYLE.toy = true;
   }
   await loadRealFleet((d, n) => setLoad(0.92 + d / n * 0.08, `Auto: ${d} di ${n} modelli`));
+  addCredits();
   setLoad(1, 'Pronto');
   clearInterval(BOOT.timer);
   $('loading').classList.add('hidden');
   setupMenu();
+}
+
+// crediti: solo nella pagina di caricamento (index.html #credits); quelli che dipendono dai dati
+// (comuni del DBGT, modelli delle auto) si aggiungono appena sono noti
+function addCredits() {
+  const box = $('credits');
+  const add = (id, text) => { if ($(id)) return; const p = document.createElement('div'); p.id = id; p.textContent = text; box.appendChild(p); };
+  if (G.meta && G.meta.dbgt && G.meta.dbgt.length) add('dbgtcredit', `Forme e altezze degli edifici${G.meta.height.step < 20 ? ' e altimetria di dettaglio' : ''}: DBGT – Database Geo-Topografico di Regione Lombardia, ${G.meta.dbgt.length} comuni (elenco nei dati: data/meta.js).`);
+  add('catcredit', 'Recinzioni dei lotti: cartografia catastale, Agenzia delle Entrate (CC BY 4.0), dal dataset "Italian_Parcels" su Hugging Face. Caserme e ospedali: OpenStreetMap (ODbL). Animali (gatto, volpino, uccelli): "Free Low-Poly Animals" di Vuena (CC0).');
+  let rc = []; try { rc = realCredits(); } catch (e) { /* elenco delle auto non ancora caricato */ }
+  if (rc.length) add('carcredit', 'Modelli 3D delle auto (dal progetto OSDS, CC BY 4.0): ' + rc.join('; ') + '. Furgoni, taxi, ambulanza, camion dei rifiuti e auto "giocattolo": Car Kit di Kenney (CC0).');
 }
 
 // ------------------------------------------------------------------ menu
@@ -224,38 +237,48 @@ function setupMenu() {
   const menu = $('menu');
   if (!G.padUI) { G.padUI = true; setupPadUI(); }
   menu.classList.remove('hidden');
-  if (G.meta.dbgt && G.meta.dbgt.length && !$('dbgtcredit')) {
-    const p = document.createElement('div'); p.id = 'dbgtcredit';
-    p.textContent = `Forme e altezze degli edifici${G.meta.height.step < 20 ? ' e altimetria di dettaglio' : ''}: DBGT – Database Geo-Topografico di Regione Lombardia (${G.meta.dbgt.join(', ')}).`;
-    document.querySelector('#menu .credits').appendChild(p);
-  }
-  if (!$('catcredit')) {
-    const p = document.createElement('div'); p.id = 'catcredit';
-    p.textContent = 'Recinzioni dei lotti: cartografia catastale, Agenzia delle Entrate (CC BY 4.0), dal dataset "Italian_Parcels" su Hugging Face. Caserme e ospedali: OpenStreetMap (ODbL). Animali (gatto, volpino, uccelli): "Free Low-Poly Animals" di Vuena (CC0).';
-    document.querySelector('#menu .credits').appendChild(p);
-  }
-  if (!$('carcredit')) {
-    const p = document.createElement('div'); p.id = 'carcredit';
-    p.textContent = 'Modelli 3D delle auto (dal progetto OSDS, CC BY 4.0): ' + realCredits().join('; ') + '. Furgoni, taxi, ambulanza, camion dei rifiuti e auto "giocattolo": Car Kit di Kenney (CC0).';
-    document.querySelector('#menu .credits').appendChild(p);
-  }
-  const carsEl = $('cars');
-  carsEl.innerHTML = '';
+  // veicoli in tre schede (auto, moto, aerei): schede piccole col nome, e sotto la riga del veicolo scelto
+  const carsEl = $('cars'), tabsEl = $('cartabs'), infoEl = $('carinfo');
   if (CARS[G.carIdx].menuHidden || CARS[G.carIdx].hidden) G.carIdx = Math.max(0, CARS.findIndex((c) => c.id === 'mini'));
-  CARS.forEach((c, i) => {
-    if (c.hidden || c.menuHidden) return;
-    const d = document.createElement('div');
-    d.className = 'car panel' + (i === G.carIdx ? ' sel' : '');
-    const spec = c.jet
-      ? `<span>spinta ${c.thrustKN} kN</span><span>${c.mass} kg</span><span>fino a ~${Math.round(c.vNe * 0.75 * 3.6 / 50) * 50} km/h</span><span>decollo ~${Math.round(c.vRot * 3.6)} km/h</span>`
-      : c.kind === 'plane'
-      ? `<span>${Math.round(c.kw * 1.36)} CV</span><span>${c.mass} kg</span><span>apertura ${c.W} m</span><span>decollo ~${Math.round(c.vRot * 3.6)} km/h</span>`
-      : `<span>${Math.round(c.kw * 1.36)} CV</span><span>${c.mass} kg</span><span>${c.gears.length > 1 ? c.gears.length + ' marce aut.' : 'elettrica'}</span><span>${{ F: 'Anteriore', R: 'Posteriore', A: '4x4' }[c.drive]}</span>`;
-    d.innerHTML = `<div class="sw" style="background:${c.kind === 'plane' ? c.stripe : c.color}"></div><b>${c.kind === 'plane' ? '✈ ' : c.kind === 'bike' ? '🏍 ' : ''}${c.name}</b><small>${c.desc}</small>
-      <div class="spec">${spec}</div>`;
-    d.onclick = () => { G.carIdx = i; [...carsEl.children].forEach((e) => e.classList.toggle('sel', e === d)); if (c.real) loadHero(c.real); };
-    carsEl.appendChild(d);
-  });
+  const kindOf = (c) => (c.kind === 'plane' ? 'plane' : c.kind === 'bike' ? 'bike' : 'car');
+  const TABS = [['car', '🚗 Auto'], ['bike', '🏍 Moto'], ['plane', '✈ Aerei']];
+  const specOf = (c) => (c.jet
+    ? [`spinta ${c.thrustKN} kN`, `${c.mass} kg`, `fino a ~${Math.round(c.vNe * 0.75 * 3.6 / 50) * 50} km/h`, `decollo ~${Math.round(c.vRot * 3.6)} km/h`]
+    : c.kind === 'plane'
+    ? [`${Math.round(c.kw * 1.36)} CV`, `${c.mass} kg`, `apertura ${c.W} m`, `decollo ~${Math.round(c.vRot * 3.6)} km/h`]
+    : [`${Math.round(c.kw * 1.36)} CV`, `${c.mass} kg`, c.gears.length > 1 ? c.gears.length + ' marce aut.' : 'elettrica', { F: 'Anteriore', R: 'Posteriore', A: '4x4' }[c.drive]]);
+  const showInfo = () => {
+    const c = CARS[G.carIdx];
+    infoEl.innerHTML = `<b>${c.name}</b><span>${c.desc}</span><div class="spec">${specOf(c).map((x) => `<span>${x}</span>`).join('')}</div>`;
+  };
+  let tab = kindOf(CARS[G.carIdx]);
+  const drawCars = () => {
+    tabsEl.innerHTML = '';
+    for (const [k, label] of TABS) {
+      const b = document.createElement('button'); b.textContent = label; b.className = k === tab ? 'on' : '';
+      b.onclick = () => { tab = k; drawCars(); };
+      tabsEl.appendChild(b);
+    }
+    carsEl.innerHTML = '';
+    CARS.forEach((c, i) => {
+      if (c.hidden || c.menuHidden || kindOf(c) !== tab) return;
+      const d = document.createElement('div');
+      d.className = 'car' + (i === G.carIdx ? ' sel' : '');
+      const sp = specOf(c);
+      d.innerHTML = `<div class="sw" style="background:${c.kind === 'plane' ? c.stripe : c.color}"></div><b>${c.name}</b><small>${sp[0]} · ${sp[2]}</small>`;
+      d.onclick = () => { G.carIdx = i; [...carsEl.children].forEach((e) => e.classList.toggle('sel', e === d)); showInfo(); if (c.real) loadHero(c.real); };
+      carsEl.appendChild(d);
+    });
+  };
+  drawCars(); showInfo();
+  { const c = carsEl.querySelector('.sel'); if (c) carsEl.scrollLeft = c.offsetLeft - carsEl.offsetLeft - 8; }   // telefono: la striscia parte dal veicolo scelto
+  // riassunto delle impostazioni sulla riga del sottomenu chiuso
+  const optSum = () => {
+    const t = (id) => { const e = $(id); return e.options[e.selectedIndex].textContent.replace(/ \(.*\)$/, ''); };
+    $('optsum').textContent = `${t('weather')} · polizia ${t('police').toLowerCase()} · traffico ${t('traffic').toLowerCase()} · qualità ${t('quality').toLowerCase()} · ${$('viewdist').value} km`;
+  };
+  if (!$('m-opts').dataset.init) { $('m-opts').dataset.init = '1'; for (const id of ['weather', 'police', 'traffic', 'quality', 'viewdist']) $(id).addEventListener('input', optSum); $('quality').addEventListener('change', () => setTimeout(optSum)); }
+  optSum();
   const sel = $('start');
   sel.innerHTML = '';
   for (const o of startOptions()) { const op = document.createElement('option'); op.value = o.id; op.textContent = o.label; sel.appendChild(op); }
@@ -276,7 +299,7 @@ function renderSlots() {
   const box = $('slots'); box.innerHTML = '';
   for (let n = 1; n <= SLOTS; n++) {
     const s = readSlot(n), d = document.createElement('div');
-    d.className = 'car panel slot' + (n === G.saveSlot ? ' sel' : '');
+    d.className = 'car slot' + (n === G.saveSlot ? ' sel' : '');
     if (s) {
       const car = s.pos && s.pos.car ? CARS.find((c) => c.id === s.pos.car.id) : null;
       const st = s.stats || {}, jobs = (st.deliveries || 0) + (st.chases || 0) + (st.escapes || 0);
@@ -291,7 +314,8 @@ function renderSlots() {
     d.onclick = () => { G.saveSlot = n; try { localStorage.setItem('bds-slot', n); } catch (e) { /* privato */ } renderSlots(); };
     box.appendChild(d);
   }
-  const has = !!readSlot(G.saveSlot);
+  const has = !!readSlot(G.saveSlot), cur = readSlot(G.saveSlot);
+  $('slotsum').textContent = `Partita ${G.saveSlot} · ` + (cur ? `€ ${Math.round(cur.money).toLocaleString('it')}${cur.savedAt ? ' · ' + new Date(cur.savedAt).toLocaleString('it', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}` : 'vuota');
   $('loadgame').disabled = !has;
   $('loadgame').textContent = has ? `📂 Carica partita ${G.saveSlot}` : '📂 Carica partita';
   $('go').textContent = '▶ Nuova partita';

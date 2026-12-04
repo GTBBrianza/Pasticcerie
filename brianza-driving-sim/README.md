@@ -47,7 +47,7 @@ invece che a -1, non conta come mezzo premuto (l'auto partiva da sola); i sensor
 Linux compaiono come un secondo gamepad sono ignorati (inclinando il controller sterzava); la croce
 come asse "hat" e gli assi rumorosi non vengono scelti dalla configurazione guidata.
 
-**Per cambiare i comandi**: menu iniziale o pausa (Esc) → **🎮 Gamepad** → *Configura i comandi*.
+**Per cambiare i comandi**: menu iniziale (**🎮 Comandi** → *Configura gamepad e volante*) o pausa (Esc) → **🎮 Gamepad** → *Configura i comandi*.
 Il gioco chiede un comando alla volta (con più controller collegati, per esempio con DS4Windows, usa quello su cui premi; dopo uno stick aspetta che torni al centro, e per i grilletti registra la posizione di riposo quando li rilasci) (sterzo, acceleratore, freno, cabra, freno a mano, visuale,
 scendi, mappa, clacson, fari, riparti, pausa): si muove lo stick o si preme il tasto voluto, oppure
 si salta. Vanno bene assi, grilletti analogici e tasti. La configurazione si salva nel browser per
@@ -259,7 +259,7 @@ liberty3d, di cui non si usa codice), sui luoghi reali della mappa:
 Dodici modelli 3D di auto reali presi dal progetto open source
 [OSDS – Open Source Driving Simulator](https://github.com/simcruisegame/osds) (Unreal Engine 5,
 codice MIT). I modelli sono di autori di Sketchfab e del simulatore CARLA, tutti sotto licenza
-**CC BY 4.0** (uso libero citando l'autore): i crediti sono nel menu del gioco e in
+**CC BY 4.0** (uso libero citando l'autore): i crediti sono nella pagina di caricamento del gioco e in
 `data/cars/index.json`.
 
 | Nel gioco | Modello 3D (autore) |
@@ -753,6 +753,14 @@ segnaletica, edifici, fisica, navigatore, comportamento di pedoni e traffico) è
   (il DBGT la divide in navate, abside e cappelle) ora hanno tutti lo stesso colore, scelto dal nome,
   invece di un colore a caso per volume. I colori OSM molto scuri (`building:colour`) si schiariscono
   tenendo la tinta: il campanile del Duomo di Monza (#5C4638) in ombra diventava nero, ora è mattone bruno.
+- **Menu iniziale più snello** (dicembre 2026): i crediti (dati OSM, DBGT, modelli delle auto) sono
+  solo nella pagina di caricamento, in fondo, e restano lì mentre il mondo si carica. Il menu tiene in
+  vista solo l'essenziale: il veicolo, diviso in schede (🚗 Auto, 🏍 Moto, ✈ Aerei) con schede compatte
+  e una riga di dati del mezzo scelto, poi partenza, ora del giorno e i pulsanti *Gioca* / *Carica*.
+  Il resto è in sottomenu richiudibili con un riassunto accanto al titolo: **💾 Partite salvate**
+  (ultima partita: soldi e data), **⚙ Impostazioni** (meteo, polizia, traffico, qualità, distanza
+  visiva) e **🎮 Comandi** (tasti, tocco e configurazione di gamepad e volante). Sul telefono i veicoli
+  scorrono in orizzontale in una sola riga.
 - **Piazze storiche: gallerie, portici, monumenti, metro** (novembre 2026), dai dati e quindi
   ovunque ci siano:
   - **portici e sottopassaggi** dal DBGT (`UN_VOL_POR` 03 soffitto di portico, 05 loggia, 04
@@ -943,7 +951,7 @@ gli shapefile. La pipeline riconosce i livelli dai nomi dei campi (`UN_VOL_AV` p
 `CR_EDF_*` / `EDIFC_USO` per i corpi edificati), legge il sistema di riferimento dal `.prj` e
 stampa un riepilogo: comuni coperti, edifici OSM sostituiti, volumi aggiunti. Un
 comune viene sostituito solo se la maggior parte dei suoi edifici OSM trova un volume DBGT, così
-i pacchetti dei comuni vicini non lasciano buchi ai confini. I crediti compaiono nel menu.
+i pacchetti dei comuni vicini non lasciano buchi ai confini. I crediti compaiono nella pagina di caricamento.
 
 I volumi contenuti per oltre l'80% in un volume più alto (porzioni interne) vengono scartati.
 Nel repository sono conservati solo i file ridotti `dbgt/*.dbgt.json.gz` (gli zip originali sono
@@ -1049,7 +1057,7 @@ sull'area del gioco ripassandoli in `tools/dbgt_solo_edifici.py`, che legge anch
 **Licenza:** i DBGT usati dal gioco (province di Milano, Monza e Brianza, Como e Lecco, comune di Cabiate)
 sono pubblicati dal Geoportale della Lombardia con licenza **CC BY 4.0** (verificata nelle schede metadati,
 dicembre 2026). La licenza chiede di citare la fonte, indicare la licenza e dire se i dati sono stati
-modificati: il menu del gioco e la sezione "Licenze dei dati" lo fanno. Per un DBGT nuovo controlla la sua
+modificati: la pagina di caricamento del gioco e la sezione "Licenze dei dati" lo fanno. Per un DBGT nuovo controlla la sua
 scheda metadati: altri prodotti del Geoportale hanno licenze diverse (IODL 2.0, CC BY-NC-ND...).
 
 ## Ampliare la mappa (fase 4)

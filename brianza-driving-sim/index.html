@@ -28,28 +28,59 @@
   #loading .msg { color: var(--muted); font-size: 14px; }
 
   /* menu */
-  #menu { position: fixed; inset: 0; overflow: auto; background: linear-gradient(180deg, rgba(8,12,16,0.92), rgba(8,12,16,0.97)); z-index: 40; padding: 28px 16px 40px; }
-  #menu .wrap { max-width: 1080px; margin: 0 auto; }
-  #menu h1 { margin: 0 0 4px; font-size: 32px; }
-  #menu .sub { color: var(--muted); margin-bottom: 22px; }
-  #menu h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin: 22px 0 10px; }
-  .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-  .car { padding: 14px; cursor: pointer; border: 2px solid transparent; }
-  .car.sel { border-color: var(--accent); }
-  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-  .slot { position: relative; }
-  .slot small { min-height: 0; }
-  .slot .del { position: absolute; top: 8px; right: 8px; padding: 4px 8px; background: transparent; font-size: 14px; }
-  .slot .del:hover { background: #4a2a2a; }
+  /* menu iniziale: snello, a schede; le sezioni meno usate sono sottomenu che si aprono */
+  #menu { position: fixed; inset: 0; overflow: auto; z-index: 40; padding: 34px 16px 48px;
+    background: radial-gradient(ellipse 90% 60% at 50% -10%, rgba(47,140,255,0.22), transparent 70%), radial-gradient(ellipse 70% 50% at 100% 110%, rgba(54,194,117,0.14), transparent 70%), linear-gradient(180deg, rgba(8,12,16,0.93), rgba(8,12,16,0.98)); }
+  #menu .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .mhead { text-align: center; margin-bottom: 6px; }
+  .mhead h1 { margin: 0; font-size: clamp(28px, 5.2vw, 46px); font-weight: 800; letter-spacing: 0.5px; line-height: 1.05; }
+  .mhead h1 span { background: linear-gradient(90deg, #5fb0ff, #3ddc84); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .mhead .sub { color: var(--muted); margin-top: 8px; font-size: 15px; }
+  .invite { color: #3ddc84; font-size: 15px; text-align: center; }
+  .mcard { background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07); border-radius: 16px; padding: 14px; }
+  .mtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .mtitle { font-size: 13px; text-transform: uppercase; letter-spacing: 1.6px; color: var(--muted); font-weight: 600; }
+  .tabs { display: flex; gap: 4px; background: rgba(0,0,0,0.25); padding: 3px; border-radius: 10px; }
+  .tabs button { padding: 6px 12px; font-size: 14px; background: transparent; border-radius: 8px; color: var(--muted); }
+  .tabs button.on { background: #2a3a48; color: var(--text); }
+  .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .car { padding: 10px 12px; cursor: pointer; border: 2px solid transparent; border-radius: 12px; background: rgba(255,255,255,0.045); transition: transform .12s, background .12s; }
+  .car:hover { background: rgba(255,255,255,0.08); transform: translateY(-1px); }
+  .car.sel { border-color: var(--accent); background: rgba(47,140,255,0.13); }
+  .car .sw { width: 28px; height: 5px; border-radius: 3px; margin-bottom: 7px; }
+  .car b { display: block; font-size: 14px; line-height: 1.25; }
+  .car small { color: var(--muted); display: block; margin-top: 3px; font-size: 12px; }
+  .carinfo { margin-top: 10px; font-size: 14px; color: #c9d6df; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: baseline; }
+  .carinfo b { color: var(--text); font-size: 15px; }
+  .carinfo .spec { display: flex; gap: 6px; flex-wrap: wrap; }
+  .carinfo .spec span, .slot .spec span { background: rgba(255,255,255,0.07); border-radius: 6px; padding: 1px 7px; font-size: 12.5px; }
+  .quick { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 12px; align-items: end; }
+  .quick label, .opts label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+  .quick select { width: 100%; }
+  .pickcol { display: flex; flex-direction: column; gap: 4px; }
+  #pickinfo { color: #3ddc84; font-size: 12.5px; }
+  .start-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  button.big { padding: 14px 26px; font-size: 17px; border-radius: 12px; min-width: 210px; }
+  button.primary.big { box-shadow: 0 6px 22px rgba(47,140,255,0.35); }
   button:disabled { opacity: 0.45; cursor: default; }
-  .car .sw { width: 100%; height: 6px; border-radius: 3px; margin-bottom: 10px; }
-  .car b { display: block; font-size: 17px; }
-  .car small { color: var(--muted); display: block; margin: 4px 0 8px; min-height: 34px; }
-  .car .spec { font-size: 13px; color: #c9d6df; display: flex; gap: 10px; flex-wrap: wrap; }
-  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-  .opts label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); }
-  .start-row { display: flex; gap: 12px; margin-top: 26px; align-items: center; flex-wrap: wrap; }
-  .credits { color: #6f808c; font-size: 12px; margin-top: 26px; line-height: 1.6; }
+  details.submenu { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; }
+  details.submenu > summary { list-style: none; cursor: pointer; padding: 13px 16px; display: flex; gap: 12px; align-items: baseline; font-weight: 600; }
+  details.submenu > summary::-webkit-details-marker { display: none; }
+  details.submenu > summary::after { content: '›'; margin-left: auto; color: var(--muted); font-size: 20px; line-height: 1; transition: transform .15s; }
+  details.submenu[open] > summary::after { transform: rotate(90deg); }
+  details.submenu > summary > span { white-space: nowrap; }
+  details.submenu > summary em { min-width: 0; font-style: normal; font-weight: 400; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  details.submenu > :not(summary) { margin: 0 16px 16px; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .slot { position: relative; }
+  .slot .spec { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: #c9d6df; }
+  .slot .del { position: absolute; top: 6px; right: 6px; padding: 3px 7px; background: transparent; font-size: 13px; }
+  .slot .del:hover { background: #4a2a2a; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  #loading .credits { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(880px, calc(100% - 32px)); color: #6f808c; font-size: 11.5px; line-height: 1.55; text-align: center; max-height: 38vh; overflow: auto; }
+  #loading .credits > div + div { margin-top: 4px; }
+  @media (max-width: 640px) { .cars { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; } .car { scroll-snap-align: start; } .quick { grid-template-columns: 1fr 1fr; } .pickcol { grid-column: 1 / -1; } button.big { min-width: 0; flex: 1; } #menu { padding-top: 22px; } }
   .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 18px; font-size: 13px; color: #c9d6df; }
   kbd { background: #26323c; border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 12px; border: 1px solid #3a4955; }
 
@@ -280,40 +311,49 @@
   <h1>BRIANZA DRIVING SIMULATOR</h1>
   <div class="bar"><div id="loadbar"></div></div>
   <div class="msg" id="loadmsg">Caricamento della cartografia reale…</div>
+  <div class="credits" id="credits"><div>Cartografia © OpenStreetMap contributors (ODbL) — strade, edifici, boschi, laghi e confini comunali reali. Altimetria: Terrarium (Mapzen / AWS Open Data, da SRTM/EU-DEM). Limiti di velocità: da OSM quando presenti, altrimenti indicativi secondo il Codice della Strada. Fuoco: tecnica dei Toon Fire Shaders di Emma Prats e particelle sul modello di threejs-vfx (MIT), riscritti. Edifici, alberi, recinzioni e quote di dettaglio: DBGT © Regione Lombardia – Geoportale della Lombardia, licenza <a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>; dati semplificati e rielaborati per il gioco. Auto: modelli OSDS (CC BY 4.0); personaggi, alberi e auto giocattolo: Quaternius e Kenney (CC0); animali: Vuena (CC0); texture: Poly Haven (CC0). Gioco con gli amici: libreria Trystero di Dan Motzenbecker (MIT), aggancio tramite relay Nostr pubblici.</div></div>
 </div>
 
 <div id="menu" class="hidden">
   <div class="wrap">
-    <h1>Brianza Driving Simulator</h1>
-    <div class="sub">Open world sulla rete stradale reale (OpenStreetMap) di Giussano, Meda, Seregno, Mariano Comense, Carate Brianza, Besana, Verano, Arosio, Inverigo, Briosco, Desio, Lissone, Albiate, Veduggio e Renate, fino ai laghi brianzoli, a Como, Lecco e Bellagio.</div>
-    <h2>Partita</h2>
-    <div class="slots" id="slots"></div>
-    <div class="start-row" style="margin-top:12px">
-      <button class="primary" id="loadgame">📂 Carica partita</button>
-      <span style="color:var(--muted);font-size:14px">oppure scegli auto e impostazioni qui sotto e premi <b>▶ Nuova partita</b>. La partita si salva da sola ogni 15 secondi.</span>
-    </div>
-    <h2>1 · Scegli il veicolo <small style="text-transform:none;letter-spacing:0">(per una nuova partita)</small></h2>
-    <div class="cars" id="cars"></div>
-    <h2>2 · Partenza e impostazioni</h2>
-    <div class="opts">
-      <label>Punto di partenza<select id="start"></select></label>
+    <header class="mhead">
+      <h1><span>Brianza</span> Driving Simulator</h1>
+      <div class="sub">Open world sulle strade vere della Brianza, da Milano a Como, Lecco e Bellagio</div>
+    </header>
+    <div id="invite" class="hidden invite"></div>
+    <section class="mcard">
+      <div class="mtop"><div class="mtitle">Veicolo</div><div class="tabs" id="cartabs"></div></div>
+      <div class="cars" id="cars"></div>
+      <div class="carinfo" id="carinfo"></div>
+    </section>
+    <section class="mcard quick">
+      <label>Partenza<select id="start"></select></label>
       <label>Ora del giorno<select id="tod">
         <option value="8.5">Mattina (08:30)</option><option value="12.5" selected>Mezzogiorno (12:30)</option><option value="19.6">Tramonto (19:35)</option><option value="22.5">Notte (22:30)</option></select></label>
-      <label>Meteo<select id="weather"><option value="dynamic" selected>Variabile</option><option value="clear">Sereno</option><option value="cloudy">Nuvoloso</option><option value="rain">Pioggia</option><option value="storm">Temporale</option><option value="fog">Nebbia</option></select></label>
-      <label>Polizia<select id="police"><option value="1" selected>Attiva (inseguimenti)</option><option value="0">Disattivata</option></select></label>
-      <label>Traffico<select id="traffic"><option value="0">Nessuno</option><option value="18">Leggero</option><option value="35" selected>Normale</option><option value="60">Intenso</option></select></label>
-      <label style="display:none">Stile grafico<select id="gstyle"><option value="toon" selected>Cartoon</option><option value="anim">Animazione 3D</option><option value="real">Realistico</option></select></label>
-      <label>Qualità grafica<select id="quality"><option value="low">Bassa (PC datati)</option><option value="mid" selected>Media</option><option value="high">Alta</option><option value="ultra">Ultra (PC da gioco)</option></select></label>
-      <label>Distanza visiva <b id="viewdistv">3 km</b><input type="range" id="viewdist" min="2" max="8" step="0.5" value="3"></label>
-    </div>
+      <div class="pickcol"><button id="pickstart">🗺 Scegli sulla mappa…</button><span id="pickinfo"></span></div>
+    </section>
     <div class="start-row">
-      <button class="primary" id="go">▶ Nuova partita</button>
-      <button id="pickstart">Scegli la partenza sulla mappa…</button>
-      <button id="padbtn">🎮 Gamepad</button>
-      <span id="pickinfo" style="color:var(--muted);font-size:14px"></span>
+      <button class="primary big" id="go">▶ Nuova partita</button>
+      <button class="big" id="loadgame">📂 Carica partita</button>
     </div>
-    <div id="invite" class="hidden" style="margin-top:10px;color:#3ddc84;font-size:15px"></div>
-    <h2>Comandi</h2>
+    <details class="submenu" id="m-slots">
+      <summary><span>💾 Partite salvate</span><em id="slotsum"></em></summary>
+      <div class="slots" id="slots"></div>
+      <p class="hint">Scegli il posto, poi ▶ Nuova partita o 📂 Carica partita. La partita si salva da sola ogni 15 secondi.</p>
+    </details>
+    <details class="submenu" id="m-opts">
+      <summary><span>⚙ Impostazioni</span><em id="optsum"></em></summary>
+      <div class="opts">
+        <label>Meteo<select id="weather"><option value="dynamic" selected>Variabile</option><option value="clear">Sereno</option><option value="cloudy">Nuvoloso</option><option value="rain">Pioggia</option><option value="storm">Temporale</option><option value="fog">Nebbia</option></select></label>
+        <label>Polizia<select id="police"><option value="1" selected>Attiva (inseguimenti)</option><option value="0">Disattivata</option></select></label>
+        <label>Traffico<select id="traffic"><option value="0">Nessuno</option><option value="18">Leggero</option><option value="35" selected>Normale</option><option value="60">Intenso</option></select></label>
+        <label style="display:none">Stile grafico<select id="gstyle"><option value="toon" selected>Cartoon</option><option value="anim">Animazione 3D</option><option value="real">Realistico</option></select></label>
+        <label>Qualità grafica<select id="quality"><option value="low">Bassa (PC datati)</option><option value="mid" selected>Media</option><option value="high">Alta</option><option value="ultra">Ultra (PC da gioco)</option></select></label>
+        <label>Distanza visiva <b id="viewdistv">3 km</b><input type="range" id="viewdist" min="2" max="8" step="0.5" value="3"></label>
+      </div>
+    </details>
+    <details class="submenu" id="m-keys">
+      <summary><span>🎮 Comandi</span><em>tastiera, touch, gamepad e volante</em></summary>
     <div class="keys k-touch">
       <div>👈 <b>Metà sinistra</b>: levetta (sterzo, a piedi cammina, in aereo inclina e cabra)</div>
       <div>👉 <b>Trascina a destra</b>: gira la telecamera (con l'arma: mira)</div>
@@ -335,7 +375,8 @@
       <div>✈ Aereo: <kbd>W</kbd><kbd>S</kbd> manetta · <kbd>↑</kbd><kbd>↓</kbd> cabra/picchia · <kbd>A</kbd><kbd>D</kbd> vira</div>
       <div>🎮 Gamepad: stick sinistro sterzo, RT/LT gas/freno, A freno a mano, B scendi, Y visuale, Start pausa — configurabile</div><div>Volante: configurabile in pausa</div>
     </div>
-    <div class="credits">Cartografia © OpenStreetMap contributors (ODbL) — strade, edifici, boschi, laghi e confini comunali reali. Altimetria: Terrarium (Mapzen / AWS Open Data, da SRTM/EU-DEM). Limiti di velocità: da OSM quando presenti, altrimenti indicativi secondo il Codice della Strada. Fuoco: tecnica dei Toon Fire Shaders di Emma Prats e particelle sul modello di threejs-vfx (MIT), riscritti. Edifici, alberi, recinzioni e quote di dettaglio: DBGT © Regione Lombardia – Geoportale della Lombardia, licenza <a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>; dati semplificati e rielaborati per il gioco. Auto: modelli OSDS (CC BY 4.0); personaggi, alberi e auto giocattolo: Quaternius e Kenney (CC0); animali: Vuena (CC0); texture: Poly Haven (CC0). Gioco con gli amici: libreria Trystero di Dan Motzenbecker (MIT), aggancio tramite relay Nostr pubblici.</div>
+      <div class="start-row"><button id="padbtn">🎮 Configura gamepad e volante</button></div>
+    </details>
   </div>
 </div>
 
