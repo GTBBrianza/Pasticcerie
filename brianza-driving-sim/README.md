@@ -1,4 +1,6 @@
-# Brianza Driving Simulator — Real World Open World
+# GTB Brianza — Real World Open World
+
+*(Il gioco si chiamava "Brianza Driving Simulator"; da dicembre 2026 si chiama **GTB Brianza**. Cartelle e nomi interni, come `brianza-driving-sim` e `window.BDS`, restano gli stessi.)*
 
 Simulatore di guida open world nel browser, ambientato nella **Brianza reale**:
 strade, incroci, rotatorie, sensi unici, ponti, edifici, boschi, laghi e confini
