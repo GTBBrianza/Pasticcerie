@@ -761,6 +761,32 @@ segnaletica, edifici, fisica, navigatore, comportamento di pedoni e traffico) è
   dell'F-150) aveva le ruote rotte come la sua versione del traffico (gomma a pezzi, un frammento fuori
   centro sulle posteriori che girava con la ruota): anche lui ora usa le ruote del Grand Cherokee
   riscalate al suo raggio (`borrowWheels` in `src/realcars.js`).
+- **Gallerie sotto le strade** (dicembre 2026): molte gallerie e sottopassi passano sotto vie,
+  binari o altre strade, ma il profilo calcolato dalla pipeline teneva conto solo del terreno: in
+  città il tubo restava poco sotto la superficie (o più in alto della strada che lo scavalca) e il
+  guscio spuntava in mezzo agli incroci. `tools/fix-tunnels.mjs` (ultimo passo della pipeline, sulle
+  tessere `data/ground`) trova ogni incrocio fra una galleria e ciò che le passa sopra (strade e
+  binari, a meno di 2 m di distanza in pianta) e abbassa la galleria finché sotto la strada sopra
+  restano 7,2 m (5,6 m nei sottopassi corti, sotto i 120 m, che hanno la volta bassa da 4,5 m, flag
+  `LOW`). L'abbassamento si raccorda con una pendenza massima del 10% lungo la galleria e lungo le
+  rampe che la continuano fuori dagli imbocchi (fino a 200 m, solo la stessa strada), senza toccare
+  incroci e ponti; dove una rampa scende sotto il terreno diventa una trincea (flag `CUT`) con i muri
+  di sostegno, il fondo e un cordolo in cima, e il terreno lì sopra si apre (colore riservato). Le
+  vecchie aperture del terreno sopra le gallerie spostate si richiudono con il colore vicino.
+  Risultato: 2209 incroci in conflitto, 499 gallerie abbassate (fino a 9,7 m) e 817 rampe
+  d'accesso abbassate, di cui 752 in trincea. Restano 316 incroci con meno spazio del minimo,
+  quasi tutti sottopassi ferroviari urbani con un incrocio a 15-40 m dall'imbocco (non c'è spazio per
+  scendere al 10%): lì si potrebbe alzare la ferrovia su un rilevato invece di abbassare la strada.
+- **Muretti, muri e siepi continui** (dicembre 2026): ogni muro era fatto di blocchi da 6-8 m messi
+  in fila: sui pendii salivano a gradini, nelle curve restavano fessure da una parte e sovrapposizioni
+  dall'altra, e ogni blocco aveva le sue teste. Ora muri di cinta, muri di sostegno, siepi e i muretti
+  sotto le cancellate sono un unico nastro lungo tutta la spezzata (`sweepPath` e `wallStrip` in
+  `src/geo.js`): vertici in comune, spigoli a mitra nelle curve, cima che segue il terreno senza
+  scalini, piede che scende fino al terreno su entrambi i lati, teste solo alle due estremità (nessuna
+  se il muro si chiude ad anello). I pezzi dello stesso tipo che si toccano (o restano a meno di 80 cm)
+  vengono uniti in un pezzo solo (`joinPolylines`), raccordando le altezze diverse. Anche i guardrail
+  delle superstrade sono scostati lungo la direzione a mitra dei bordi, come la carreggiata: nelle
+  curve i tratti di due segmenti vicini finiscono nello stesso punto.
 - **Menu iniziale più snello** (dicembre 2026): i crediti (dati OSM, DBGT, modelli delle auto) sono
   solo nella pagina di caricamento, in fondo, e restano lì mentre il mondo si carica. Il menu tiene in
   vista solo l'essenziale: il veicolo, diviso in schede (🚗 Auto, 🏍 Moto, ✈ Aerei) con schede compatte
