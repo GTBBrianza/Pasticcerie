@@ -755,6 +755,12 @@ segnaletica, edifici, fisica, navigatore, comportamento di pedoni e traffico) è
   (il DBGT la divide in navate, abside e cappelle) ora hanno tutti lo stesso colore, scelto dal nome,
   invece di un colore a caso per volume. I colori OSM molto scuri (`building:colour`) si schiariscono
   tenendo la tinta: il campanile del Duomo di Monza (#5C4638) in ombra diventava nero, ora è mattone bruno.
+- **Stelle e ruote del pick-up** (dicembre 2026): le stelle del cielo notturno stanno su una sfera di
+  1,2 km e in volo si vedevano davanti alle montagne più lontane; ora si disegnano sul piano lontano
+  della telecamera e qualunque rilievo o palazzo le copre. Il Pick-up del giocatore (modello completo
+  dell'F-150) aveva le ruote rotte come la sua versione del traffico (gomma a pezzi, un frammento fuori
+  centro sulle posteriori che girava con la ruota): anche lui ora usa le ruote del Grand Cherokee
+  riscalate al suo raggio (`borrowWheels` in `src/realcars.js`).
 - **Menu iniziale più snello** (dicembre 2026): i crediti (dati OSM, DBGT, modelli delle auto) sono
   solo nella pagina di caricamento, in fondo, e restano lì mentre il mondo si carica. Il menu tiene in
   vista solo l'essenziale: il veicolo, diviso in schede (🚗 Auto, 🏍 Moto, ✈ Aerei) con schede compatte
