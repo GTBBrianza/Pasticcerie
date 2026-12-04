@@ -117,6 +117,11 @@
   #xhair b { position: absolute; width: 2px; height: 2px; left: -1px; top: -1px; background: #fff; }
   #hitmark { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%,-50%) rotate(45deg); pointer-events: none;
     background: linear-gradient(#fff,#fff) center/2px 100% no-repeat, linear-gradient(#fff,#fff) center/100% 2px no-repeat; -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px); mask: radial-gradient(circle, transparent 5px, #000 6px); }
+  #hitmark.head { background: linear-gradient(#ff4a3a,#ff4a3a) center/2px 100% no-repeat, linear-gradient(#ff4a3a,#ff4a3a) center/100% 2px no-repeat; }
+  #hitmark.kill { width: 34px; height: 34px; background: linear-gradient(#ff3a2a,#ff3a2a) center/3px 100% no-repeat, linear-gradient(#ff3a2a,#ff3a2a) center/100% 3px no-repeat;
+    -webkit-mask: radial-gradient(circle, transparent 7px, #000 8px); mask: radial-gradient(circle, transparent 7px, #000 8px); filter: drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+  #hitmark.pop { animation: hmpop .13s ease-out; }
+  @keyframes hmpop { from { transform: translate(-50%,-50%) rotate(45deg) scale(1.45); } to { transform: translate(-50%,-50%) rotate(45deg) scale(1); } }
   #ammo { position: absolute; right: 22px; bottom: 150px; padding: 8px 14px; text-align: right; min-width: 150px; }
   #ammo b { display: block; font-size: 13px; opacity: .8; font-weight: 600; }
   #ammo span { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }

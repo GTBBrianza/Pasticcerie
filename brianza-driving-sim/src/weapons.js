@@ -85,7 +85,7 @@ export class Weapons {
     this.cur = 0; this.drawn = false;
     this.aimYaw = 0; this.aimPitch = 0; this.ads = 0; this.adsWant = false; this.fireHeld = false; this.firePressed = false;
     this.fireCd = 0; this.reload = null; this.autoReload = 0; this.bloom = 0; this.burstN = 0; this.lastShotAt = -9; this.recPend = 0; this.recArm = false;
-    this.kick = 0; this.fovK = 0; this.flashT = 0; this.hitT = 0; this.pumpT = 0; this.drawT = 0;
+    this.kick = 0; this.fovK = 0; this.flashT = 0; this.markUntil = 0; this.markK = 0; this.pumpT = 0; this.drawT = 0;
     this.camOff = new THREE.Vector3(); this.camInit = true;
     const scene = G.scene;
     // arma in mano
@@ -338,7 +338,7 @@ export class Weapons {
     const muzzle = m.userData.muzzle.clone().applyMatrix4(m.matrixWorld);
     const start = this.camDist * 0.95;
     const pellets = d.pellets || 1;
-    let hitAny = false;
+    let hitAny = false, mark = 0;   // segnale: 1 colpo, 2 alla testa, 3 steso
     const ped = [], cops = [];
     for (let i = 0; i < pellets; i++) {
       const dir = coneDir(aim, d.pellets ? lerp(d.spread[0], d.spread[1], ads) : spread);
@@ -349,7 +349,8 @@ export class Weapons {
       if (!h) continue;
       const dist = h.t;
       const dmg = lerp(d.dmg[0], d.dmg[1], clamp((dist - d.range[0]) / (d.range[1] - d.range[0]), 0, 1)) * (h.head ? d.head : 1);
-      hitAny = this.impact(h, dir, dmg) || hitAny;
+      const r = this.impact(h, dir, dmg);
+      if (r) { hitAny = true; mark = Math.max(mark, r === 'kill' ? 3 : h.head ? 2 : 1); }
       if (h.kind === 'ped') ped.push(h.obj);
       if (h.kind === 'cop' || h.kind === 'officer') cops.push(h.obj);
     }
@@ -377,7 +378,7 @@ export class Weapons {
     for (let k = 0; k < 3; k++) this.emit(this.parts[1], muzzle.x, muzzle.y, muzzle.z, aim.x * rand(0.4, 1.2), rand(0.1, 0.4), aim.z * rand(0.4, 1.2), 0.65, 0.64, 0.62, rand(0.5, 0.9));
     if (G.audio && G.audio.gunShot) G.audio.gunShot(d.sound);
     if (G.fauna) { const sp = G.foot.on ? G.foot : G.vehicle; G.fauna.alarm(sp.x, sp.z, 45); }   // gli spari spaventano gli animali
-    if (hitAny) { this.hitT = 0.12; G.audio && G.audio.gunMech && G.audio.gunMech('hit'); }
+    if (hitAny) this.marker(mark);
     // reazioni: la gente scappa, la polizia sente gli spari
     if (G.peds && G.peds.panic) G.peds.panic(f.x, f.z, d.id === 'pistol' ? 45 : 60);
     if (G.police) {
@@ -453,18 +454,32 @@ export class Weapons {
     return best;
   }
 
-  // effetti e conseguenze di un colpo; true se ha preso qualcuno o qualcosa che conta (segnale di colpo)
+  // segnale di colpo al centro del mirino (idea da mohsenheydari/three-fps, MIT; riscritta): bianco
+  // per un colpo, rosso per la testa, croce grande e rossa per chi cade; ognuno col suo suono.
+  // Anche da src/multi.js quando un amico colpito conferma di essere stato steso
+  marker(kind = 1) {
+    const now = performance.now() / 1000;
+    if (kind < (this.markK || 0) && now < this.markUntil) return;      // non si declassa un segnale piu' forte
+    this.markK = kind; this.markUntil = now + (kind === 3 ? 0.42 : kind === 2 ? 0.2 : 0.13); this.markNew = true;
+    const A = this.G.audio;
+    if (A && A.gunMech) A.gunMech(kind === 3 ? 'kill' : kind === 2 ? 'head' : 'hit');
+  }
+
+  // effetti e conseguenze di un colpo: falso se non conta (muro, terreno), 'kill' se abbatte qualcuno,
+  // vero altrimenti (segnale di colpo)
   impact(h, dir, dmg) {
     const G = this.G, p = h.p, S = this.parts[0], D = this.parts[1];
     if (h.kind === 'officer') {
       for (let k = 0; k < 8; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.5, 2) + rand(-0.6, 0.6), rand(-0.2, 1.2), dir.z * rand(0.5, 2) + rand(-0.6, 0.6), 0.45, 0.02, 0.02, rand(0.3, 0.6));
+      const was = h.obj.alive;
       if (G.copFire) G.copFire.hitOfficer(h.obj, dmg * (h.head ? 1.6 : 1));
-      return true;
+      return was && !h.obj.alive ? 'kill' : true;
     }
     if (h.kind === 'animal') {
       for (let k = 0; k < 6; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.3, 1.2) + rand(-0.4, 0.4), rand(0, 0.9), dir.z * rand(0.3, 1.2) + rand(-0.4, 0.4), 0.3, 0.015, 0.015, rand(0.25, 0.45));
+      const was = h.obj.alive;
       if (G.fauna) G.fauna.hit(h.obj, dir);
-      return true;
+      return was && !h.obj.alive ? 'kill' : true;
     }
     // amici: il danno lo applica chi viene colpito (src/multi.js); a bordo i colpi fanno meno male
     if (h.kind === 'friend' || h.kind === 'friendCar') {
@@ -476,8 +491,9 @@ export class Weapons {
     }
     if (h.kind === 'ped') {
       for (let k = 0; k < 8; k++) this.emit(D, p.x, p.y, p.z, dir.x * rand(0.5, 2) + rand(-0.6, 0.6), rand(-0.2, 1.2), dir.z * rand(0.5, 2) + rand(-0.6, 0.6), 0.45, 0.02, 0.02, rand(0.3, 0.6));
+      const was = !h.obj.dead;
       if (G.peds && G.peds.shoot) G.peds.shoot(h.obj, dir.x, dir.z, dmg, h.head);
-      return true;
+      return was && h.obj.dead ? 'kill' : true;
     }
     if (h.kind === 'car' || h.kind === 'parked' || h.kind === 'cop') {
       for (let k = 0; k < 7; k++) this.emit(S, p.x, p.y, p.z, -dir.x * rand(1, 4) + rand(-2, 2), rand(0.5, 3.5), -dir.z * rand(1, 4) + rand(-2, 2), 1, 0.75, 0.35, rand(0.15, 0.35));
@@ -624,7 +640,14 @@ export class Weapons {
     E.x.style.setProperty('--gap', px + 'px');
     const w = this.w, r = this.reload;
     E.a.innerHTML = `<b>${d.name}</b><span>${r ? 'ricarica…' : `${w.mag} <small>/ ${w.reserve}</small>`}</span>`;
-    if (this.hitT > 0) { this.hitT -= 1 / 60; E.hm.classList.remove('hidden'); } else E.hm.classList.add('hidden');
+    const mk = performance.now() / 1000 < (this.markUntil || 0);
+    E.hm.classList.toggle('hidden', !mk);
+    if (mk && this.markNew) {
+      // ogni colpo fa ripartire il piccolo "scatto" del segnale
+      this.markNew = false;
+      E.hm.className = this.markK === 3 ? 'kill' : this.markK === 2 ? 'head' : '';
+      void E.hm.offsetWidth; E.hm.classList.add('pop');
+    }
   }
 }
 

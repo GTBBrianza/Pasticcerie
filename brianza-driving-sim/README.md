@@ -319,6 +319,15 @@ A piedi si gioca con il manichino della **Universal Animation Library** di
 
 - **Locomozione** miscelata sulla velocità vera: fermo, camminata, corsa e scatto, accelerate o
   rallentate perché i piedi non scivolino; salto in tre tempi (stacco, volo, atterraggio).
+- **Movimento** (idee da [ecctrl](https://github.com/pmndrs/ecctrl),
+  [three-player-controller](https://github.com/hh-hang/three-player-controller) e
+  [Kinema](https://github.com/2600th/Kinema), tutti MIT; riscritte, `updateFoot` in `src/main.js`):
+  - salto "perdonato": premuto fino a 0,18 s prima di toccare terra parte all'atterraggio (*buffer*);
+    per 0,12 s dopo essere scesi da un bordo si può ancora saltare (*coyote time*);
+  - in aria lo slancio è un vettore che si conserva: girarsi non piega la traiettoria, avanti la
+    orienta un poco senza frenare, indietro frena; contro un muro si scivola lungo invece di fermarsi;
+  - gradini e marciapiedi: i piedi salgono subito, il personaggio disegnato sale o scende in un
+    attimo invece di scattare.
 - **Con l'arma**: le gambe camminano e corrono, busto e braccia tengono la mira e si inclinano in su
   e in giù con lei (pose di mira di Quaternius), con le animazioni di sparo e di ricarica sopra;
   l'arma segue la mano destra.
@@ -396,6 +405,10 @@ musiche, animazioni e suoni non sono usati):
   case), rumori di caricatore, cartucce e pompa.
 - **Conseguenze**: chi è vicino scappa; gli spari si sentono lontano (la polizia arriva se una
   volante è entro ~125 m), colpire una persona o una volante fa salire subito le stelle.
+
+- **Segnale di colpo** al centro del mirino (idea da [three-fps](https://github.com/mohsenheydari/three-fps),
+  MIT; riscritta): bianco per un colpo, rosso per la testa, croce grande e rossa per chi cade
+  (agenti, pedoni, animali, amici); ognuno con il suo suono e un piccolo scatto.
 
 ## Facciate con dettaglio fotografico
 
@@ -1198,6 +1211,13 @@ Giro libero insieme, gratis, senza server e senza account. Nuovo modulo `src/mul
     - l'auto parcheggiata vuota prende solo i colpi;
   - chi finisce la salute riparte dall'ospedale piu' vicino, come con la polizia, ma senza perdere soldi e
     senza toccare le stelle; per 5 secondi dopo non puo' essere colpito;
+  - compensazione del ritardo: chi spara vede l'amico com'era un attimo fa (interpolazione più rete)
+    e il colpo vale su quella vista, come negli sparatutto online. Chi viene colpito però controlla
+    (idea dei server di Valve, "Lag Compensation", riscritta):
+    - niente colpi su una vista più vecchia di 0,6 s (non si viene colpiti molto dopo essere spariti
+      dietro un angolo);
+    - niente colpi su un punto dove nell'ultimo secondo e mezzo non si è mai stati (l'altro, senza
+      pacchetti, aveva proseguito il movimento a indovinare);
   - in chat compare "💥 Marco ha steso Luca"; nel pannello (O) ci sono i conti di chi ha steso chi;
   - senza un server centrale, chi modifica il codice del gioco potrebbe barare: e' un gioco tra amici.
 - **Cosa resta di ciascuno**: traffico, pedoni, polizia, missioni, soldi, ora e meteo.

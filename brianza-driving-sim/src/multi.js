@@ -32,6 +32,12 @@ import { StylePlayer } from './people3d.js';
 
 const APP_ID = 'brianza-driving-sim/pasticcerie/amici-v1';
 const SEND_HZ = 15, DELAY = 0.12, MAX_EXTRA = 0.35, MAX_USERS = 8;
+// colpi tra amici: decide chi spara, su quello che vede (l'amico com'era DELAY s fa piu' il ritardo
+// di rete: e' gia' la "compensazione del ritardo" degli sparatutto). Chi viene colpito pero'
+// controlla: niente colpi su una vista piu' vecchia di REWIND s (sparato dopo essere gia' sparito
+// dietro l'angolo) ne' su un punto dove non e' mai stato (l'altro ha tirato a indovinare oltre
+// l'ultimo pacchetto). Idea dei server di gioco (Valve, "Lag Compensation"), riscritta
+const REWIND = 0.6, HIST = 1.5;
 const COLORS = ['#3ddc84', '#ffb020', '#4fc3ff', '#ff5ca8', '#c38bff', '#ffe14d', '#ff7a45', '#8bf0d0'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';       // niente 0/O, 1/I: si dettano a voce
 
@@ -289,6 +295,10 @@ export class Multi {
       if (pj !== this.lastProf || this.profT <= 0) { this.lastProf = pj; this.profT = 5; this.sendProfile(); }
     }
     const now = this.now();
+    // dove sono stato nell'ultimo secondo e mezzo (per controllare i colpi degli amici)
+    const me = G.foot.on ? G.foot : G.vehicle, hs = this.hist || (this.hist = []);
+    hs.push(now, me.x, me.z);
+    while (hs.length > 3 && hs[0] < now - HIST) hs.splice(0, 3);
     // i miei passeggeri scendono se cambio veicolo (o se il nuovo non ha posti)
     if (this.pax.some(Boolean) && G.vehicle !== this.paxVeh) {
       for (const id of this.pax) if (id) this.net.send('r', { op: 'kick' }, id);
@@ -298,7 +308,8 @@ export class Multi {
     // teletrasporti e cambi di partita (mappa, nuova partita, "Raggiungi"): il passaggio finisce
     if (this.ride && !G.foot.on) this.endRide();
     for (const P of this.peers.values()) {
-      const s = P.off === null ? null : this.sample(P, now - P.off - DELAY);
+      P.st = P.off === null ? 0 : now - P.off - DELAY;              // il suo orologio: quando l'ho visto cosi'
+      const s = P.off === null ? null : this.sample(P, P.st);
       const stale = !P.buf.length || now - P.off - P.buf[P.buf.length - 1][0] > 6;
       P.vis = !!s && !stale;
       if (P.model) P.model.root.visible = P.vis;
@@ -498,17 +509,33 @@ export class Multi {
     if (!this.net || !(dmg > 0)) return;
     const ids = foot ? [P.id] : (P.foot ? [] : [P.id]).concat((P.pax || []).filter((q) => q && this.peers.has(q)));
     const r = (q) => Math.round(q * 100) / 100;
-    for (const id of ids) this.net.send('h', { dmg: r(dmg), dx: r(dir.x), dz: r(dir.z) }, id);
+    // con la vista che avevo: l'istante (orologio dell'amico) e il punto dove l'ho preso
+    const m = { dmg: r(dmg), dx: r(dir.x), dz: r(dir.z), t: Math.round(P.st * 1000) / 1000, x: r(foot ? P.px : P.x), z: r(foot ? P.pz : P.z) };
+    for (const id of ids) this.net.send('h', m, id);
   }
   onHit(id, d) {
     const G = this.G, C = G.copFire, P = this.peers.get(id);
     if (!d || typeof d !== 'object' || !P || !C || !G.started || C.pending || this.now() < this.safeT) return;
     const dmg = Math.max(0, Math.min(40, +d.dmg || 0));
     if (!dmg) return;
+    if (!this.fair(d, id)) return;
     const dx = Math.max(-1, Math.min(1, +d.dx || 0)), dz = Math.max(-1, Math.min(1, +d.dz || 0));
     const f = G.foot, me = f.on ? f : G.vehicle;
     this.lastBy = id;
     C.hurtPlayer(dmg, new THREE.Vector3(dx, 0, dz), new THREE.Vector3(me.x, me.y + 1.2, me.z), P.name);
+  }
+  // il colpo e' giusto? Vista non troppo vecchia, e io in quel momento ero davvero li' (a bordo di
+  // un amico conta solo il tempo: la mia posizione la decide la sua auto)
+  fair(d, id) {
+    if (typeof d.t !== 'number') return true;                       // versione vecchia del gioco
+    const now = this.now(), age = now - d.t;
+    if (!(age < REWIND && age > -0.25)) { this.lateHits = (this.lateHits || 0) + 1; return false; }
+    if (this.ride || typeof d.x !== 'number' || typeof d.z !== 'number') return true;
+    const hs = this.hist || [], v = this.G.vehicle, car = !this.G.foot.on;
+    const tol = (car ? 2.5 + Math.abs(v.u || 0) * 0.12 : 1.6);
+    for (let i = 0; i < hs.length; i += 3) if (Math.abs(hs[i] - d.t) < 0.12 && Math.hypot(hs[i + 1] - d.x, hs[i + 2] - d.z) < tol) return true;
+    this.wrongHits = (this.wrongHits || 0) + 1;
+    return !hs.length;
   }
   // io steso da un amico (da src/copfire.js): lo si dice a tutti e per qualche secondo dopo la
   // ripartenza non si viene colpiti
@@ -529,7 +556,7 @@ export class Multi {
     this.kills.set(key, (this.kills.get(key) || 0) + 1);
     const sn = mine ? 'Tu' : shooter ? shooter.name : 'Qualcuno', vn = victim ? victim.name : 'te';
     this.chatLine('💥', victim ? sn + (mine ? ' hai steso ' : ' ha steso ') + vn : sn + ' ti ha steso', mine ? '#ffffff' : shooter ? shooter.color : '#ffffff');
-    if (mine && victim) this.say('💥 Hai steso ' + victim.name + '!');
+    if (mine && victim) { this.say('💥 Hai steso ' + victim.name + '!'); if (this.G.weapons) this.G.weapons.marker(3); }
     this.refresh();
   }
 

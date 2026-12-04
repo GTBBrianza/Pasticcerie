@@ -159,10 +159,10 @@ export class EngineAudio {
   gunMech(kind) {
     if (!this.ctx || this.muted) return;
     const C = this.ctx, t = C.currentTime;
-    const clicks = { draw: [[0, 1800, 0.12], [0.08, 1200, 0.1]], mag: [[0, 900, 0.2], [0.05, 2200, 0.15]], reload: [[0, 1400, 0.12]], shell: [[0, 1600, 0.12], [0.04, 700, 0.1]], pump: [[0, 600, 0.25], [0.14, 900, 0.25]], empty: [[0, 3200, 0.1]], hit: [[0, 4200, 0.07]] }[kind] || [[0, 1500, 0.1]];
+    const clicks = { draw: [[0, 1800, 0.12], [0.08, 1200, 0.1]], mag: [[0, 900, 0.2], [0.05, 2200, 0.15]], reload: [[0, 1400, 0.12]], shell: [[0, 1600, 0.12], [0.04, 700, 0.1]], pump: [[0, 600, 0.25], [0.14, 900, 0.25]], empty: [[0, 3200, 0.1]], hit: [[0, 4200, 0.07]], head: [[0, 5200, 0.08], [0.045, 6400, 0.06]], kill: [[0, 2600, 0.11], [0.06, 3900, 0.09], [0.12, 5200, 0.07]] }[kind] || [[0, 1500, 0.1]];
     for (const [dly, f, g0] of clicks) {
-      const o = C.createOscillator(), g = C.createGain(); o.type = kind === 'hit' ? 'sine' : 'square'; o.frequency.value = f;
-      g.gain.setValueAtTime(g0, t + dly); g.gain.exponentialRampToValueAtTime(0.0005, t + dly + (kind === 'hit' ? 0.06 : 0.03));
+      const o = C.createOscillator(), g = C.createGain(); const tink = kind === 'hit' || kind === 'head' || kind === 'kill'; o.type = tink ? 'sine' : 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(g0, t + dly); g.gain.exponentialRampToValueAtTime(0.0005, t + dly + (tink ? 0.06 : 0.03));
       o.connect(g); g.connect(C.destination); o.start(t + dly); o.stop(t + dly + 0.08);
     }
   }
