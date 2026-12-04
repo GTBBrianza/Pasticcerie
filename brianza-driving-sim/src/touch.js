@@ -28,12 +28,14 @@ const BTN = {
   reload: ['🔄', 'tap', 'b-reset'],
   pgas: ['▲<small>MOTORE</small>', 'hold', 'b-gas'],
   pbrake: ['▼<small>MOTORE</small>', 'hold', 'b-brake'],
+  rocket: ['🚀<small>RAZZI</small>', 'hold', 'b-hand'],
 };
 const MODES = {
   car: ['gas', 'brake', 'handbrake', 'exit', 'horn', 'reset'],
   foot: ['sprint', 'jump', 'enter', 'weapon'],
   armed: ['fire', 'jump', 'aim', 'weapon', 'reload', 'enter'],
   plane: ['pgas', 'pbrake', 'exit', 'reset'],
+  jet: ['pgas', 'pbrake', 'rocket', 'exit', 'reset'],
 };
 const TOP = [['pause', '⏸'], ['map', '🗺'], ['jobs', '📱'], ['camera', '🎥'], ['near', '🛒 Entra']];
 const R = 58;            // raggio della levetta (px)
@@ -124,7 +126,7 @@ export class TouchControls {
   // pulsanti giusti per quello che si sta facendo
   layout() {
     const G = this.G, f = G.foot, v = G.vehicle;
-    const mode = f && f.on ? (G.weapons && G.weapons.drawn ? 'armed' : 'foot') : v && v.isPlane ? 'plane' : 'car';
+    const mode = f && f.on ? (G.weapons && G.weapons.drawn ? 'armed' : 'foot') : v && v.isPlane ? (v.spec && v.spec.jet ? 'jet' : 'plane') : 'car';
     if (mode !== this.mode) {
       this.mode = mode; this.held.clear(); if (mode !== 'armed') this.aimOn = false;
       this.btnsEl.innerHTML = '';
@@ -147,9 +149,9 @@ export class TouchControls {
     const s = this.stick, h = this.held, m = this.mode;
     const sx = s ? s.x : 0, sy = s ? s.y : 0;
     const curve = (a) => Math.sign(a) * Math.min(1, Math.pow(Math.abs(a), 1.4) * 1.08);
-    if (m === 'car' || m === 'plane') {
+    if (m === 'car' || m === 'plane' || m === 'jet') {
       if (Math.abs(sx) > 0.05) out.steer = -curve(sx);
-      if (m === 'plane') { if (Math.abs(sy) > 0.08) out.padPitch = sy; if (h.has('pgas')) out.padThr = 1; if (h.has('pbrake')) out.padBrk = 1; }
+      if (m === 'plane' || m === 'jet') { if (Math.abs(sy) > 0.08) out.padPitch = sy; if (h.has('pgas')) out.padThr = 1; if (h.has('pbrake')) out.padBrk = 1; if (h.has('rocket')) out.jump = true; }
       else {
         if (h.has('gas')) out.throttle = 1;
         if (h.has('brake')) out.brake = 1;

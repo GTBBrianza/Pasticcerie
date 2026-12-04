@@ -77,6 +77,22 @@ stessa distanza anche a 900 km/h. In volo la minimappa usa la rete stradale comp
 tessere già caricate) e si allarga con velocità e quota (col caccia ~2 km attorno); il mondo si
 carica davanti all'aereo, fino a 1,2 km più avanti della posizione.
 
+**Razzi** (`src/rockets.js`):
+- **Come si sparano**: in volo con Spazio, A/croce sul gamepad o il tasto 🚀 sullo schermo touch.
+  A terra lo Spazio resta il freno.
+- **Lanciarazzi**: due sotto le ali, si alternano.
+- **Munizioni**: 16 razzi, se ne ricarica uno ogni 2,5 s; quelli rimasti sono accanto alla manetta.
+- **Mirino**: un cerchio con il punto rosso mostra dove punta il muso (600 m avanti); diventa rosso
+  quando i razzi sono finiti.
+- **Volo**: il razzo parte con la velocità dell'aereo più 230 m/s, cala appena e lascia una scia di
+  fumo. Dopo 5 s (circa 1,5-2 km) si spegne in aria.
+- **Bersagli**: il percorso si controlla con lo stesso raggio delle armi a piedi (persone, animali,
+  veicoli, edifici, alberi, terreno); sull'acqua scoppia alla superficie.
+- **Scoppio**: l'esplosione delle auto (`blast` in `src/fire.js`), più grande. Danni entro 9 m a
+  pedoni, agenti, animali, auto, volanti e amici; il veicolo colpito in pieno prende fuoco; a terra
+  resta una macchia bruciata.
+- **Polizia**: sente i colpi come gli spari a piedi.
+
 ### Aereo da turismo
 
 L'ultima scelta del menu è un piccolo monomotore ad ala alta (modello originale, non riproduce un

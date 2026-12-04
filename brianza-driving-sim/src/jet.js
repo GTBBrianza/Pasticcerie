@@ -63,6 +63,15 @@ export function buildJetModel(spec, opts = {}) {
   }
   // ala a delta, con la punta arancione
   const yw = gearY + 0.75;
+  // lanciarazzi sotto le ali (src/rockets.js): un tubo per lato con la bocca rossa davanti
+  const podMat = new THREE.MeshPhongMaterial({ color: 0x4a5056, shininess: 50, specular: 0x555555 });
+  const pod = new THREE.CylinderGeometry(0.24, 0.24, 2.2, 10); pod.rotateX(Math.PI / 2);
+  const podCap = new THREE.CylinderGeometry(0.25, 0.25, 0.12, 10); podCap.rotateX(Math.PI / 2);
+  for (const sx of [1, -1]) {
+    add(pod, podMat, sx * 2.6, yw - 0.42, -1.2);
+    add(podCap, stripe, sx * 2.6, yw - 0.42, -0.08);
+    add(new THREE.BoxGeometry(0.06, 0.3, 1.2), darkPaint, sx * 2.6, yw - 0.2, -1.3);
+  }
   for (const sx of [1, -1]) {
     add(prism([[sx * 0.9, 2.2], [sx * 4.7, -3.2], [sx * 4.7, -4.4], [sx * 0.9, -5.0]], yw - 0.08, yw + 0.08), paint, 0, 0, 0);
     add(prism([[sx * 4.25, -2.75], [sx * 4.72, -3.2], [sx * 4.72, -4.4], [sx * 4.25, -4.45]], yw - 0.09, yw + 0.09), stripe, 0, 0, 0);

@@ -188,15 +188,8 @@ export class FireFX {
   }
 
   explode(f) {
-    const G = this.G, [x, y, z] = this.posOf(f), t = this.t;
+    const G = this.G, [x, y, z] = this.posOf(f);
     f.boomed = true; f.end = f.t + 35;
-    for (let k = 0; k < 70; k++) { const a = Math.random() * 6.283, e = Math.random() * 1.2, s = rnd(4, 11); this.smoke.emit(t, x, y + 0.9, z, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s * 0.8 + 1, Math.sin(a) * Math.cos(e) * s, rnd(0.45, 0.9), rnd(1.2, 2.6), 2); }
-    for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283; this.sparks.emit(t, x, y + 1, z, Math.cos(a) * rnd(3, 9), rnd(4, 12), Math.sin(a) * rnd(3, 9), rnd(0.8, 1.8), rnd(0.12, 0.25), 0); }
-    for (let k = 0; k < 34; k++) { const a = Math.random() * 6.283; this.smoke.emit(t + rnd(0, 0.4), x + rnd(-1, 1), y + 1, z + rnd(-1, 1), Math.cos(a) * rnd(1, 3.5), rnd(1.5, 4), Math.sin(a) * rnd(1, 3.5), rnd(3, 6), rnd(1.8, 3.4), 1); }
-    if (G.crash && G.crash.debris) G.crash.debris.spawn(x, y + 0.8, z, 0, 0, 16, 0x262422, true);
-    const cam = G.camera.position, dc = Math.hypot(cam.x - x, cam.z - z);
-    G.shake = Math.max(G.shake || 0, 0.9 * Math.max(0, 1 - dc / 45));
-    if (G.audio) { if (G.audio.crash) G.audio.crash(1, 1, dc * 0.5); if (G.audio.gunShot) G.audio.gunShot('shotgun', 1.8 / (1 + dc / 40)); }
     f.flash = 0.6;
     // aspetto carbonizzato
     const o = f.obj;
@@ -205,29 +198,65 @@ export class FireFX {
     if (f.kind === 'police') { o.v.dmgPower = 0; o.wreck = true; }
     if (f.kind === 'static') { o.charred = true; o.driver = false; }
     if (f.kind === 'player') { G.vehicle.dmgPower = 0; G.vehicle.burnt = true; G.toast && G.toast('💥 La tua auto è esplosa — R per farla riparare', 3500); }
-    // danni attorno (6 m)
-    const R = 6, hurt = (px, pz) => Math.max(0, 1 - Math.hypot(px - x, pz - z) / R);
-    if (G.peds) for (const p of G.peds.peds) if (p.alive && !p.rag && hurt(p.x, p.z) > 0) G.peds.shoot && G.peds.shoot(p, p.x - x, p.z - z, 200, false);
-    if (G.copFire) for (const a of G.copFire.officers) if (a.alive && hurt(a.x, a.z) > 0) G.copFire.hitOfficer(a, 200);
-    if (G.fauna) for (const a of G.fauna.list) if (a.alive && hurt(a.x, a.z) > 0) G.fauna.hit(a, { x: a.x - x, z: a.z - z });
+    this.blast(x, y, z, { skip: o });
+  }
+  // esplosione in un punto (auto che salta, razzo del caccia: src/rockets.js): vampata, fumo, rottami,
+  // botta e danni entro R metri (piu' vicino piu' forte), a pedoni, agenti, animali, auto, volanti,
+  // giocatore e amici. size ingrandisce le particelle (visto dall'alto un razzo deve farsi notare).
+  // Restituisce quanti ne ha presi
+  blast(x, y, z, { R = 6, size = 1, skip = null, friends = false, power = 1 } = {}) {
+    const G = this.G, t = this.t, S = size;
+    for (let k = 0; k < 70; k++) { const a = Math.random() * 6.283, e = Math.random() * 1.2, s = rnd(4, 11) * S; this.smoke.emit(t, x, y + 0.9, z, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s * 0.8 + 1, Math.sin(a) * Math.cos(e) * s, rnd(0.45, 0.9), rnd(1.2, 2.6) * S, 2); }
+    for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283; this.sparks.emit(t, x, y + 1, z, Math.cos(a) * rnd(3, 9) * S, rnd(4, 12) * S, Math.sin(a) * rnd(3, 9) * S, rnd(0.8, 1.8), rnd(0.12, 0.25) * S, 0); }
+    for (let k = 0; k < 34; k++) { const a = Math.random() * 6.283; this.smoke.emit(t + rnd(0, 0.4), x + rnd(-1, 1) * S, y + 1, z + rnd(-1, 1) * S, Math.cos(a) * rnd(1, 3.5) * S, rnd(1.5, 4) * S, Math.sin(a) * rnd(1, 3.5) * S, rnd(3, 6), rnd(1.8, 3.4) * S, 1); }
+    if (G.crash && G.crash.debris) G.crash.debris.spawn(x, y + 0.8, z, 0, 0, 16, 0x262422, true);
+    const cam = G.camera.position, dc = Math.hypot(cam.x - x, cam.y - y, cam.z - z);
+    G.shake = Math.max(G.shake || 0, 0.9 * Math.max(0, 1 - dc / (45 * S)));
+    if (G.audio) { if (G.audio.crash) G.audio.crash(1, 1, dc * 0.5); if (G.audio.gunShot) G.audio.gunShot('shotgun', 1.8 / (1 + dc / 40)); }
+    this.boom = { x, y, z, k: 0.6 };      // lampo di luce (update)
+    let hits = 0;
+    const o = skip;
+    const hurt = (px, pz, py = y) => Math.abs(py - y) > R ? 0 : Math.max(0, 1 - Math.hypot(px - x, pz - z) / R);
+    if (G.peds) for (const p of G.peds.peds) if (p.alive && !p.rag && hurt(p.x, p.z, p.y) > 0) { hits++; G.peds.shoot && G.peds.shoot(p, p.x - x, p.z - z, 200, false); }
+    if (G.copFire) for (const a of G.copFire.officers) if (a.alive && hurt(a.x, a.z, a.y) > 0) { hits++; G.copFire.hitOfficer(a, 200); }
+    if (G.fauna) for (const a of G.fauna.list) if (a.alive && hurt(a.x, a.z, a.y) > 0) { hits++; G.fauna.hit(a, { x: a.x - x, z: a.z - z }); }
     const T = G.traffic, CR = G.crash;
     if (T) {
       for (const c of T.cars.slice()) {
-        const k = hurt(c.x, c.z); if (k <= 0 || c === o) continue;
+        const k = hurt(c.x, c.z, c.y); if (k <= 0 || c === o) continue;
+        hits++;
         const l = Math.hypot(c.x - x, c.z - z) || 1, push = 6 * k;
         const w = CR ? CR.wreckTraffic(c, (c.x - x) / l * push, (c.z - z) / l * push, (Math.random() - 0.5) * 2 * k) : null;
-        const t2 = w || c; t2.hp = (c.hp === undefined ? 100 : c.hp) - 90 * k;
+        const t2 = w || c; t2.hp = (c.hp === undefined ? 100 : c.hp) - 90 * k * power;
         if (t2.hp <= 0) this.ignite(t2, w ? 'static' : 'car');
       }
       for (const q of T.statics.slice()) {
-        const k = hurt(q.x, q.z); if (k <= 0 || q === o || !q.model) continue;
-        q.hp = (q.hp === undefined ? 100 : q.hp) - 90 * k;
+        const k = hurt(q.x, q.z, q.model ? q.model.root.position.y : q.y); if (k <= 0 || q === o || !q.model) continue;
+        hits++;
+        q.hp = (q.hp === undefined ? 100 : q.hp) - 90 * k * power;
         if (q.hp <= 0) this.ignite(q, 'static');
       }
     }
-    const pl = G.foot.on ? G.foot : G.vehicle, kp = hurt(pl.x, pl.z);
+    // volanti (solo per i razzi: l'esplosione di un'auto non le tocca, come prima)
+    if (friends && G.police) for (const c of G.police.cars.slice()) {
+      const k = hurt(c.v.x, c.v.z, c.v.y); if (k <= 0 || c === o || c.burning) continue;
+      hits++;
+      c.hp = (c.hp === undefined ? 100 : c.hp) - 70 * k * power;
+      if (c.hp <= 0) this.ignite(c, 'police');
+    }
+    const pl = G.foot.on ? G.foot : G.vehicle, kp = hurt(pl.x, pl.z, pl.y);
     if (kp > 0 && G.copFire) G.copFire.hurtPlayer((G.foot.on ? 70 : 30) * kp, new THREE.Vector3(pl.x - x, 0.5, pl.z - z).normalize(), new THREE.Vector3(pl.x, (pl.y || y) + 1, pl.z));
+    // amici (gioco con gli amici): il danno lo applica chi viene preso (src/multi.js)
+    if (friends && G.multi && G.multi.on) for (const P of G.multi.peers.values()) {
+      if (!P.vis || P.x === undefined) continue;
+      const foot = P.foot && !P.riding, k = foot ? hurt(P.px, P.pz, P.py) : hurt(P.x, P.z, P.y);
+      if (k <= 0 || (!foot && P.kind === 2)) continue;
+      hits++;
+      const dx = (foot ? P.px : P.x) - x, dz = (foot ? P.pz : P.z) - z, l = Math.hypot(dx, dz) || 1;
+      G.multi.shotFriend(P, foot, (foot ? 70 : 35) * k, { x: dx / l, z: dz / l });
+    }
     if (G.police && G.police.crime) G.police.crime('shots', x, z);
+    return hits;
   }
   char(model) {
     if (!model) return;
@@ -250,7 +279,7 @@ export class FireFX {
     this.t += dt; this.U.uTime.value = this.t;
     // di notte un po' meno: sopra la soglia del bagliore la fiamma grande diventava una macchia bianca
     this.U.uGain.value = (1.1 - 0.45 * (G.sky ? G.sky.night : 0)) / Math.max(1, G.look ? G.look.exposure : 1.2);
-    if (!this.fires.length && !this.scorch.length) { this.flames.count = 0; for (const l of this.lights) l.intensity = 0; this.sparks.flush(); this.smoke.flush(); return; }
+    if (!this.fires.length && !this.scorch.length && !(this.boom && this.boom.k > 0)) { this.flames.count = 0; for (const l of this.lights) l.intensity = 0; this.sparks.flush(); this.smoke.flush(); return; }
     const cam = G.camera.position, t = this.t, M = new THREE.Matrix4(), A = this.flames.geometry.attributes.aFire;
     let n = 0;
     const put = (x, y, z, w, h, seed, k) => {
@@ -296,6 +325,8 @@ export class FireFX {
     }
     this.flames.count = n; this.flames.instanceMatrix.needsUpdate = true; A.needsUpdate = true;
     this.sparks.flush(); this.smoke.flush();
+    const B = this.boom;
+    if (B && B.k > 0) { near.push([Math.hypot(B.x - cam.x, B.z - cam.z), B.x, B.y + 1.6, B.z, 0, 15, 1, B.k / 0.6]); B.k -= dt; }
     // luci: i due fuochi piu' vicini, tremolanti
     near.sort((a, b) => a[0] - b[0]);
     const night = G.sky ? G.sky.night : 0;
@@ -312,6 +343,8 @@ export class FireFX {
     // macchie bruciate: svaniscono dopo un minuto
     for (const s of this.scorch.slice()) { s.t -= dt; s.m.material.opacity = Math.min(0.75, s.t / 10); if (s.t <= 0) { G.scene.remove(s.m); this.scorch.splice(this.scorch.indexOf(s), 1); } }
   }
+  // macchia bruciata in un punto qualsiasi (razzi a terra)
+  scorchAt(x, z, r) { this.addScorch({ kind: 'veg', p: [x, 0, z, 0], w: r / 0.6 }); }
   addScorch(f) {
     const [x, , z] = this.posOf(f), T = this.G.terrain;
     const m = new THREE.Mesh(this.scorchGeo, this.scorchMat.clone());
