@@ -299,7 +299,7 @@ export class Multi {
     // dove sono stato nell'ultimo secondo e mezzo (per controllare i colpi degli amici)
     const me = G.foot.on ? G.foot : G.vehicle, hs = this.hist || (this.hist = []);
     hs.push(now, me.x, me.z);
-    while (hs.length > 3 && hs[0] < now - HIST) hs.splice(0, 3);
+    while (hs.length > 6 && hs[3] < now - HIST) hs.splice(0, 3);     // (ne restano sempre due: a pochi fotogrammi al secondo servono)
     // i miei passeggeri scendono se cambio veicolo (o se il nuovo non ha posti)
     if (this.pax.some(Boolean) && G.vehicle !== this.paxVeh) {
       for (const id of this.pax) if (id) this.net.send('r', { op: 'kick' }, id);
@@ -535,12 +535,13 @@ export class Multi {
     if (!(age < REWIND + Math.min(0.25, this.frameDt || 0) && age > -0.25)) { this.lateHits = (this.lateHits || 0) + 1; return false; }
     if (this.ride || typeof d.x !== 'number' || typeof d.z !== 'number') return true;
     const hs = this.hist || [], v = this.G.vehicle, car = !this.G.foot.on;
-    if (hs.length < 6) return true;
-    // dov'ero all'istante t: tra i due fotogrammi che lo comprendono
+    if (!hs.length) return true;
+    // dov'ero all'istante t: tra i due fotogrammi che lo comprendono (o l'unico che c'e')
     let i = 0;
     while (i + 3 < hs.length - 3 && hs[i + 3] < d.t) i += 3;
-    const k = Math.max(0, Math.min(1, (d.t - hs[i]) / Math.max(1e-3, hs[i + 3] - hs[i])));
-    const x = hs[i + 1] + (hs[i + 4] - hs[i + 1]) * k, z = hs[i + 2] + (hs[i + 5] - hs[i + 2]) * k;
+    const j = Math.min(i + 3, hs.length - 3);
+    const k = j === i ? 0 : Math.max(0, Math.min(1, (d.t - hs[i]) / Math.max(1e-3, hs[j] - hs[i])));
+    const x = hs[i + 1] + (hs[j + 1] - hs[i + 1]) * k, z = hs[i + 2] + (hs[j + 2] - hs[i + 2]) * k;
     const tol = car ? 2.5 + Math.abs(v.u || 0) * 0.12 : 1.6;
     if (Math.hypot(x - d.x, z - d.z) < tol) return true;
     this.wrongHits = (this.wrongHits || 0) + 1;
