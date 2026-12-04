@@ -295,6 +295,7 @@ export class Multi {
       if (pj !== this.lastProf || this.profT <= 0) { this.lastProf = pj; this.profT = 5; this.sendProfile(); }
     }
     const now = this.now();
+    this.frameDt = dt;
     // dove sono stato nell'ultimo secondo e mezzo (per controllare i colpi degli amici)
     const me = G.foot.on ? G.foot : G.vehicle, hs = this.hist || (this.hist = []);
     hs.push(now, me.x, me.z);
@@ -528,14 +529,22 @@ export class Multi {
   // un amico conta solo il tempo: la mia posizione la decide la sua auto)
   fair(d, id) {
     if (typeof d.t !== 'number') return true;                       // versione vecchia del gioco
+    // (su un telefono lento il messaggio puo' aspettare la fine di un fotogramma lungo)
     const now = this.now(), age = now - d.t;
-    if (!(age < REWIND && age > -0.25)) { this.lateHits = (this.lateHits || 0) + 1; return false; }
+    this.lastAge = age;
+    if (!(age < REWIND + Math.min(0.25, this.frameDt || 0) && age > -0.25)) { this.lateHits = (this.lateHits || 0) + 1; return false; }
     if (this.ride || typeof d.x !== 'number' || typeof d.z !== 'number') return true;
     const hs = this.hist || [], v = this.G.vehicle, car = !this.G.foot.on;
-    const tol = (car ? 2.5 + Math.abs(v.u || 0) * 0.12 : 1.6);
-    for (let i = 0; i < hs.length; i += 3) if (Math.abs(hs[i] - d.t) < 0.12 && Math.hypot(hs[i + 1] - d.x, hs[i + 2] - d.z) < tol) return true;
+    if (hs.length < 6) return true;
+    // dov'ero all'istante t: tra i due fotogrammi che lo comprendono
+    let i = 0;
+    while (i + 3 < hs.length - 3 && hs[i + 3] < d.t) i += 3;
+    const k = Math.max(0, Math.min(1, (d.t - hs[i]) / Math.max(1e-3, hs[i + 3] - hs[i])));
+    const x = hs[i + 1] + (hs[i + 4] - hs[i + 1]) * k, z = hs[i + 2] + (hs[i + 5] - hs[i + 2]) * k;
+    const tol = car ? 2.5 + Math.abs(v.u || 0) * 0.12 : 1.6;
+    if (Math.hypot(x - d.x, z - d.z) < tol) return true;
     this.wrongHits = (this.wrongHits || 0) + 1;
-    return !hs.length;
+    return false;
   }
   // io steso da un amico (da src/copfire.js): lo si dice a tutti e per qualche secondo dopo la
   // ripartenza non si viene colpiti
