@@ -741,6 +741,18 @@ segnaletica, edifici, fisica, navigatore, comportamento di pedoni e traffico) è
   volume alto e stretto) hanno la cella campanaria con le aperture ad arco e la cuspide in rame o in
   coppi. Gli edifici oltre 38 m hanno facciate continue in vetro (Porta Nuova, CityLife) con le luci
   degli uffici di notte; i palazzi dai tre piani hanno il cornicione in aggetto.
+- **Chiese gotiche** (dicembre 2026): le chiese gotiche e del gotico lombardo hanno una facciata
+  dedicata: contrafforti a riseghe, finestroni a sesto acuto stretti e alti con colonnina, vetrate a
+  losanghe (blu, rubino, oro, verde) e rosone a quadrilobo nella punta, archetti pensili acuti sotto la
+  gronda, conci di pietra. Hanno i loro colori: marmo di Candoglia rosato e tetto in marmo per il Duomo
+  di Milano (con guglie più alte e fitte), marmo chiaro con le fasce verdi per il Duomo di Monza, marmo e
+  tetto in piombo per il Duomo di Como, cotto per Santa Maria delle Grazie, Sant'Eustorgio, San Marco,
+  il Carmine, San Pietro in Gessate, l'Incoronata, San Gottardo in Corte (Milano) e Santa Maria in
+  Strada (Monza). Sono scelte per nome (`GOTHIC` in `src/buildings.js`, ogni nome è unico nei dati);
+  le altre chiese restano romaniche/classiche con gli archi a tutto sesto. I volumi della stessa chiesa
+  (il DBGT la divide in navate, abside e cappelle) ora hanno tutti lo stesso colore, scelto dal nome,
+  invece di un colore a caso per volume. I colori OSM molto scuri (`building:colour`) si schiariscono
+  tenendo la tinta: il campanile del Duomo di Monza (#5C4638) in ombra diventava nero, ora è mattone bruno.
 - **Piazze storiche: gallerie, portici, monumenti, metro** (novembre 2026), dai dati e quindi
   ovunque ci siano:
   - **portici e sottopassaggi** dal DBGT (`UN_VOL_POR` 03 soffitto di portico, 05 loggia, 04
