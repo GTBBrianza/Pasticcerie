@@ -134,12 +134,43 @@ function centerWheel(p) {
 // vetri quasi pieni dove il tetto e' di vetro (Camaro IROC-Z con il tetto "T-top": da sopra sembrava aperta)
 const GLASS_OPACITY = { camaro: 0.88 };
 
+// sostituisce le ruote di un modello completo con quelle di un altro (stessi nomi wheelFL..RR),
+// riscalate al raggio giusto: il perno resta quello del modello, la ruota va centrata sul perno
+function borrowWheels(dst, src) {
+  const a = carNode(dst).userData, b = carNode(src).userData;
+  if (!a.wheelR || !b.wheelR) return;
+  const sc = a.wheelR / b.wheelR;
+  for (const n of ['wheelFL', 'wheelFR', 'wheelRL', 'wheelRR']) {
+    const d = dst.getObjectByName(n), s = src.getObjectByName(n);
+    if (!d || !s) continue;
+    const parts = s.isMesh ? [s] : s.children.filter((c) => c.isMesh);
+    if (!parts.length) continue;
+    if (d.isMesh) { d.geometry = new THREE.BufferGeometry(); d.material = new THREE.MeshBasicMaterial({ visible: false }); }
+    for (const c of [...d.children]) if (c.isMesh) d.remove(c);
+    for (const m of parts) {
+      const c = new THREE.Mesh(m.geometry, m.material);
+      if (m !== s) { c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); }
+      c.position.multiplyScalar(sc); c.scale.multiplyScalar(sc);
+      d.add(c);
+    }
+  }
+}
+
 export const heroReady = (id) => heroes.has(id);
 export function loadHero(id) {
   if (heroes.has(id)) return Promise.resolve(heroes.get(id));
   if (!pendingHero.has(id)) {
     const [dir, key] = srcOf(id);
-    pendingHero.set(id, parse(key + id, dir + id + '.js').then((s) => { heroes.set(id, s); return s; }).catch((e) => { console.warn('modello completo ' + id + ' non caricato', e); return null; }));
+    pendingHero.set(id, parse(key + id, dir + id + '.js').then(async (s) => {
+      // anche nel modello completo le ruote del Pick-up sono rotte (pezzi di gomma mancanti, cerchio
+      // fuori centro): si prendono quelle del modello da cui le prende il traffico, riscalate
+      const from = WHEEL_FROM[id];
+      if (from && id === 'f150') {
+        const src = await loadHero(from).catch(() => null);
+        if (src) borrowWheels(s, src);
+      }
+      heroes.set(id, s); return s;
+    }).catch((e) => { console.warn('modello completo ' + id + ' non caricato', e); return null; }));
   }
   return pendingHero.get(id);
 }

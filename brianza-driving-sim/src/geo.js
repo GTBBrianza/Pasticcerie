@@ -165,3 +165,124 @@ export function noiseTexture(size = 256) {
   t.anisotropy = 8;
   return t;
 }
+
+// ---- muri continui (muretti, muri di cinta e di sostegno, siepi) ----
+// Prima ogni tratto di 6-8 m era un blocco a se': sui pendii salivano a gradini, nelle curve
+// restavano fessure da una parte e sovrapposizioni dall'altra, e ogni blocco aveva le sue teste.
+// Ora una spezzata diventa un solo nastro: vertici in comune tra i tratti, spigoli a mitra nelle
+// curve, teste solo alle due estremita' (o nessuna, se il muro si chiude ad anello).
+
+// pts: [[x, z, h?], ...] -> { v: [[x, z, nx, nz, h], ...], closed }; (nx, nz) e' la normale a
+// sinistra del verso di percorrenza, gia' allungata per la mitra (spessore costante nelle curve)
+export function sweepPath(pts, step = 4) {
+  const P = [];
+  for (const p of pts) { const q = P[P.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05) P.push(p); }
+  let closed = false;
+  if (P.length > 3 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 0.3) { P.pop(); closed = true; }
+  if (P.length < 2) return null;
+  const n = P.length, segN = closed ? n : n - 1, sn = [];
+  for (let i = 0; i < segN; i++) {
+    const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
+    sn.push([-(b[1] - a[1]) / L, (b[0] - a[0]) / L, L]);
+  }
+  const miter = (i) => {
+    if (!closed && (i === 0 || i === n - 1)) return i === 0 ? sn[0] : sn[segN - 1];
+    const p = sn[(i - 1 + segN) % segN], c = sn[i % segN];
+    let mx = p[0] + c[0], mz = p[1] + c[1]; const l = Math.hypot(mx, mz);
+    if (l < 1e-3) return c;                    // inversione a U: niente mitra
+    mx /= l; mz /= l;
+    const k = 1 / Math.max(0.4, mx * c[0] + mz * c[1]);   // spigoli molto acuti: mitra accorciata
+    return [mx * k, mz * k];
+  };
+  const v = [], hOf = (p) => (p.length > 2 ? p[2] : 0);
+  for (let i = 0; i < segN; i++) {
+    const a = P[i], b = P[(i + 1) % n], s = sn[i], k = Math.max(1, Math.ceil(s[2] / step)), m = miter(i);
+    for (let q = 0; q < k; q++) {
+      const t = q / k;
+      v.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, q ? s[0] : m[0], q ? s[1] : m[1], hOf(a) + (hOf(b) - hOf(a)) * t]);
+    }
+  }
+  if (!closed) { const m = miter(n - 1), b = P[n - 1]; v.push([b[0], b[1], m[0], m[1], hOf(b)]); }
+  return { v, closed };
+}
+
+// muro a sezione rettangolare lungo un percorso di sweepPath: hw meta' spessore, yAt(x, z) quota del
+// terreno, H altezza (o, se nulla, l'altezza di ogni punto del percorso), yb piede sotto terra.
+// Stesse facce e stesso verso di box() (vale anche con i materiali a una faccia)
+export function wallStrip(g, path, hw, yAt, H, yb, colTop, colSide, sideShade = 0.8, endShade = 0.72) {
+  if (!path) return;
+  const V = path.v, N = V.length, ct = colTop, cs = colSide.map((c) => c * sideShade), ce = colSide.map((c) => c * endShade);
+  const TL = [], TR = [], SL = [], SR = [], BL = [], BR = [], LP = [], RP = [];
+  for (const [x, z, nx, nz, h] of V) {
+    const lx = x - nx * hw, lz = z - nz * hw, rx = x + nx * hw, rz = z + nz * hw;
+    const y = yAt(x, z), yl = yAt(lx, lz), yr = yAt(rx, rz), top = y + (H || h);
+    const bl = Math.min(y, yl) + yb, br = Math.min(y, yr) + yb;      // il piede segue il terreno di ogni lato
+    LP.push([lx, lz, top, bl]); RP.push([rx, rz, top, br]);
+    TL.push(g.v(lx, top, lz, ct[0], ct[1], ct[2])); TR.push(g.v(rx, top, rz, ct[0], ct[1], ct[2]));
+    SL.push(g.v(lx, top, lz, cs[0], cs[1], cs[2])); BL.push(g.v(lx, bl, lz, cs[0], cs[1], cs[2]));
+    SR.push(g.v(rx, top, rz, cs[0], cs[1], cs[2])); BR.push(g.v(rx, br, rz, cs[0], cs[1], cs[2]));
+  }
+  const M = path.closed ? N : N - 1;
+  for (let i = 0; i < M; i++) {
+    const j = (i + 1) % N;
+    g.quad(TL[i], TR[i], TR[j], TL[j]);
+    g.quad(BR[i], BR[j], SR[j], SR[i]);
+    g.quad(BL[j], BL[i], SL[i], SL[j]);
+  }
+  if (path.closed) return;
+  const cap = (A, B) => {      // da A a B guardando la testa da fuori
+    const a = g.v(A[0], A[3], A[1], ce[0], ce[1], ce[2]); g.v(B[0], B[3], B[1], ce[0], ce[1], ce[2]);
+    g.v(B[0], B[2], B[1], ce[0], ce[1], ce[2]); g.v(A[0], A[2], A[1], ce[0], ce[1], ce[2]);
+    g.quad(a, a + 1, a + 2, a + 3);
+  };
+  cap(LP[0], RP[0]);
+  cap(RP[N - 1], LP[N - 1]);
+}
+
+// unisce le spezzate che si toccano (estremi a meno di tol): una sola entita' invece di pezzi
+// accostati. items: [{ pts, key }] con pts [[x, z, ...]]; si uniscono solo quelle con la stessa chiave
+// e solo dove due estremi si incontrano (a un incrocio di tre o piu' muri restano separati)
+export function joinPolylines(items, tol = 0.8) {
+  const cell = (x, z) => Math.floor(x / tol) + ',' + Math.floor(z / tol);
+  const ends = new Map();
+  const live = items.map((it) => ({ pts: it.pts.slice(), key: it.key, data: it.data, dead: false, cells: [] }));
+  const reg = (c, e) => {
+    const p = e ? c.pts[c.pts.length - 1] : c.pts[0], k = cell(p[0], p[1]);
+    let a = ends.get(k); if (!a) ends.set(k, a = []); a.push([c, e]); c.cells.push(a);
+  };
+  for (const c of live) { reg(c, 0); reg(c, 1); }
+  const near = (c, e) => {
+    const p = e ? c.pts[c.pts.length - 1] : c.pts[0], fx = Math.floor(p[0] / tol), fz = Math.floor(p[1] / tol), res = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const a = ends.get((fx + dx) + ',' + (fz + dz));
+      if (a) for (const [o, oe] of a) {
+        if (o.dead || (o === c && oe === e)) continue;
+        const q = oe ? o.pts[o.pts.length - 1] : o.pts[0];
+        if (Math.hypot(q[0] - p[0], q[1] - p[1]) < tol) res.push([o, oe]);
+      }
+    }
+    return res;
+  };
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const c of live) {
+      if (c.dead) continue;
+      for (let e = 0; e < 2; e++) {
+        const nb = near(c, e);
+        if (nb.length !== 1) continue;
+        const [o, oe] = nb[0];
+        if (o === c || o.key !== c.key || near(o, oe).length !== 1) continue;
+        // c...fine(e) + o: orienta in modo che l'estremo e di c tocchi l'inizio di o
+        let A = e ? c.pts : c.pts.slice().reverse(), B = oe ? o.pts.slice().reverse() : o.pts;
+        // i due estremi vicini diventano un punto solo, a meta' strada
+        const pa = A[A.length - 1], pb = B[0], mid = pa.map((v, i) => (v + pb[i]) / 2);
+        c.pts = A.slice(0, -1).concat([mid], B.slice(1)); o.dead = true;
+        // registra di nuovo gli estremi di c (o e' morto: le sue voci si saltano)
+        for (const a of c.cells) for (let i = a.length - 1; i >= 0; i--) if (a[i][0] === c) a.splice(i, 1);
+        c.cells = []; reg(c, 0); reg(c, 1);
+        changed = true; break;
+      }
+    }
+  }
+  return live.filter((c) => !c.dead);
+}

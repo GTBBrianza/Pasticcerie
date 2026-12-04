@@ -586,7 +586,7 @@ export class Multi {
     $('fr-copy').onclick = () => {
       const l = this.link();
       const done = () => { $('fr-copy').textContent = '✔ Copiato'; setTimeout(() => { $('fr-copy').textContent = '📋 Copia il link'; }, 1500); };
-      if (navigator.share && this.G.touch && this.G.touch.on) navigator.share({ title: 'Brianza Driving Simulator', text: 'Giochiamo insieme! Stanza ' + this.code, url: l }).catch(() => {});
+      if (navigator.share && this.G.touch && this.G.touch.on) navigator.share({ title: 'GTB Brianza', text: 'Giochiamo insieme! Stanza ' + this.code, url: l }).catch(() => {});
       else if (navigator.clipboard) navigator.clipboard.writeText(l).then(done, () => prompt('Copia il link', l));
       else prompt('Copia il link', l);
     };

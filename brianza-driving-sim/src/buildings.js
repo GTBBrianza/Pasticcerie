@@ -14,7 +14,7 @@ const DETAIL = {
 };
 // stile cartoon/stilizzato: niente grana fotografica (src/style.js)
 export const PHOTO = { on: true };
-const DETAIL_OF = { res: 'plaster', villa: 'plaster', pal: 'plaster', condo: 'plaster', shop: 'plaster', modern: 'concrete', ind: 'concrete', glass: 'concrete', church: 'stone', plain: 'weathered' };
+const DETAIL_OF = { res: 'plaster', villa: 'plaster', pal: 'plaster', condo: 'plaster', shop: 'plaster', modern: 'concrete', ind: 'concrete', glass: 'concrete', church: 'stone', gothic: 'stone', gothicS: 'stone', plain: 'weathered' };
 function detailTextures() {
   const out = {};
   for (const k of Object.keys(DETAIL)) {
@@ -57,6 +57,24 @@ const INDUSTRIAL = ['#c6c6c0', '#a8aeb0', '#d4cfc2', '#b9b4a6', '#9aa3a6', '#cfd
 const ROOF_TILE = ['#b8694a', '#a9603f', '#c27752', '#9e5b43', '#b5704f', '#a46a52', '#8f5d4c'];
 const ROOF_FLAT = ['#8d8a84', '#7d7b77', '#9a968e', '#6f6e6a'];
 const CHURCH = ['#e8dcc4', '#d9c09a', '#c98f6a', '#b9a58a', '#efe6d2', '#a95b43', '#ddd2bd'];   // intonaci, pietra, mattone
+// Chiese gotiche e del gotico lombardo sulla mappa, per nome (ognuno e' unico nei dati): stile 'gothic'
+// (src: makeFacadeTextures) e i loro colori veri: marmo di Candoglia, marmo con le fasce verdi (Monza),
+// cotto. Tetti in lastre di piombo grigie, in marmo (Milano) o in coppi; pinnacoli fitti sulla gronda.
+const COTTO = '#b9674a', LEAD = '#7d8188', COPPI = '#a9603f';
+const GOTHIC = {
+  'Duomo di Milano': { wall: '#f4ebe6', roof: '#e4ddd4', spires: 1.6 },
+  'Duomo di Monza': { wall: '#f1ece2', roof: LEAD, bands: true },
+  'Duomo di Como': { wall: '#ece6da', roof: LEAD },
+  'Chiesa di Santa Maria delle Grazie': { wall: COTTO, roof: COPPI },
+  "Basilica di Sant'Eustorgio": { wall: COTTO, roof: COPPI },
+  'Chiesa parrocchiale di San Marco': { wall: '#c27a5a', roof: COPPI },
+  'Chiesa di Santa Maria del Carmine': { wall: '#c98e6f', roof: COPPI },
+  'Chiesa di San Pietro in Gessate': { wall: COTTO, roof: COPPI },
+  'Chiesa di Santa Maria Incoronata': { wall: COTTO, roof: COPPI },
+  'Chiesa di Santa Maria in Strada': { wall: '#bf6e4e', roof: COPPI },
+  'Chiesa di San Gottardo in Corte': { wall: '#c98a6a', roof: COPPI },
+};
+const strHash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 // stile stilizzato (src/style.js): tinte pastello vivaci, tetti in cotto acceso, vetri azzurri
 export const BSTYLE = { soft: false };
 const SOFT = {
@@ -69,7 +87,7 @@ const SOFT = {
   shutters: ['#7fd39a', '#7fb8ee', '#f6c27a', '#7fd6c8', '#f29a92', '#b2a8f6'],
 };
 const pal = (real, soft) => (BSTYLE.soft ? SOFT[soft] : real);
-const tmpC = new THREE.Color();
+const tmpC = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1), hsl = { h: 0, s: 0, l: 0 };
 
 // parallelepipedo orientato (asse lungo dx,dz) in un GeoBuilder a colori per vertice
 function boxV(g, cx, y0, cz, sx, sy, sz, dx, dz, c) {
@@ -103,14 +121,14 @@ const hashN = (n) => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13;
 function makeFacadeTextures() {
   const S = 512, bay = S / 8;
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
-  const cv = { res: mk(), condo: mk(), modern: mk(), ind: mk(), plain: mk(), church: mk(), glass: mk(), shop: mk(), villa: mk(), pal: mk(), emiR: mk(), emiC: mk(), emiM: mk(), emiI: mk(), emiCh: mk(), emiG: mk(), emiS: mk(), emiV: mk(), emiP: mk() };
+  const cv = { res: mk(), condo: mk(), modern: mk(), ind: mk(), plain: mk(), church: mk(), gothic: mk(), gothicS: mk(), emiGo: mk(), glass: mk(), shop: mk(), villa: mk(), pal: mk(), emiR: mk(), emiC: mk(), emiM: mk(), emiI: mk(), emiCh: mk(), emiG: mk(), emiS: mk(), emiV: mk(), emiP: mk() };
   const x2 = Object.fromEntries(Object.entries(cv).map(([k, c]) => [k, c.getContext('2d')]));
   for (const k of ['res', 'condo', 'modern', 'ind', 'plain', 'villa', 'pal']) {
     const c = x2[k]; c.fillStyle = '#ffffff'; c.fillRect(0, 0, S, S);
     // intonaco leggermente irregolare
     for (let i = 0; i < (BSTYLE.soft ? 400 : 2500); i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * (BSTYLE.soft ? 0.025 : 0.05)})`; c.fillRect(Math.random() * S, Math.random() * S, 3 + Math.random() * 8, 3 + Math.random() * 8); }
   }
-  for (const k of ['emiR', 'emiC', 'emiM', 'emiI', 'emiCh', 'emiG', 'emiV', 'emiP']) { x2[k].fillStyle = '#000'; x2[k].fillRect(0, 0, S, S); }
+  for (const k of ['emiR', 'emiC', 'emiM', 'emiI', 'emiCh', 'emiGo', 'emiG', 'emiV', 'emiP']) { x2[k].fillStyle = '#000'; x2[k].fillRect(0, 0, S, S); }
   // chiesa: tutta l'altezza del muro e' una sola immagine (vedi buildGen): conci di pietra, lesene
   // a campate alterne, finestroni ad arco con vetrate scure, oculo in alto, zoccolo
   {
@@ -137,6 +155,56 @@ function makeFacadeTextures() {
     }
     c.fillStyle = 'rgba(60,50,40,0.25)'; c.fillRect(0, S * 0.9, S, S * 0.1);        // zoccolo
     c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(0, S * 0.04, S, 6);                 // cornice sotto la gronda
+  }
+  // gotico (duomi di Milano, Monza, Como; chiese gotiche in cotto): come la chiesa, tutta l'altezza
+  // del muro in una immagine. Contrafforti a riseghe tra le campate, finestroni a sesto acuto alti e
+  // stretti divisi da una colonnina, con vetrate a losanghe e un rosone a quadrilobo nella punta,
+  // archetti pensili acuti sotto la gronda, conci di pietra. gothicS: lo stesso con le fasce di marmo
+  // verde scuro della facciata del Duomo di Monza.
+  {
+    const ogive = (c, x, y, w, sy) => {      // finestra a sesto acuto: base y, imposta dell'arco sy
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x, sy);
+      c.arc(x + w, sy, w, Math.PI, Math.PI * 4 / 3); c.arc(x, sy, w, -Math.PI / 3, 0);
+      c.lineTo(x + w, y); c.closePath();
+    };
+    for (const k of ['gothic', 'gothicS']) {
+      const c = x2[k], e = x2.emiGo;
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, S, S);
+      if (k === 'gothicS') for (let y = 20; y < S * 0.9; y += 30) { c.fillStyle = 'rgba(40,85,62,0.55)'; c.fillRect(0, y, S, 11); }
+      for (let y = 0; y < S; y += 14) { c.fillStyle = 'rgba(0,0,0,0.05)'; c.fillRect(0, y, S, 1.5); for (let x = (y / 14) % 2 ? 0 : 20; x < S; x += 40) c.fillRect(x, y, 1.5, 14); }
+      for (let bx = 0; bx < 8; bx++) {
+        const x0 = bx * bay;
+        if (bx % 2 === 1) {      // contrafforte a riseghe: si stringe salendo, ogni risega ha una luce in cima
+          for (let s = 0; s < 3; s++) {
+            const w = bay * (0.46 - s * 0.1), y1 = S * (0.9 - s * 0.27), y0 = S * (0.63 - s * 0.27) + (s === 2 ? -S * 0.08 : 0);
+            c.fillStyle = 'rgba(0,0,0,0.13)'; c.fillRect(x0 + (bay - w) / 2, y0, w, y1 - y0);
+            c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(x0 + (bay - w) / 2, y0, w, 3);
+            c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(x0 + (bay - w) / 2, y0, 2.5, y1 - y0);
+          }
+          continue;
+        }
+        const wx = x0 + bay * 0.2, ww = bay * 0.6, wy = S * 0.82, sy = S * 0.36;
+        c.fillStyle = 'rgba(0,0,0,0.2)'; ogive(c, wx - 5, wy + 4, ww + 10, sy); c.fill();         // strombatura
+        c.fillStyle = '#26304a'; ogive(c, wx, wy, ww, sy); c.fill();
+        // vetrata a losanghe: blu, rubino, oro, verde
+        c.save(); ogive(c, wx, wy, ww, sy); c.clip();
+        const VC = ['#3a5296', '#8a2f3a', '#b38b2e', '#2f6650', '#4b3d84'];
+        for (let yy = sy - ww; yy < wy; yy += 9) for (let xx = wx; xx < wx + ww; xx += 9) { c.fillStyle = VC[Math.floor(xx / 9 + yy / 9 * 3) % VC.length]; c.fillRect(xx + 1, yy + 1, 7, 7); }
+        c.restore();
+        e.fillStyle = '#7a5838'; ogive(e, wx, wy, ww, sy); e.fill();
+        // colonnina centrale, due archetti interni e rosone a quadrilobo nella punta
+        c.fillStyle = 'rgba(225,220,210,0.9)'; c.fillRect(wx + ww / 2 - 1.5, sy - ww * 0.1, 3, wy - sy + ww * 0.1);
+        c.strokeStyle = 'rgba(225,220,210,0.9)'; c.lineWidth = 2;
+        for (const hx of [wx, wx + ww / 2]) { ogive(c, hx, wy, ww / 2, sy + ww * 0.25); c.stroke(); }
+        const qx = wx + ww / 2, qy = sy - ww * 0.32, qr = ww * 0.13;
+        for (let q = 0; q < 4; q++) { c.beginPath(); c.arc(qx + Math.cos(q * Math.PI / 2) * qr, qy + Math.sin(q * Math.PI / 2) * qr, qr, 0, 7); c.stroke(); }
+      }
+      // archetti pensili acuti sotto la gronda e cornice
+      for (let ax = 0; ax < S; ax += 16) { c.fillStyle = 'rgba(0,0,0,0.16)'; ogive(c, ax + 2, S * 0.115, 12, S * 0.085); c.fill(); }
+      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, S * 0.04, S, 7);
+      c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(0, S * 0.04 + 7, S, 2);
+      c.fillStyle = 'rgba(60,50,40,0.22)'; c.fillRect(0, S * 0.9, S, S * 0.1);        // zoccolo
+    }
   }
   // grattacielo: facciata continua in vetro, montanti ogni 1,5 m, fascia marcapiano per piano
   {
@@ -387,7 +455,7 @@ export class BuildingFactory {
     this.mats = {
       res: wall(t.res, t.emiR), condo: wall(t.condo, t.emiC), modern: wall(t.modern, t.emiM), ind: wall(t.ind, t.emiI),
       plain: new THREE.MeshLambertMaterial({ map: t.plain, vertexColors: true }),
-      church: wall(t.church, t.emiCh), glass: wall(t.glass, t.emiG), shop: wall(t.shop, t.emiS), villa: wall(t.villa, t.emiV), pal: wall(t.pal, t.emiP),
+      church: wall(t.church, t.emiCh), gothic: wall(t.gothic, t.emiGo), gothicS: wall(t.gothicS, t.emiGo), glass: wall(t.glass, t.emiG), shop: wall(t.shop, t.emiS), villa: wall(t.villa, t.emiV), pal: wall(t.pal, t.emiP),
       roof: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     };
     const det = detailTextures();
@@ -406,7 +474,7 @@ export class BuildingFactory {
     };
   }
 
-  setNight(f) { for (const k of ['res', 'condo', 'modern', 'glass']) this.mats[k].emissiveIntensity = f * 0.55; this.mats.ind.emissiveIntensity = f * 0.4; this.mats.church.emissiveIntensity = f * 0.3; this.mats.shop.emissiveIntensity = f * 0.95; this.mats.villa.emissiveIntensity = f * 0.5; this.mats.pal.emissiveIntensity = f * 0.55; }
+  setNight(f) { for (const k of ['res', 'condo', 'modern', 'glass']) this.mats[k].emissiveIntensity = f * 0.55; this.mats.ind.emissiveIntensity = f * 0.4; this.mats.church.emissiveIntensity = this.mats.gothic.emissiveIntensity = this.mats.gothicS.emissiveIntensity = f * 0.3; this.mats.shop.emissiveIntensity = f * 0.95; this.mats.villa.emissiveIntensity = f * 0.5; this.mats.pal.emissiveIntensity = f * 0.55; }
 
   build(tile, collision, tileKey) {
     const g = this.buildGen(tile, collision, tileKey);
@@ -418,7 +486,7 @@ export class BuildingFactory {
   // costruzione a passi (vedi RoadNetwork.buildTileGen): una pausa ogni 12 edifici
   *buildGen(tile, collision, tileKey) {
     const T = this.terrain;
-    const gb = { res: new GeoBuilder(), condo: new GeoBuilder(), modern: new GeoBuilder(), ind: new GeoBuilder(), plain: new GeoBuilder(), church: new GeoBuilder(), glass: new GeoBuilder(), shop: new GeoBuilder(), villa: new GeoBuilder(), pal: new GeoBuilder() };
+    const gb = { res: new GeoBuilder(), condo: new GeoBuilder(), modern: new GeoBuilder(), ind: new GeoBuilder(), plain: new GeoBuilder(), church: new GeoBuilder(), gothic: new GeoBuilder(), gothicS: new GeoBuilder(), glass: new GeoBuilder(), shop: new GeoBuilder(), villa: new GeoBuilder(), pal: new GeoBuilder() };
     // vicini nella tessera: per ogni lato si capisce se e' muro in comune, sotto un portico o su strada
     const nb = this.neighbours(tile.b);
     const roof = new GeoBuilder(true, false);
@@ -498,6 +566,10 @@ export class BuildingFactory {
       const tower = kind === 8 || (kind === 5 && H > 22 && area < 260 && H > 2 * Math.sqrt(area));
       const church = kind === 5 && !tower;
       let style = (kind === 3 || kind === 4) ? 'ind' : church ? 'church' : (kind === 5 || kind === 6 || kind === 8 || kind === 9 || kind === 10) ? 'plain' : 'res';
+      // anche i volumi alti e stretti di un duomo gotico (torri di scala, tiburio) restano gotici
+      const goth = (church || tower) && name ? GOTHIC[name] : null;
+      if (goth) style = goth.bands ? 'gothicS' : 'gothic';
+      const sacred = style === 'church' || !!goth;
       // grattacieli: facciata continua in vetro (Porta Nuova, CityLife, torri per uffici)
       if (H > 38 && area > 250 && !church && !tower && kind !== 9 && (style === 'res' || style === 'ind' || rnd < 0.7)) style = 'glass';
       // tipologia residenziale (il DBGT non ha l'uso: forma, altezza vera e muri in comune)
@@ -516,11 +588,23 @@ export class BuildingFactory {
         else if (area > 110 && rnd < 0.16) style = 'modern';
       }
       let col;
-      if (colTag && /^#?[0-9a-f]{6}$|^[a-z]+$/i.test(colTag)) { try { tmpC.set(colTag); col = tmpC.clone(); } catch (e) { col = null; } }
+      if (goth) col = new THREE.Color(goth.wall).lerp(WHITE, BSTYLE.soft ? 0.18 : 0);
+      else if (colTag && /^#?[0-9a-f]{6}$|^[a-z]+$/i.test(colTag)) {
+        try {
+          tmpC.set(colTag); col = tmpC.clone();
+          // colori OSM molto scuri (mattone bruciato, ardesia): in ombra diventano neri. Si schiariscono
+          // tenendo la tinta (il campanile del Duomo di Monza, #5C4638, resta un mattone bruno)
+          col.getHSL(hsl); const lmin = BSTYLE.soft ? 0.55 : 0.46;
+          if (hsl.l < lmin) col.setHSL(hsl.h, Math.min(1, hsl.s * 1.15), lmin);
+        } catch (e) { col = null; }
+      }
       if (!col) {
         let hex;
         if (style === 'ind') hex = pal(INDUSTRIAL, 'ind')[Math.floor(rnd2 * INDUSTRIAL.length)];
         else if (style === 'glass') hex = '#e6eef2';
+        // i volumi della stessa chiesa (il DBGT la divide in navate, abside, cappelle) prendono lo stesso
+        // colore: scelto dal nome e dal quartiere, non a caso per volume
+        else if (church && name) hex = pal(CHURCH, 'church')[Math.floor(strHash(name + Math.round(cx / 400) + ',' + Math.round(cz / 400)) * CHURCH.length)];
         else if (church) hex = area > 1200 || H > 30 ? '#fbf6ee' : pal(CHURCH, 'church')[Math.floor(rnd2 * CHURCH.length)];   // le cattedrali in marmo chiaro
         else if (tower) hex = pal(CHURCH, 'church')[Math.floor(rnd2 * CHURCH.length)];
         else hex = pal(PLASTER, 'plaster')[Math.floor(rnd2 * PLASTER.length)];
@@ -531,7 +615,7 @@ export class BuildingFactory {
       // lati: 0 su strada, 1 muro in comune con un edificio a terra, 2 sotto un portico
       const sides = (shopKind >= 0 || portico) ? this.sideKinds(nb, bi, ring, n, ccw) : null;
       // negozi: il piano terra (una riga di piani) diventa una fila di vetrine
-      const shopRow = shopKind >= 0 && minH <= 2.2 && style !== 'church' && style !== 'glass' && floors >= 1 && H >= 3.2;
+      const shopRow = shopKind >= 0 && minH <= 2.2 && !sacred && style !== 'glass' && floors >= 1 && H >= 3.2;
       const gTop = eave - H + H / floors;
       const sv0 = 1 - (shopKind + 1) / 4, sv1 = 1 - shopKind / 4;
       const sg = gb.shop, tint = 0.92 + rnd * 0.08;
@@ -545,7 +629,7 @@ export class BuildingFactory {
         const bays = Math.max(1, Math.round(len / 3));
         const ue = u0 + bays / 8;
         // v = 0 al piano di campagna (riga del piano terra), floors/8 alla gronda
-        const vTop = style === 'church' ? 1 : floors / 8, vBot = vTop * (base - (eave - H)) / H;
+        const vTop = sacred ? 1 : floors / 8, vBot = vTop * (base - (eave - H)) / H;
         const shopHere = shopRow && sides[i] !== 1 && len > 1.5;
         if (shopHere) {
           // il muro attorno alle vetrine prende il colore dell'edificio (schiarito: le insegne restano vive)
@@ -569,11 +653,12 @@ export class BuildingFactory {
       let rc;
       const pitched = (kind === 1 || (kind === 2 && (area < 1400 || levels <= 4)) || church || kind === 9 || (kind === 7 && area < 900) || (kind === 6 && area > 18)) && roofShape !== 1 && style !== 'glass';
       if (roofTag && /^#?[0-9a-f]{6}$|^[a-z]+$/i.test(roofTag)) { try { rc = new THREE.Color(roofTag); } catch (e) { rc = null; } }
+      if (goth) rc = new THREE.Color(goth.roof);
       if (!rc) rc = new THREE.Color(church && (area > 1200 || H > 30) ? '#cfc9bd' : pitched ? pal(ROOF_TILE, 'roofTile')[Math.floor(rnd * ROOF_TILE.length)] : pal(ROOF_FLAT, 'roofFlat')[Math.floor(rnd * ROOF_FLAT.length)]);   // cattedrali: terrazze in marmo
       rc.convertSRGBToLinear();
       this.roof(roof, ring, n, eave, pitched, rc, area, kind, col, rnd2);
-      if (tower) this.towerTop(roof, ring, n, eave, col, area, rnd);
-      if (church && area > 350 && H > 12) this.pinnacles(roof, ring, n, eave, col, area > 1500 || H > 30);
+      if (tower) this.towerTop(roof, ring, n, eave, col, area, rnd, goth ? col.clone().multiplyScalar(0.92) : null);
+      if (goth ? area > 100 && H > 8 : church && area > 350 && H > 12) this.pinnacles(roof, ring, n, eave, col, !!goth || area > 1500 || H > 30, goth && goth.spires || 1);
       if ((style === 'res' || style === 'condo' || style === 'modern' || style === 'pal') && floors >= 3) this.cornice(trim, ring, n, eave, col);
       if (minH > 2.2 || passage) {
         // sotto si passa: soffitto visto dal basso e, nei portici, pilastri (sono loro l'ostacolo)
@@ -585,7 +670,7 @@ export class BuildingFactory {
     const group = new THREE.Group();
     const glassRoof = this.glassRoofs(tile);
     if (glassRoof) group.add(glassRoof);
-    for (const k of ['res', 'condo', 'modern', 'ind', 'plain', 'church', 'glass', 'shop', 'villa', 'pal']) if (!gb[k].empty) { yield; group.add(yield* gb[k].meshGen(this.mats[k], true)); }
+    for (const k of ['res', 'condo', 'modern', 'ind', 'plain', 'church', 'gothic', 'gothicS', 'glass', 'shop', 'villa', 'pal']) if (!gb[k].empty) { yield; group.add(yield* gb[k].meshGen(this.mats[k], true)); }
     yield;
     if (!roof.empty) group.add(yield* roof.meshGen(this.mats.roof, true));
     if (!trim.empty) { yield; const m = yield* trim.meshGen(this.mats.roof, true); m.userData.detail = true; group.add(m); }
@@ -874,9 +959,9 @@ export class BuildingFactory {
   }
 
   // pinnacoli lungo la gronda delle chiese grandi (le guglie dei duomi); gotico = piu' alti e fitti
-  pinnacles(g, ring, n, eave, col, gothic) {
+  pinnacles(g, ring, n, eave, col, gothic, k = 1) {
     const c = col.clone().multiplyScalar(1.05), sh = col.clone().multiplyScalar(0.8);
-    const step = gothic ? 5.5 : 9, hgt = gothic ? 5.5 : 3, w = gothic ? 0.45 : 0.35;
+    const step = (gothic ? 5.5 : 9) / Math.sqrt(k), hgt = (gothic ? 5.5 : 3) * k, w = (gothic ? 0.45 : 0.35) * Math.sqrt(k);
     let count = 0;
     for (let i = 0; i < n && count < 120; i++) {
       const j = (i + 1) % n;
@@ -900,7 +985,7 @@ export class BuildingFactory {
   }
 
   // campanile: cella campanaria (aperture scure ad arco su ogni lato) e cuspide a piramide
-  towerTop(g, ring, n, eave, col, area, rnd) {
+  towerTop(g, ring, n, eave, col, area, rnd, cap = null) {
     let cx = 0, cz = 0;
     for (let i = 0; i < n; i++) { cx += ring[i * 2]; cz += ring[i * 2 + 1]; }
     cx /= n; cz /= n;
@@ -919,7 +1004,8 @@ export class BuildingFactory {
       g.tri(p[3], p[2], t); g.tri(p[3], t, p[2]);
     }
     // cuspide: rame verde oppure coppi
-    const rc = new THREE.Color(rnd < 0.4 ? '#6f9a83' : rnd < 0.75 ? '#a9603f' : '#8d8a84').convertSRGBToLinear();
+    // (torri dei duomi gotici: guglia nel colore della pietra)
+    const rc = cap || new THREE.Color(rnd < 0.4 ? '#6f9a83' : rnd < 0.75 ? '#a9603f' : '#8d8a84').convertSRGBToLinear();
     const top = eave + Math.max(3.5, Math.sqrt(area) * 1.1);
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, s = i % 2 ? 1 : 0.82;

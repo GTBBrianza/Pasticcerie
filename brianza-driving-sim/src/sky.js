@@ -76,7 +76,14 @@ export class Sky {
     }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
     this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    // le stelle stanno a 1,2 km: le montagne piu' lontane le avrebbero dietro e in volo si vedevano
+    // attraverso i rilievi. Si disegnano sul piano lontano (profondita' 1): qualunque cosa disegnata
+    // davanti, a qualsiasi distanza, le copre.
+    this.starMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position.z = gl_Position.w;');
+    };
     this.stars = new THREE.Points(sg, this.starMat); this.stars.frustumCulled = false;
+    this.stars.renderOrder = 1;
     this.stars.scale.setScalar(0.3);   // dentro il piano lontano della telecamera anche con la foschia notturna
     scene.add(this.stars);
 

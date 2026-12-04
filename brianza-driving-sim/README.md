@@ -1,4 +1,6 @@
-# Brianza Driving Simulator — Real World Open World
+# GTB Brianza — Real World Open World
+
+*(Il gioco si chiamava "Brianza Driving Simulator"; da dicembre 2026 si chiama **GTB Brianza**. Cartelle e nomi interni, come `brianza-driving-sim` e `window.BDS`, restano gli stessi.)*
 
 Simulatore di guida open world nel browser, ambientato nella **Brianza reale**:
 strade, incroci, rotatorie, sensi unici, ponti, edifici, boschi, laghi e confini
@@ -47,7 +49,7 @@ invece che a -1, non conta come mezzo premuto (l'auto partiva da sola); i sensor
 Linux compaiono come un secondo gamepad sono ignorati (inclinando il controller sterzava); la croce
 come asse "hat" e gli assi rumorosi non vengono scelti dalla configurazione guidata.
 
-**Per cambiare i comandi**: menu iniziale o pausa (Esc) → **🎮 Gamepad** → *Configura i comandi*.
+**Per cambiare i comandi**: menu iniziale (**🎮 Comandi** → *Configura gamepad e volante*) o pausa (Esc) → **🎮 Gamepad** → *Configura i comandi*.
 Il gioco chiede un comando alla volta (con più controller collegati, per esempio con DS4Windows, usa quello su cui premi; dopo uno stick aspetta che torni al centro, e per i grilletti registra la posizione di riposo quando li rilasci) (sterzo, acceleratore, freno, cabra, freno a mano, visuale,
 scendi, mappa, clacson, fari, riparti, pausa): si muove lo stick o si preme il tasto voluto, oppure
 si salta. Vanno bene assi, grilletti analogici e tasti. La configurazione si salva nel browser per
@@ -259,7 +261,7 @@ liberty3d, di cui non si usa codice), sui luoghi reali della mappa:
 Dodici modelli 3D di auto reali presi dal progetto open source
 [OSDS – Open Source Driving Simulator](https://github.com/simcruisegame/osds) (Unreal Engine 5,
 codice MIT). I modelli sono di autori di Sketchfab e del simulatore CARLA, tutti sotto licenza
-**CC BY 4.0** (uso libero citando l'autore): i crediti sono nel menu del gioco e in
+**CC BY 4.0** (uso libero citando l'autore): i crediti sono nella pagina di caricamento del gioco e in
 `data/cars/index.json`.
 
 | Nel gioco | Modello 3D (autore) |
@@ -741,6 +743,58 @@ segnaletica, edifici, fisica, navigatore, comportamento di pedoni e traffico) è
   volume alto e stretto) hanno la cella campanaria con le aperture ad arco e la cuspide in rame o in
   coppi. Gli edifici oltre 38 m hanno facciate continue in vetro (Porta Nuova, CityLife) con le luci
   degli uffici di notte; i palazzi dai tre piani hanno il cornicione in aggetto.
+- **Chiese gotiche** (dicembre 2026): le chiese gotiche e del gotico lombardo hanno una facciata
+  dedicata: contrafforti a riseghe, finestroni a sesto acuto stretti e alti con colonnina, vetrate a
+  losanghe (blu, rubino, oro, verde) e rosone a quadrilobo nella punta, archetti pensili acuti sotto la
+  gronda, conci di pietra. Hanno i loro colori: marmo di Candoglia rosato e tetto in marmo per il Duomo
+  di Milano (con guglie più alte e fitte), marmo chiaro con le fasce verdi per il Duomo di Monza, marmo e
+  tetto in piombo per il Duomo di Como, cotto per Santa Maria delle Grazie, Sant'Eustorgio, San Marco,
+  il Carmine, San Pietro in Gessate, l'Incoronata, San Gottardo in Corte (Milano) e Santa Maria in
+  Strada (Monza). Sono scelte per nome (`GOTHIC` in `src/buildings.js`, ogni nome è unico nei dati);
+  le altre chiese restano romaniche/classiche con gli archi a tutto sesto. I volumi della stessa chiesa
+  (il DBGT la divide in navate, abside e cappelle) ora hanno tutti lo stesso colore, scelto dal nome,
+  invece di un colore a caso per volume. I colori OSM molto scuri (`building:colour`) si schiariscono
+  tenendo la tinta: il campanile del Duomo di Monza (#5C4638) in ombra diventava nero, ora è mattone bruno.
+- **Stelle e ruote del pick-up** (dicembre 2026): le stelle del cielo notturno stanno su una sfera di
+  1,2 km e in volo si vedevano davanti alle montagne più lontane; ora si disegnano sul piano lontano
+  della telecamera e qualunque rilievo o palazzo le copre. Il Pick-up del giocatore (modello completo
+  dell'F-150) aveva le ruote rotte come la sua versione del traffico (gomma a pezzi, un frammento fuori
+  centro sulle posteriori che girava con la ruota): anche lui ora usa le ruote del Grand Cherokee
+  riscalate al suo raggio (`borrowWheels` in `src/realcars.js`).
+- **Gallerie sotto le strade** (dicembre 2026): molte gallerie e sottopassi passano sotto vie,
+  binari o altre strade, ma il profilo calcolato dalla pipeline teneva conto solo del terreno: in
+  città il tubo restava poco sotto la superficie (o più in alto della strada che lo scavalca) e il
+  guscio spuntava in mezzo agli incroci. `tools/fix-tunnels.mjs` (ultimo passo della pipeline, sulle
+  tessere `data/ground`) trova ogni incrocio fra una galleria e ciò che le passa sopra (strade e
+  binari, a meno di 2 m di distanza in pianta) e abbassa la galleria finché sotto la strada sopra
+  restano 7,2 m (5,6 m nei sottopassi corti, sotto i 120 m, che hanno la volta bassa da 4,5 m, flag
+  `LOW`). L'abbassamento si raccorda con una pendenza massima del 10% lungo la galleria e lungo le
+  rampe che la continuano fuori dagli imbocchi (fino a 200 m, solo la stessa strada), senza toccare
+  incroci e ponti; dove una rampa scende sotto il terreno diventa una trincea (flag `CUT`) con i muri
+  di sostegno, il fondo e un cordolo in cima, e il terreno lì sopra si apre (colore riservato). Le
+  vecchie aperture del terreno sopra le gallerie spostate si richiudono con il colore vicino.
+  Risultato: 2209 incroci in conflitto, 499 gallerie abbassate (fino a 9,7 m) e 817 rampe
+  d'accesso abbassate, di cui 752 in trincea. Restano 316 incroci con meno spazio del minimo,
+  quasi tutti sottopassi ferroviari urbani con un incrocio a 15-40 m dall'imbocco (non c'è spazio per
+  scendere al 10%): lì si potrebbe alzare la ferrovia su un rilevato invece di abbassare la strada.
+- **Muretti, muri e siepi continui** (dicembre 2026): ogni muro era fatto di blocchi da 6-8 m messi
+  in fila: sui pendii salivano a gradini, nelle curve restavano fessure da una parte e sovrapposizioni
+  dall'altra, e ogni blocco aveva le sue teste. Ora muri di cinta, muri di sostegno, siepi e i muretti
+  sotto le cancellate sono un unico nastro lungo tutta la spezzata (`sweepPath` e `wallStrip` in
+  `src/geo.js`): vertici in comune, spigoli a mitra nelle curve, cima che segue il terreno senza
+  scalini, piede che scende fino al terreno su entrambi i lati, teste solo alle due estremità (nessuna
+  se il muro si chiude ad anello). I pezzi dello stesso tipo che si toccano (o restano a meno di 80 cm)
+  vengono uniti in un pezzo solo (`joinPolylines`), raccordando le altezze diverse. Anche i guardrail
+  delle superstrade sono scostati lungo la direzione a mitra dei bordi, come la carreggiata: nelle
+  curve i tratti di due segmenti vicini finiscono nello stesso punto.
+- **Menu iniziale più snello** (dicembre 2026): i crediti (dati OSM, DBGT, modelli delle auto) sono
+  solo nella pagina di caricamento, in fondo, e restano lì mentre il mondo si carica. Il menu tiene in
+  vista solo l'essenziale: il veicolo, diviso in schede (🚗 Auto, 🏍 Moto, ✈ Aerei) con schede compatte
+  e una riga di dati del mezzo scelto, poi partenza, ora del giorno e i pulsanti *Gioca* / *Carica*.
+  Il resto è in sottomenu richiudibili con un riassunto accanto al titolo: **💾 Partite salvate**
+  (ultima partita: soldi e data), **⚙ Impostazioni** (meteo, polizia, traffico, qualità, distanza
+  visiva) e **🎮 Comandi** (tasti, tocco e configurazione di gamepad e volante). Sul telefono i veicoli
+  scorrono in orizzontale in una sola riga.
 - **Piazze storiche: gallerie, portici, monumenti, metro** (novembre 2026), dai dati e quindi
   ovunque ci siano:
   - **portici e sottopassaggi** dal DBGT (`UN_VOL_POR` 03 soffitto di portico, 05 loggia, 04
@@ -931,7 +985,7 @@ gli shapefile. La pipeline riconosce i livelli dai nomi dei campi (`UN_VOL_AV` p
 `CR_EDF_*` / `EDIFC_USO` per i corpi edificati), legge il sistema di riferimento dal `.prj` e
 stampa un riepilogo: comuni coperti, edifici OSM sostituiti, volumi aggiunti. Un
 comune viene sostituito solo se la maggior parte dei suoi edifici OSM trova un volume DBGT, così
-i pacchetti dei comuni vicini non lasciano buchi ai confini. I crediti compaiono nel menu.
+i pacchetti dei comuni vicini non lasciano buchi ai confini. I crediti compaiono nella pagina di caricamento.
 
 I volumi contenuti per oltre l'80% in un volume più alto (porzioni interne) vengono scartati.
 Nel repository sono conservati solo i file ridotti `dbgt/*.dbgt.json.gz` (gli zip originali sono
@@ -1037,7 +1091,7 @@ sull'area del gioco ripassandoli in `tools/dbgt_solo_edifici.py`, che legge anch
 **Licenza:** i DBGT usati dal gioco (province di Milano, Monza e Brianza, Como e Lecco, comune di Cabiate)
 sono pubblicati dal Geoportale della Lombardia con licenza **CC BY 4.0** (verificata nelle schede metadati,
 dicembre 2026). La licenza chiede di citare la fonte, indicare la licenza e dire se i dati sono stati
-modificati: il menu del gioco e la sezione "Licenze dei dati" lo fanno. Per un DBGT nuovo controlla la sua
+modificati: la pagina di caricamento del gioco e la sezione "Licenze dei dati" lo fanno. Per un DBGT nuovo controlla la sua
 scheda metadati: altri prodotti del Geoportale hanno licenze diverse (IODL 2.0, CC BY-NC-ND...).
 
 ## Ampliare la mappa (fase 4)

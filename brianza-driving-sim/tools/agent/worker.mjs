@@ -14,6 +14,7 @@ export async function startWorker({ lat, lon, traffic = 35, seed = 1, pursuit = 
   p.on('pageerror', (e) => log('ERRORE pagina: ' + e.message));
   await p.goto(`file://${ROOT}/index.html?auto=0&lat=${lat}&lon=${lon}`);
   await p.waitForSelector('#menu:not(.hidden)', { timeout: 180000 });
+  await p.evaluate(() => document.querySelectorAll('#menu details').forEach((d) => { d.open = true; }));   // impostazioni nei sottomenu
   await p.selectOption('#quality', 'low'); await p.selectOption('#traffic', '0'); await p.selectOption('#police', '0');
   await p.click('#go');
   for (let i = 0; i < 600; i++) { const l = await p.evaluate(() => window.BDS.loadingWorld); if (!l) break; await p.waitForTimeout(300); }
