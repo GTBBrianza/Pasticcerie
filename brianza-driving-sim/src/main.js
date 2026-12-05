@@ -663,9 +663,7 @@ function stealPolice(c) {
 // Gamepad: stick (o grilletto destro) per camminare, grilletto destro a fondo per scattare, il tasto
 // del freno a mano per saltare.
 G.updateFoot = (dt, ctl) => updateFoot(dt, ctl);   // (per i test)
-// coyote, buffer: margini del salto (s); airCtl: quanto si corregge lo slancio in aria (1/s)
-// (idee da pmndrs/ecctrl, hh-hang/three-player-controller e 2600th/Kinema, MIT; riscritte)
-const FOOT = { walk: 2.3, sprint: 6.9, back: 1.4, tiredSpeed: 1.5, staminaMax: 15, recover: 5, jumpV: 4.7, g: 9.81, step: 0.55, coyote: 0.12, buffer: 0.18, airCtl: 1.6 };
+const FOOT = { walk: 2.3, sprint: 6.9, back: 1.4, tiredSpeed: 1.5, staminaMax: 15, recover: 5, jumpV: 4.7, g: 9.81, step: 0.55 };
 function updateFoot(dt, ctl) {
   const f = G.foot, k = G.input.keys;
   if (f.stamina === undefined) { f.stamina = FOOT.staminaMax; f.tired = 0; f.vy = 0; f.air = false; f.land = 0; f.jumpHeld = false; }
@@ -678,10 +676,6 @@ function updateFoot(dt, ctl) {
   // gamepad come in GTA: A/croce scatta, X/quadrato salta
   const wantSprint = (k.has('ShiftLeft') || k.has('ShiftRight') || ctl.sprint) && fwd > 0;
   const jump = ctl.jump || k.has('Space');
-  // salto "perdonato" come nei buoni platform: premuto fino a 0,18 s prima di toccare terra parte
-  // all'atterraggio (buffer); per 0,12 s dopo essere scesi da un bordo si puo' ancora saltare (coyote)
-  f.jbuf = jump && !f.jumpHeld ? FOOT.buffer : Math.max(0, (f.jbuf || 0) - dt);
-  f.coyote = f.air ? Math.max(0, (f.coyote || 0) - dt) : FOOT.coyote;
   // furtivita' (L3 come in GTA V, oppure Ctrl): ci si abbassa e si cammina piano; lo scatto la toglie
   const sneakBtn = ctl.padHorn || k.has('ControlLeft');
   if (sneakBtn && !f.sneakHeld) { f.sneak = !f.sneak; showToast(f.sneak ? '🤫 Furtivo' : 'In piedi', 800); }
@@ -692,7 +686,7 @@ function updateFoot(dt, ctl) {
   if (jump && !f.jumpHeld && Wd && Wd.drawn && Wd.ads > 0.5 && !f.air && !(f.roll > 0)) {
     const side = ctl.steer || (k.has('KeyA') ? 1 : k.has('KeyD') ? -1 : 0);
     f.roll = 0.75; f.rollSide = Math.abs(side) > 0.3 ? Math.sign(side) : 0; f.rollFwd = f.rollSide ? 0 : (fwd < 0 ? -1 : 1);
-    f.jumpHeld = true; f.jbuf = 0;
+    f.jumpHeld = true;
   }
   if (f.roll > 0) {
     f.roll -= dt;
@@ -727,9 +721,8 @@ function updateFoot(dt, ctl) {
   if (!f.air) f.u += (sp - f.u) * Math.min(1, dt * (sp > f.u ? (sprinting ? 4 : 7) : 9));
   f.sprint = sprinting;
   // salto (sul fronte del tasto, non a ripetizione tenendolo premuto)
-  if (f.jbuf > 0 && (!f.air || f.coyote > 0) && f.tired === 0 && f.land < 0.9 && !(f.roll > 0)) {
-    f.sneak = false; f.jbuf = 0; f.coyote = 0;
-    if (f.air && f.mv) { f.u = f.mv.x * Math.sin(f.h) + f.mv.z * Math.cos(f.h); f.mv = null; }   // dal bordo: si riparte dallo slancio
+  if (jump && !f.jumpHeld && !f.air && f.tired === 0 && f.land < 0.5 && !(f.roll > 0)) {
+    f.sneak = false;
     f.vy = FOOT.jumpV; f.air = true; f.stamina = Math.max(0, f.stamina - 0.6);
     // scavalcare (come in GTA): un muretto, una recinzione o una siepe alti fino a 2 m subito davanti
     // si superano con la spinta giusta; gli edifici (piu' alti) no
@@ -743,21 +736,7 @@ function updateFoot(dt, ctl) {
     }
   }
   f.jumpHeld = jump;
-  if (f.air) {
-    // in aria lo slancio e' un vettore che si conserva: girarsi non cambia la traiettoria, i comandi
-    // la correggono appena (avanti la orienta senza frenare, indietro frena)
-    if (!f.mv) { const s = Math.sin(f.h), c = Math.cos(f.h), us = f.us || 0; f.mv = { x: s * f.u + c * us, z: c * f.u - s * us }; }
-    const m = f.mv;
-    if (fwd && !(f.roll > 0)) {
-      const tgt = fwd > 0 ? Math.max(Math.hypot(m.x, m.z), sp) : sp, kc = Math.min(1, dt * FOOT.airCtl);
-      m.x += (Math.sin(f.h) * tgt - m.x) * kc; m.z += (Math.cos(f.h) * tgt - m.z) * kc;
-    }
-    f.x += m.x * dt; f.z += m.z * dt;
-    f.u = m.x * Math.sin(f.h) + m.z * Math.cos(f.h);
-  } else {
-    f.mv = null;
-    f.x += Math.sin(f.h) * f.u * dt; f.z += Math.cos(f.h) * f.u * dt;
-  }
+  f.x += Math.sin(f.h) * f.u * dt; f.z += Math.cos(f.h) * f.u * dt;
   // ostacoli: edifici, muri, alberi, veicoli. Con i piedi piu' in alto della cima di un ostacolo basso
   // (muretto, siepe, recinzione) ci si passa sopra: e' cosi' che il salto li scavalca
   const own = { x: G.vehicle.x, z: G.vehicle.z, h: G.vehicle.h, box: ownBox() };
@@ -765,13 +744,13 @@ function updateFoot(dt, ctl) {
     const fr = f.surface && f.surface.road ? G.roads.ways[f.surface.road.wi] : null;
     const yc = f.air && f.vault ? Math.max(f.y, f.vault - 0.2) : f.y;
     const a = fr && fr.flags & 8 ? null : G.world.collision.resolveCircle(f.x, f.z, 0.32, yc);
-    if (a) { f.x += a.nx * a.depth; f.z += a.nz * a.depth; slide(f, a); }
+    if (a) { f.x += a.nx * a.depth; f.z += a.nz * a.depth; if (pass === 0 && f.air) f.u *= 0.6; }
     // anche le volanti sono ostacoli a piedi (prima ci si passava attraverso)
     const cops = G.police ? G.police.cars.map((c) => ({ x: c.v.x, z: c.v.z, h: c.v.h, box: { halfL: c.v.spec.L / 2, halfW: c.v.spec.W / 2 } })) : [];
     G.traffic.statics.push(own, ...cops);
     const b = G.traffic.resolveCircle(f.x, f.z, 0.32);
     G.traffic.statics.length -= 1 + cops.length;
-    if (b) { f.x += b.nx * b.depth; f.z += b.nz * b.depth; slide(f, b); }
+    if (b) { f.x += b.nx * b.depth; f.z += b.nz * b.depth; }
   }
   // quota: gradini fino a 55 cm si salgono, dai bordi piu' alti si cade
   f.surface = G.roads.surfaceAt(f.x, f.z, f.y + 0.7);
@@ -780,20 +759,13 @@ function updateFoot(dt, ctl) {
     f.vy -= FOOT.g * dt; f.y += f.vy * dt;
     if (f.y <= ground) {
       const hit = -f.vy;
-      f.y = ground; f.air = false; f.vy = 0; f.vault = 0; f.mv = null;
+      f.y = ground; f.air = false; f.vy = 0; f.vault = 0;
       f.land = Math.min(1, 0.35 + hit / 9);
       if (hit > 9) { f.u *= 0.2; f.land = 1.6; showToast('Atterraggio pesante!', 900); }   // caduta da piu' di ~4 m: un attimo a terra
       else f.u *= 0.85;
     }
   } else if (ground < f.y - FOOT.step) { f.air = true; f.vy = 0; }              // giu' da un muretto o da un marciapiede alto
-  else {
-    // gradino o marciapiede (non la pendenza, che cambia di poco a ogni fotogramma): i piedi
-    // seguono subito, il personaggio disegnato sale o scende in un attimo (f.ys) invece di scattare
-    const dy = f.y - ground;
-    if (Math.abs(dy) > 0.06) f.ys = (f.ys || 0) + dy;
-    f.y = ground;
-  }
-  f.ys = Math.abs(f.ys || 0) > 0.8 ? 0 : (f.ys || 0) * Math.max(0, 1 - dt * 14);
+  else f.y = ground;
   if (f.land > 0) { f.land = Math.max(0, f.land - dt * 3); if (f.land > 1) f.u = 0; }
   f.gait = Math.abs(f.u) / FOOT.walk;
   // barra del fiato
@@ -804,13 +776,6 @@ function updateFoot(dt, ctl) {
     el.classList.toggle('tired', f.tired > 0);
     el.firstElementChild.style.width = (f.tired > 0 ? (1 - f.tired / FOOT.recover) * 100 : f.stamina / FOOT.staminaMax * 100) + '%';
   }
-}
-
-// contro un muro o un'auto lo slancio in aria perde solo la parte che spinge contro (si scivola lungo)
-function slide(f, n) {
-  if (!f.mv) return;
-  const vn = f.mv.x * n.nx + f.mv.z * n.nz;
-  if (vn < 0) { f.mv.x -= vn * n.nx; f.mv.z -= vn * n.nz; }
 }
 
 // ------------------------------------------------------------------ infrazioni
@@ -1709,10 +1674,9 @@ function loop(now) {
   const W = G.weapons, armed = W.drawn && f.on;
   const shot = W.shotFlag; W.shotFlag = false;
   const sp3 = Math.hypot(f.u, f.us || 0) * (f.u < -0.1 ? -1 : 1);
-  const fy = f.y + (f.ys || 0);
-  if (G.playerModel.update(dt, { on: f.on && !ride, x: f.x, y: fy, z: f.z, h: f.h, speed: sp3, air: f.air, vy: f.vy || 0, land: f.land || 0, tired: f.tired > 0, armed, aimPitch: armed ? W.aimPitch : 0, reloading: armed && !!W.reload, shot, sneak: !!f.sneak, roll: f.roll > 0 ? f.roll : 0, rollSide: f.rollSide || 0 }))
-    G.peds.drawPlayer(false, f.x, fy, f.z, f.h, f.gait, f.u, dt);     // figura semplice nascosta
-  else G.peds.drawPlayer(f.on && !ride, f.x, fy, f.z, f.h, f.gait, f.u, dt, { air: f.air ? 1 : 0, vy: f.vy || 0, tired: f.tired > 0 ? 1 : 0, land: Math.min(1, f.land || 0), still: Math.abs(f.u) < 0.4,
+  if (G.playerModel.update(dt, { on: f.on && !ride, x: f.x, y: f.y, z: f.z, h: f.h, speed: sp3, air: f.air, vy: f.vy || 0, land: f.land || 0, tired: f.tired > 0, armed, aimPitch: armed ? W.aimPitch : 0, reloading: armed && !!W.reload, shot, sneak: !!f.sneak, roll: f.roll > 0 ? f.roll : 0, rollSide: f.rollSide || 0 }))
+    G.peds.drawPlayer(false, f.x, f.y, f.z, f.h, f.gait, f.u, dt);     // figura semplice nascosta
+  else G.peds.drawPlayer(f.on && !ride, f.x, f.y, f.z, f.h, f.gait, f.u, dt, { air: f.air ? 1 : 0, vy: f.vy || 0, tired: f.tired > 0 ? 1 : 0, land: Math.min(1, f.land || 0), still: Math.abs(f.u) < 0.4,
     aim: armed ? (W.reload ? 0.35 : 0.75 + 0.25 * W.ads) : 0, aimPitch: armed ? W.aimPitch * 0.9 : 0, twoHands: armed && W.w.def.id !== 'pistol' });
   if (!f.on && $('stamina')) $('stamina').classList.add('hidden');
   // modello del giocatore
