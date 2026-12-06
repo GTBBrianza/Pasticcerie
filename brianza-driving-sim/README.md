@@ -337,15 +337,11 @@ A piedi si gioca con il manichino della **Universal Animation Library** di
 
 - **Locomozione** miscelata sulla velocità vera: fermo, camminata, corsa e scatto, accelerate o
   rallentate perché i piedi non scivolino; salto in tre tempi (stacco, volo, atterraggio).
-- **Movimento** (idee da [ecctrl](https://github.com/pmndrs/ecctrl),
-  [three-player-controller](https://github.com/hh-hang/three-player-controller) e
-  [Kinema](https://github.com/2600th/Kinema), tutti MIT; riscritte, `updateFoot` in `src/main.js`):
-  - salto "perdonato": premuto fino a 0,18 s prima di toccare terra parte all'atterraggio (*buffer*);
-    per 0,12 s dopo essere scesi da un bordo si può ancora saltare (*coyote time*);
-  - in aria lo slancio è un vettore che si conserva: girarsi non piega la traiettoria, avanti la
-    orienta un poco senza frenare, indietro frena; contro un muro si scivola lungo invece di fermarsi;
-  - gradini e marciapiedi: i piedi salgono subito, il personaggio disegnato sale o scende in un
-    attimo invece di scattare.
+- **Movimento** (`updateFoot` in `src/main.js`): in aria si sterza e si corregge come a terra, sui
+  gradini e sui marciapiedi i piedi salgono subito. Il 4 dicembre era stato provato un movimento
+  "alla platform" (salto perdonato con *buffer* e *coyote time*, slancio che in aria si conserva,
+  gradini ammorbiditi, idee da ecctrl, three-player-controller e Kinema): il 5 dicembre è stato tolto,
+  il movimento di prima era più piacevole.
 - **Con l'arma**: le gambe camminano e corrono, busto e braccia tengono la mira e si inclinano in su
   e in giù con lei (pose di mira di Quaternius), con le animazioni di sparo e di ricarica sopra;
   l'arma segue la mano destra.
