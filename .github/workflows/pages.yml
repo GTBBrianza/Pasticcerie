@@ -1,5 +1,5 @@
-# Pubblica BRIANZA DRIVING SIMULATOR su GitHub Pages
-# (https://alessandrolongoninovaterra-crypto.github.io/Pasticcerie/).
+# Pubblica GTB Brianza su GitHub Pages
+# (https://gtbbrianza.github.io/Pasticcerie/).
 # Il sito contiene solo quello che serve per giocare: index.html, dist/ (il gioco compilato) e data/
 # (mappa, modelli, texture). Restano fuori i dati grezzi (dbgt/), il codice sorgente e gli strumenti.
 # Parte da solo a ogni push sul branch principale che tocca il gioco; si puo' anche lanciare a mano

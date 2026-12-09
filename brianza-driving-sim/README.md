@@ -1485,7 +1485,7 @@ provarlo su un computer, oppure al primo tocco sullo schermo di un portatile con
 
 ## Pubblicazione su GitHub Pages (dicembre 2026)
 
-Il gioco si pubblica come sito su **https://alessandrolongoninovaterra-crypto.github.io/Pasticcerie/**.
+Il gioco si pubblica come sito su **https://gtbbrianza.github.io/Pasticcerie/**.
 
 - **Il file di pubblicazione** è `.github/workflows/pages.yml`, nella radice del repository. A ogni push sul
   branch principale (`claude/great-meitner-fouxn6`) che tocca `index.html`, `dist/` o `data/` prepara il
