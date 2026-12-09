@@ -2,7 +2,8 @@
 # (https://gtbbrianza.github.io/Pasticcerie/).
 # Il sito contiene solo quello che serve per giocare: index.html, dist/ (il gioco compilato) e data/
 # (mappa, modelli, texture). Restano fuori i dati grezzi (dbgt/), il codice sorgente e gli strumenti.
-# Parte da solo a ogni push sul branch principale che tocca il gioco; si puo' anche lanciare a mano
+# Parte da solo a ogni push sul branch principale (claude/great-meitner-fouxn6, vedi `branches:` qui sotto:
+# se il branch cambia nome va cambiato anche li') che tocca il gioco; si puo' anche lanciare a mano
 # (scheda Actions > "Pubblica il gioco su GitHub Pages" > Run workflow).
 # Una volta sola: Settings > Pages > Source = "GitHub Actions".
 name: Pubblica il gioco su GitHub Pages
